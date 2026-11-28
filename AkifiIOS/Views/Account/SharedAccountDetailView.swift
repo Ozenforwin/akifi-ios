@@ -239,6 +239,7 @@ struct SharedAccountDetailView: View {
                 }
             }
         }
+        .accountCoverTextShadow(cover?.tone, dim: account.coverDim, uniform: true)
         .padding(18)
         .background {
             if let cover {

@@ -16,6 +16,9 @@ import UIKit
 /// | `memberSection` | the same for a member of a shared account (no edit controls) |
 /// | `shared` | the shared account's detail header with its cover |
 ///
+/// `-AkifiUIHarnessCoverDim <0…100>` sets the owner's «Затемнение» on both
+/// cover accounts (default: «Авто»).
+///
 /// Covers are served by the harness network stub
 /// (`UIHarnessFixtures.reply` → `UIHarnessCovers.reply`) as generated
 /// JPEGs, through the app's real download path — no network, no assets.
@@ -28,6 +31,14 @@ enum UIHarnessCoverScreen: String, CaseIterable {
               index + 1 < arguments.count else { return nil }
         return UIHarnessCoverScreen(rawValue: arguments[index + 1])
     }
+
+    /// `-AkifiUIHarnessCoverDim <0…100>`: the owner's «Затемнение».
+    static var dim: Int? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-AkifiUIHarnessCoverDim"),
+              index + 1 < arguments.count else { return nil }
+        return Int(arguments[index + 1]).map { min(max($0, 0), 100) }
+    }
 }
 
 enum UIHarnessCovers {
@@ -39,14 +50,14 @@ enum UIHarnessCovers {
     static var brightAccount: Account {
         Account(id: brightAccountId, userId: "demo", name: "Отпуск", icon: "🏖️", color: "#38BDF8",
                 initialBalance: 184_500_00, isPrimary: UIHarnessCoverScreen.requested != .homeDark,
-                currency: "rub", coverPath: brightCoverPath)
+                currency: "rub", coverPath: brightCoverPath, coverDim: UIHarnessCoverScreen.dim)
     }
 
     /// A shared account someone else owns: the viewer ("demo") is a member.
     static var sharedAccount: Account {
         Account(id: sharedAccountId, userId: "partner", name: "Семейный", icon: "🏠", color: "#A78BFA",
                 initialBalance: 63_240_00, isPrimary: UIHarnessCoverScreen.requested == .homeDark,
-                currency: "rub", coverPath: darkCoverPath)
+                currency: "rub", coverPath: darkCoverPath, coverDim: UIHarnessCoverScreen.dim)
     }
 
     /// The harness's account list for a cover screen: the cover accounts in

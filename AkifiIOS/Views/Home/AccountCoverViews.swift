@@ -331,6 +331,7 @@ struct AccountCoverSection: View {
                     balanceText: AccountCoverFlow.balanceText(for: liveAccount, app: appViewModel),
                     compact: true
                 )
+                .accountCoverTextShadow(cover.tone, dim: shownDim)
                 .padding(12)
             } else {
                 shape.fill(Color(hex: liveAccount.color).opacity(0.16))
@@ -517,6 +518,7 @@ struct AccountCoverCropView: View {
                     ZStack {
                         AccountCoverScrimView(tone: tone, dim: account.coverDim)
                         AccountCoverCardText(account: account, balanceText: balanceText)
+                            .accountCoverTextShadow(tone, dim: account.coverDim)
                             .padding(CardStyle.Size.regular.defaultPadding)
                     }
                     .frame(width: viewport.width, height: viewport.height)

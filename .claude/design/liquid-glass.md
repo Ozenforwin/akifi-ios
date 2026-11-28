@@ -297,6 +297,14 @@ Fallback mapping (iOS 18–25), provided by `Glass.swift`:
   #F43F5E → #FDA4AF) — the semantic ones fail on a dark scrim. Accessibility text sizes and
   layouts other than the Home card (shared account header) use one even
   scrim strong enough for the brightest spot anywhere.
+- **«Затемнение» (owner, `accounts.cover_dim`, shared):** «Авто» = the
+  computed scrim above. The slider spans the whole range — 0 = the photo
+  untouched, 100 = 85 % black, «Авто» sits where the computed scrim is.
+  Lighter than «Авто» the text gets a soft dark shadow in proportion to the
+  darkening that is missing (`AccountCoverTextShadow`). (Device 2026-11-28:
+  the light end used to stop at a 3 : 1 floor measured on the brightest
+  spot — ~60 % black on a bright photo — so «светлее» stayed dark.)
+  Increase Contrast never goes lighter than «Авто».
 - **Picker and crop:** «Обложка» section in «Настройки счёта»
   (`AccountFormView`, existing accounts only): preview, «Выбрать фото»
   (`PhotosPicker`, images, out of process — no library permission),
