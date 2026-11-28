@@ -229,11 +229,12 @@ final class QuickEntrySheetModel {
         }
     }
 
-    /// Recent entries of the current type to repeat with one tap.
+    /// Entries of the current type the user keeps making (then recent
+    /// ones), to repeat with one tap.
     var repeatCandidates: [QuickEntryRepeatItem] {
         let type = draft.type
         if let cached = repeatCache[type] { return cached }
-        let items = QuickEntryPredictor.repeatCandidates(context: context, type: type, limit: Self.repeatLimit)
+        let items = QuickEntryPredictor.repeatCandidates(context: context, type: type, limit: Self.repeatLimit, now: now())
         repeatCache[type] = items
         return items
     }
@@ -339,20 +340,16 @@ final class QuickEntrySheetModel {
     }
 
     /// One tap on a «Повторить» item: its description, amount, category and
-    /// account, today.
+    /// account, today. An amount in the account's own currency follows the
+    /// account if the user switches it (like the form); a foreign entry
+    /// keeps its currency and is converted again on save
+    /// (`QuickEntryRepeatItem.overrides`).
     func applyRepeat(_ item: QuickEntryRepeatItem) {
-        var o = item.overrides
-        // In the account's own currency the amount follows the account if
-        // the user switches it (like the form); a foreign entry keeps its
-        // currency and is converted again on save.
-        if item.currencyCode.uppercased() == item.accountCurrency.uppercased() {
-            o.currencyCode = nil
-        }
-        overrides = o
+        overrides = item.overrides
         hasPrefilledOverrides = true
         currencyChosenByUser = false
         appliedRepeatId = item.id
-        setTextProgrammatically(Self.phrase(description: item.description, amount: item.amount, currency: item.currencyCode == item.accountCurrency ? nil : item.currencyCode))
+        setTextProgrammatically(Self.phrase(description: item.description, amount: item.amount, currency: item.isForeign ? item.currencyCode : nil))
         recompute()
     }
 
@@ -445,7 +442,12 @@ final class QuickEntrySheetModel {
             hasPrefilledOverrides = false
             appliedRepeatId = nil
             overrides.amount = nil
-            if !currencyChosenByUser { overrides.currencyCode = nil }
+            if !currencyChosenByUser, let prefilled = overrides.currencyCode {
+                // The phrase may name another currency now; until it does,
+                // the prefilled amount's currency stays (it is a chip).
+                overrides.currencyDefault = .code(prefilled)
+                overrides.currencyCode = nil
+            }
             overrides.description = nil
         }
         recompute()

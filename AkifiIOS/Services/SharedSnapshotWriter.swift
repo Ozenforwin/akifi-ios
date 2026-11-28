@@ -172,7 +172,7 @@ enum SharedSnapshotWriter {
             hiddenIds: hiddenBalanceIds ?? HiddenBalances.ids()
         )
         // ── «Быстрая запись» widget (v2) ──
-        snapshot.repeatItems = repeatItems(dataStore: dataStore, currencyManager: currencyManager)
+        snapshot.repeatItems = repeatItems(dataStore: dataStore, currencyManager: currencyManager, now: now)
         return snapshot
     }
 
@@ -220,19 +220,21 @@ enum SharedSnapshotWriter {
 
     /// How many «Повторить» items the medium widget shows.
     static let repeatItemLimit = 3
-    /// Newest own income / expense rows the ranking looks at. The items are
-    /// the most recent distinct entries (`QuickEntryPredictor`), so a window
-    /// gives the same answer as the whole history while keeping a snapshot
-    /// write cheap with years of rows (the text keys are built per row).
-    static let repeatHistoryWindow = 400
+    /// Newest income / expense rows the ranking looks at (the user's and,
+    /// on shared accounts, the partners' — like the sheet). The ranking
+    /// weighs rows by recency and only offers habits from the last
+    /// `QuickEntryPredictor.repeatRecentDays`, so a window gives the same
+    /// answer as the whole history while keeping a snapshot write cheap
+    /// with years of rows (the text keys are built per row).
+    static let repeatHistoryWindow = 600
 
     /// The top `repeatItemLimit` candidates of the quick-entry sheet's
     /// «Повторить» strip, as display data + the link that opens the sheet
     /// prefilled with each (the sheet saves, the widget never does).
-    static func repeatItems(dataStore: DataStore, currencyManager: CurrencyManager) -> [SharedSnapshot.RepeatItem] {
+    static func repeatItems(dataStore: DataStore, currencyManager: CurrencyManager, now: Date = Date()) -> [SharedSnapshot.RepeatItem] {
         let userId = dataStore.profile?.id
         let rows = dataStore.transactions
-            .filter { !$0.isTransfer && ($0.type == .expense || $0.type == .income) && (userId == nil || $0.userId == userId) }
+            .filter { !$0.isTransfer && ($0.type == .expense || $0.type == .income) }
             .sorted { a, b in
                 let da = String(a.rawDateTime.prefix(19)), db = String(b.rawDateTime.prefix(19))
                 if da != db { return da > db }
@@ -247,7 +249,7 @@ enum SharedSnapshotWriter {
             currentUserId: userId,
             fallbackCurrency: currencyManager.dataCurrency.code
         )
-        return QuickEntryPredictor.repeatCandidates(context: context, type: nil, limit: repeatItemLimit)
+        return QuickEntryPredictor.repeatCandidates(context: context, type: nil, limit: repeatItemLimit, now: now)
             .map { repeatItem($0, context: context) }
     }
 
@@ -259,7 +261,7 @@ enum SharedSnapshotWriter {
             if let category { return category.name }
             return item.type == .income ? String(localized: "common.income") : String(localized: "common.expense")
         }()
-        let isForeign = item.currencyCode.uppercased() != item.accountCurrency.uppercased()
+        let isForeign = item.isForeign
         let link = QuickEntryLaunchLink(
             mode: item.type == .income ? .income : .expense,
             source: .widget,

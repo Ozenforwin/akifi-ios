@@ -71,7 +71,7 @@ final class WidgetAccountQuickAddTests: XCTestCase {
             // Card → cash.
             tx("t-move-out", cardId, .expense, 2_000_00, raw: "2026-11-23T12:00:00", group: "g-move"),
             tx("t-move-in", cashId, .income, 2_000_00, raw: "2026-11-23T12:00:00", group: "g-move"),
-            // The partner's row on the shared account: never «my» repeat.
+            // The partner's one-off on the shared account: never offered to repeat.
             tx("t-pizza", familyId, .expense, 1_500_00, raw: "2026-11-26T21:00:00", description: "Пицца", user: partner),
         ]
     }
@@ -195,7 +195,7 @@ final class WidgetAccountQuickAddTests: XCTestCase {
     func test_repeatItems_topThreeOwnEntries_withPrefilledLinks() throws {
         let snapshot = build(makeStore())
         let items = try XCTUnwrap(snapshot.repeatItems)
-        XCTAssertEqual(items.map(\.title), ["Кофе", "Uber", "Netflix"], "newest own entries; the partner's pizza and transfers are out")
+        XCTAssertEqual(items.map(\.title), ["Кофе", "Uber", "Netflix"], "no habits yet: newest own entries; the partner's one-off pizza and transfers are out")
         XCTAssertTrue(items.allSatisfy { !$0.isIncome })
 
         let coffee = items[0]

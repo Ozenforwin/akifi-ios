@@ -87,9 +87,22 @@ final class QuickEntrySheetTests: XCTestCase {
         XCTAssertEqual(model.dateChipLabel, String(localized: "date.today"))
     }
 
-    func testAmountAloneOffersChipsWithoutPreselecting() {
+    /// «Введите сумму — остальное подставим» (device feedback 2026-11-28:
+    /// a bare amount filled nothing in).
+    func testAmountAloneFillsTheCategoryItKeepsGoingTo() {
         let model = makeModel()
         model.text = "300"
+        XCTAssertTrue(model.canSave)
+        XCTAssertEqual(model.draft.categoryId, "cat-cafe", "300 ₽ went to Кафе three times")
+        XCTAssertEqual(model.draft.suggestions.first?.reason, .sameAmount)
+        XCTAssertEqual(model.draft.currencyCode, "RUB")
+        XCTAssertTrue(model.categoryChips.first?.isSelected ?? false)
+        XCTAssertEqual(model.summary.title, "Кафе", "no description: the category names it")
+    }
+
+    func testANewAmountOffersChipsWithoutPreselecting() {
+        let model = makeModel()
+        model.text = "777"
         XCTAssertTrue(model.canSave)
         XCTAssertNil(model.draft.categoryId, "frequency alone is never confident enough")
         let chips = model.categoryChips
@@ -97,6 +110,62 @@ final class QuickEntrySheetTests: XCTestCase {
         XCTAssertTrue(chips.allSatisfy { $0.category.type == .expense })
         XCTAssertFalse(chips.contains { $0.isSelected })
         XCTAssertNil(model.summary.title)
+    }
+
+    /// Abroad: the family enters dong on a rouble account. A bare amount is
+    /// dong and goes where that amount always goes; «300» is still roubles.
+    func testAmountAloneAbroadTakesTheCurrencyAndTheHabit() {
+        func dong(_ id: String, _ amount: Decimal, _ category: String, _ raw: String, user: String = QE.me) -> Transaction {
+            QE.tx(id, nil, amount: 25_000, category: category, raw: raw, userId: user, foreignAmount: amount, foreignCurrency: "VND")
+        }
+        let rows = [
+            dong("v1", 81000, "cat-cafe", "2026-11-26T09:00:00", user: QE.partner),
+            dong("v2", 81000, "cat-cafe", "2026-11-25T09:10:00", user: QE.partner),
+            dong("v3", 350000, "cat-food", "2026-11-24T19:00:00"),
+            dong("v4", 81000, "cat-cafe", "2026-11-23T09:05:00"),
+            // Coffee at home in September, in roubles.
+            QE.tx("r1", "Кофе", amount: 30000, category: "cat-cafe", raw: "2026-09-11T09:00:00"),
+            QE.tx("r2", "Кофе", amount: 30000, category: "cat-cafe", raw: "2026-09-10T09:00:00"),
+        ]
+        let model = makeModel(context: QE.context(transactions: rows))
+        XCTAssertEqual(model.draft.currencyCode, "VND", "the chip shows dong before anything is typed")
+
+        model.text = "81000"
+        XCTAssertEqual(model.draft.currencyCode, "VND")
+        XCTAssertEqual(model.draft.currencySource, .history)
+        XCTAssertEqual(model.draft.categoryId, "cat-cafe")
+        XCTAssertTrue(model.canSave)
+        XCTAssertEqual(model.entryCurrency?.code, "VND")
+
+        model.text = "300"
+        XCTAssertEqual(model.draft.currencyCode, "RUB", "300 dong is not an amount anyone types")
+        XCTAssertEqual(model.draft.categoryId, "cat-cafe", "300 ₽ was coffee")
+
+        model.chooseCurrency("RUB")
+        model.text = "81000"
+        XCTAssertEqual(model.draft.currencyCode, "RUB", "the chip wins")
+        XCTAssertNil(model.draft.categoryId, "81 000 ₽ was never entered")
+    }
+
+    /// A foreign «Повторить» item keeps its currency while the phrase is
+    /// edited, even where the account's recent entries say otherwise.
+    func testEditingAForeignRepeatKeepsItsCurrency() throws {
+        let rows = [
+            QE.tx("k1", "Кофе", amount: 30000, category: "cat-cafe", raw: "2026-11-26T09:00:00"),
+            QE.tx("k2", "Кофе", amount: 30000, category: "cat-cafe", raw: "2026-11-25T09:00:00"),
+            QE.tx("f1", "Фо бо", amount: 19000, category: "cat-cafe", raw: "2026-10-01T12:00:00",
+                  foreignAmount: 50000, foreignCurrency: "VND"),
+        ]
+        let model = makeModel(context: QE.context(transactions: rows))
+        let pho = try XCTUnwrap(model.repeatCandidates.first { $0.description == "Фо бо" })
+        model.applyRepeat(pho)
+        XCTAssertEqual(model.draft.currencyCode, "VND")
+
+        model.text = "Фо бо 60000"
+        XCTAssertEqual(model.draft.amount, 60000)
+        XCTAssertEqual(model.draft.currencyCode, "VND", "the repeat's currency stays")
+        model.text = "Фо бо 12 usd"
+        XCTAssertEqual(model.draft.currencyCode, "USD", "the phrase can still name another")
     }
 
     func testChipTapCompletesTheEntryOnlyWithAnAmount() {

@@ -24,10 +24,20 @@ struct QuickEntryHistoryItem: Sendable, Equatable {
     /// What the user typed when it was a foreign currency (main units).
     let foreignAmount: Decimal?
     let foreignCurrency: String?
+    /// The amount as entered, main units of `entryCurrency`: the foreign
+    /// amount when the row was typed in another currency, else the account
+    /// amount. 0 when unknown.
+    let entryAmount: Decimal
+    /// Currency of `entryAmount` (ISO, uppercase); nil when the row is on an
+    /// account the user can't see and wasn't typed in a foreign currency.
+    let entryCurrency: String?
     /// Local calendar day of the row.
     let day: Date?
     /// Local hour of the row; nil for date-only legacy rows.
     let hour: Int?
+    /// Posted by the server's subscription charge, not typed by anyone:
+    /// never offered to repeat and no hint of the currency being typed.
+    var isAutoPosted: Bool = false
 }
 
 /// Immutable snapshot of what the quick-entry engine reads — accounts,
@@ -52,6 +62,9 @@ struct QuickEntryContext: Sendable {
     let displayCategoryIdById: [String: String]
     let accountsById: [String: Account]
     let calendar: Calendar
+    /// Smallest … largest amount ever entered in each currency (ISO,
+    /// uppercase) — what is typical for it (`QuickEntryPredictor.entryCurrency`).
+    let entryAmountRanges: [String: ClosedRange<Decimal>]
 
     init(
         accounts: [Account],
@@ -67,7 +80,8 @@ struct QuickEntryContext: Sendable {
         self.currentUserId = currentUserId
         self.fallbackCurrency = fallbackCurrency.uppercased()
         self.calendar = calendar
-        self.accountsById = Dictionary(accounts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let accountsById = Dictionary(accounts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        self.accountsById = accountsById
 
         var displayByKey: [String: String] = [:]
         for cat in displayCategories { displayByKey[Self.dedupKey(cat)] = cat.id }
@@ -79,12 +93,25 @@ struct QuickEntryContext: Sendable {
         self.displayCategoryIdById = mapping
 
         self.vocabulary = QuickEntryVocabulary(accounts: accounts, categories: displayCategories)
-        self.history = Self.buildHistory(
+        let history = Self.buildHistory(
             transactions: transactions,
             mapping: mapping,
+            accountsById: accountsById,
             currentUserId: currentUserId,
             calendar: calendar
         )
+        self.history = history
+
+        var ranges: [String: ClosedRange<Decimal>] = [:]
+        for item in history where item.entryAmount > 0 {
+            guard let currency = item.entryCurrency else { continue }
+            if let range = ranges[currency] {
+                ranges[currency] = min(range.lowerBound, item.entryAmount)...max(range.upperBound, item.entryAmount)
+            } else {
+                ranges[currency] = item.entryAmount...item.entryAmount
+            }
+        }
+        self.entryAmountRanges = ranges
     }
 
     /// Snapshot of the live store. `displayCategories` comes from the store
@@ -100,6 +127,11 @@ struct QuickEntryContext: Sendable {
             fallbackCurrency: (currencyManager ?? dataStore.currencyManager)?.dataCurrency.code ?? "RUB"
         )
     }
+
+    /// Description of the expense `check-subscriptions` posts for a
+    /// tracked subscription's charge (`ensureTransactionForCharge`:
+    /// `Подписка: ${service_name}`, in every locale).
+    static let subscriptionChargePrefix = "Подписка: "
 
     /// Same key as `DataStore.displayCategories` dedups on.
     static func dedupKey(_ cat: Category) -> String {
@@ -123,6 +155,7 @@ struct QuickEntryContext: Sendable {
     private static func buildHistory(
         transactions: [Transaction],
         mapping: [String: String],
+        accountsById: [String: Account],
         currentUserId: String?,
         calendar: Calendar
     ) -> [QuickEntryHistoryItem] {
@@ -136,6 +169,18 @@ struct QuickEntryContext: Sendable {
             let description = (tx.description ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let merchant = (tx.merchantName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let text = description.isEmpty ? merchant : description
+            // ADR-001: the account amount is `amount_native` in the
+            // account's currency; a foreign entry keeps what was typed.
+            let entryAmount: Decimal
+            let entryCurrency: String?
+            if let foreignAmount = tx.foreignAmount, let foreignCurrency = tx.foreignCurrency, foreignAmount > 0,
+               !foreignCurrency.trimmingCharacters(in: .whitespaces).isEmpty {
+                entryAmount = foreignAmount
+                entryCurrency = foreignCurrency.trimmingCharacters(in: .whitespaces).uppercased()
+            } else {
+                entryAmount = abs(tx.amountNative).displayAmount
+                entryCurrency = tx.accountId.flatMap { accountsById[$0] }?.currency.uppercased()
+            }
             return QuickEntryHistoryItem(
                 transactionId: tx.id,
                 isOwn: currentUserId == nil || tx.userId == currentUserId,
@@ -149,8 +194,11 @@ struct QuickEntryContext: Sendable {
                 amountNative: tx.amountNative,
                 foreignAmount: tx.foreignAmount,
                 foreignCurrency: tx.foreignCurrency,
+                entryAmount: entryAmount,
+                entryCurrency: entryCurrency,
                 day: AppDateFormatters.day(tx.date, calendar: calendar),
-                hour: Self.hour(of: tx.rawDateTime)
+                hour: Self.hour(of: tx.rawDateTime),
+                isAutoPosted: tx.type == .expense && description.hasPrefix(subscriptionChargePrefix)
             )
         }
     }

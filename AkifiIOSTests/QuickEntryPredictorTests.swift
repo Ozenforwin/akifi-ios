@@ -217,7 +217,7 @@ final class QuickEntryPredictorTests: XCTestCase {
             QE.tx("t2", "кофе", amount: 30000, category: "cat-cafe", raw: "2026-11-25T09:00:00"),
             QE.tx("t3", "Кофе", amount: 35000, category: "cat-cafe", raw: "2026-11-24T09:00:00"),
             QE.tx("t4", "Такси", amount: 50000, category: "cat-taxi", account: "acc-cash", raw: "2026-11-23T09:00:00"),
-            // Partner's row on a shared account — not mine to repeat.
+            // A partner's one-off on a shared account — not mine to repeat.
             QE.tx("t5", "Пиво", amount: 20000, category: "cat-food", raw: "2026-11-26T22:00:00", userId: QE.partner),
             // Deleted account.
             QE.tx("t6", "Обед", amount: 40000, category: "cat-food", account: "acc-gone", raw: "2026-11-26T13:00:00"),
@@ -225,16 +225,16 @@ final class QuickEntryPredictorTests: XCTestCase {
             QE.tx("t7", nil, amount: 10000, category: nil, raw: "2026-11-26T15:00:00"),
             QE.tx("t8", "Зарплата", amount: 15_000_000, category: "cat-salary", type: .income, raw: "2026-11-05T10:00:00"),
         ])
-        let all = QuickEntryPredictor.repeatCandidates(context: context)
+        let all = QuickEntryPredictor.repeatCandidates(context: context, now: QE.now)
         XCTAssertEqual(all.map(\.sourceTransactionId), ["t1", "t3", "t4", "t8"])
         XCTAssertEqual(all[0].useCount, 2)
         XCTAssertEqual(all[0].amount, 300)
         XCTAssertEqual(all[0].currencyCode, "RUB")
         XCTAssertEqual(all[0].amountNative, 30000)
 
-        let expenses = QuickEntryPredictor.repeatCandidates(context: context, type: .expense, limit: 2)
+        let expenses = QuickEntryPredictor.repeatCandidates(context: context, type: .expense, limit: 2, now: QE.now)
         XCTAssertEqual(expenses.map(\.sourceTransactionId), ["t1", "t3"])
-        XCTAssertEqual(QuickEntryPredictor.repeatCandidates(context: context, type: .income).map(\.sourceTransactionId), ["t8"])
+        XCTAssertEqual(QuickEntryPredictor.repeatCandidates(context: context, type: .income, now: QE.now).map(\.sourceTransactionId), ["t8"])
     }
 
     func testRepeatOfAForeignEntryRepeatsTheForeignAmount() {
@@ -243,7 +243,7 @@ final class QuickEntryPredictorTests: XCTestCase {
             QE.tx("t1", "Фо бо", amount: 19000, category: "cat-cafe", raw: "2026-11-26T12:00:00",
                   foreignAmount: 50000, foreignCurrency: "vnd"),
         ])
-        let item = QuickEntryPredictor.repeatCandidates(context: context).first!
+        let item = QuickEntryPredictor.repeatCandidates(context: context, now: QE.now).first!
         XCTAssertEqual(item.amount, 50000)
         XCTAssertEqual(item.currencyCode, "VND")
         XCTAssertEqual(item.amountNative, 19000)
@@ -264,7 +264,7 @@ final class QuickEntryPredictorTests: XCTestCase {
             categories: [QE.cafe, hidden],
             transactions: [QE.tx("t1", "Кофе", amount: 30000, category: "cat-old", raw: "2026-11-26T09:00:00")]
         )
-        let item = QuickEntryPredictor.repeatCandidates(context: context).first!
+        let item = QuickEntryPredictor.repeatCandidates(context: context, now: QE.now).first!
         XCTAssertNil(item.categoryId)
         XCTAssertNil(QuickEntryEngine.draft(repeating: item, context: context, now: QE.now).categoryId)
     }
@@ -305,5 +305,263 @@ final class QuickEntryPredictorTests: XCTestCase {
         XCTAssertEqual(QuickEntryContext.hour(of: "2026-11-17T23:30:00+00:00"), 23)
         XCTAssertEqual(QuickEntryContext.hour(of: "2026-11-17 07:05:00+00"), 7)
         XCTAssertNil(QuickEntryContext.hour(of: "2026-11-17"))
+    }
+}
+
+// MARK: - Recurring entries (device feedback 2026-11-28)
+
+/// «Введите сумму — остальное подставим»: a bare amount takes the currency
+/// and the category it keeps being entered with; «Повторить» offers habits,
+/// not just the latest rows.
+final class QuickEntryRecurringTests: XCTestCase {
+
+    /// A row typed in dong on the rouble card (the native amount is irrelevant here).
+    private func dong(
+        _ id: String,
+        _ description: String?,
+        _ amount: Decimal,
+        category: String?,
+        raw: String,
+        account: String = "acc-card",
+        userId: String = QE.me
+    ) -> Transaction {
+        QE.tx(id, description, amount: 25_000, category: category, account: account, raw: raw,
+              userId: userId, foreignAmount: amount, foreignCurrency: "VND")
+    }
+
+    private func draft(_ text: String, accountId: String? = nil, context: QuickEntryContext) -> QuickEntryDraft {
+        QuickEntryEngine.draft(text: text, overrides: QuickEntryOverrides(accountId: accountId), context: context, now: QE.now)
+    }
+
+    // MARK: Category from the amount
+
+    func testAmountAloneAppliesTheCategoryItKeepsGoingTo() {
+        let context = QE.context(transactions: [
+            dong("c1", nil, 81000, category: "cat-cafe", raw: "2026-11-26T09:00:00", userId: QE.partner),
+            dong("c2", nil, 81000, category: "cat-cafe", raw: "2026-11-25T09:00:00", userId: QE.partner),
+            dong("c3", "кофе", 81000, category: "cat-cafe", raw: "2026-11-24T09:00:00"),
+            dong("f1", "хлеб", 81000, category: "cat-food", raw: "2026-10-01T19:00:00"),
+        ])
+        let result = draft("81000", context: context)
+        XCTAssertEqual(result.amount, 81000)
+        XCTAssertEqual(result.currencyCode, "VND")
+        XCTAssertEqual(result.currencySource, .history)
+        XCTAssertEqual(result.categoryId, "cat-cafe")
+        XCTAssertEqual(result.categorySource, .history)
+        XCTAssertEqual(result.suggestions.first?.reason, .sameAmount)
+        XCTAssertEqual(result.suggestions.dropFirst().first?.categoryId, "cat-food", "the rarer filing stays a chip")
+        XCTAssertLessThan(result.suggestions[1].confidence, QuickEntryPredictor.autoApplyThreshold)
+        XCTAssertTrue(result.isReadyToSave)
+    }
+
+    func testAnAmountSeenOnceOnlyOrdersTheChips() {
+        let context = QE.context(transactions: [
+            dong("t1", "Такси", 150000, category: "cat-taxi", raw: "2026-11-20T20:00:00"),
+            dong("b1", "Завтрак", 150000, category: "cat-cafe", raw: "2026-11-18T11:00:00"),
+        ])
+        let result = draft("150000", context: context)
+        XCTAssertEqual(result.currencyCode, "VND")
+        XCTAssertNil(result.categoryId, "two different one-offs are no habit")
+        XCTAssertEqual(Set(result.suggestions.prefix(2).map(\.categoryId)), ["cat-taxi", "cat-cafe"])
+        XCTAssertTrue(result.suggestions.prefix(2).allSatisfy { $0.reason == .sameAmount })
+    }
+
+    func testWordsDecideOverTheAmount() {
+        let context = QE.context(transactions: [
+            dong("c1", nil, 81000, category: "cat-cafe", raw: "2026-11-26T09:00:00"),
+            dong("c2", nil, 81000, category: "cat-cafe", raw: "2026-11-25T09:00:00"),
+            dong("c3", nil, 81000, category: "cat-cafe", raw: "2026-11-24T09:00:00"),
+        ])
+        let result = draft("квиз 81000", context: context)
+        XCTAssertNil(result.categoryId, "«квиз» is not coffee because it cost the same")
+        XCTAssertEqual(result.suggestions.first?.categoryId, "cat-cafe")
+        XCTAssertLessThan(result.suggestions.first!.confidence, QuickEntryPredictor.autoApplyThreshold)
+    }
+
+    func testTheSameNumberInAnotherCurrencyIsNotTheSameAmount() {
+        let context = QE.context(transactions: [
+            QE.tx("r1", "Обед", amount: 30000, category: "cat-food", raw: "2026-11-26T13:00:00"),
+            QE.tx("r2", "Обед", amount: 30000, category: "cat-food", raw: "2026-11-25T13:00:00"),
+        ])
+        let ranked = QuickEntryPredictor.rankCategories(
+            text: "", type: .expense, amount: 300, currencyCode: "VND", entryDate: QE.now, context: context, now: QE.now
+        )
+        XCTAssertFalse(ranked.contains { $0.reason == .sameAmount })
+        XCTAssertEqual(draft("300", context: context).categoryId, "cat-food", "300 ₽ — the same amount")
+    }
+
+    // MARK: Currency
+
+    func testRecentForeignEntriesSetTheCurrencyUnlessTheAmountIsNotTypical() {
+        let context = QE.context(transactions: [
+            dong("v1", nil, 95000, category: "cat-food", raw: "2026-11-26T19:00:00"),
+            dong("v2", nil, 95000, category: "cat-food", raw: "2026-11-25T19:00:00"),
+            dong("v3", nil, 95000, category: "cat-food", raw: "2026-11-24T19:00:00"),
+            QE.tx("r1", "Кофе", amount: 30000, category: "cat-cafe", raw: "2026-10-01T09:00:00"),
+            QE.tx("r2", "Кофе", amount: 30000, category: "cat-cafe", raw: "2026-10-02T09:00:00"),
+        ])
+        XCTAssertEqual(draft("", context: context).currencyCode, "VND", "before any amount")
+        let typical = draft("120000", context: context)
+        XCTAssertEqual(typical.currencyCode, "VND")
+        XCTAssertEqual(typical.currencySource, .history)
+        XCTAssertNil(typical.categoryId, "120 000 ₫ is new")
+
+        let small = draft("300", context: context)
+        XCTAssertEqual(small.currencyCode, "RUB", "300 ₫ is less than a rouble")
+        XCTAssertEqual(small.currencySource, .fallback)
+        XCTAssertEqual(small.categoryId, "cat-cafe")
+
+        XCTAssertEqual(draft("95000", context: context).categoryId, "cat-food")
+    }
+
+    func testOldForeignEntriesDoNotDecideTheCurrency() {
+        // Back home: the trip ended two months ago.
+        let context = QE.context(transactions: [
+            dong("v1", nil, 95000, category: "cat-food", raw: "2026-09-26T19:00:00"),
+            dong("v2", nil, 95000, category: "cat-food", raw: "2026-09-25T19:00:00"),
+        ])
+        let result = draft("95000", context: context)
+        XCTAssertEqual(result.currencyCode, "RUB", "an amount once typed in dong is not a reason to switch back")
+        XCTAssertEqual(result.currencySource, .fallback)
+    }
+
+    func testAOneOffCurrencyDoesNotFlipTheHabit() {
+        let context = QE.context(transactions: [
+            QE.tx("u1", "Netflix", amount: 110000, category: "cat-food", raw: "2026-11-26T22:00:00",
+                  foreignAmount: 12, foreignCurrency: "USD"),
+            dong("v1", nil, 81000, category: "cat-cafe", raw: "2026-11-26T09:00:00"),
+            dong("v2", nil, 95000, category: "cat-food", raw: "2026-11-25T19:00:00"),
+            dong("v3", nil, 120000, category: "cat-food", raw: "2026-11-24T19:00:00"),
+            dong("v4", nil, 41000, category: "cat-cafe", raw: "2026-11-23T09:00:00"),
+            dong("v5", nil, 200000, category: "cat-food", raw: "2026-11-22T19:00:00"),
+        ])
+        XCTAssertEqual(draft("", context: context).currencyCode, "VND", "one dollar row among dong")
+        XCTAssertEqual(draft("150000", context: context).currencyCode, "VND", "150 000 is not a dollar amount")
+        XCTAssertEqual(draft("12", context: context).currencyCode, "USD", "12 was the dollar subscription")
+    }
+
+    func testEachAccountHasItsOwnRecentCurrency() {
+        let context = QE.context(transactions: [
+            dong("v1", nil, 95000, category: "cat-food", raw: "2026-11-26T19:00:00"),
+            dong("v2", nil, 95000, category: "cat-food", raw: "2026-11-25T19:00:00"),
+        ])
+        XCTAssertEqual(draft("95000", context: context).currencyCode, "VND")
+        XCTAssertEqual(draft("95000", accountId: "acc-sber", context: context).currencyCode, "RUB")
+        XCTAssertEqual(draft("95000", accountId: "acc-usd", context: context).currencyCode, "USD")
+    }
+
+    func testPrefilledAmountsStayInTheAccountCurrency() {
+        let context = QE.context(transactions: [
+            dong("v1", nil, 95000, category: "cat-food", raw: "2026-11-26T19:00:00"),
+            dong("v2", nil, 95000, category: "cat-food", raw: "2026-11-25T19:00:00"),
+        ])
+        // A widget link / Siri hand-over without a currency: the account's.
+        let request = QuickEntryRequest(mode: .expense, source: .widget, amount: 95000, accountId: "acc-card")
+        XCTAssertEqual(request.overrides.currencyDefault, .account)
+        let seeded = QuickEntryEngine.draft(text: "", mode: .expense, overrides: request.overrides, context: context, now: QE.now)
+        XCTAssertEqual(seeded.currencyCode, "RUB")
+        XCTAssertEqual(QuickEntryRequest(mode: .expense, source: .widget, text: "95000").overrides.currencyDefault, .inferred)
+
+        // Siri saves without showing anything: the amount is in the account currency.
+        let input = QuickEntryIntentInput(type: .expense, amount: 95000, categoryId: nil, accountId: nil, note: nil)
+        guard case .save(let saved) = QuickEntryIntentSupport.plan(input, context: context, now: QE.now) else {
+            return XCTFail("expected a save")
+        }
+        XCTAssertEqual(saved.currencyCode, "RUB")
+    }
+
+    // MARK: «Повторить»
+
+    func testHabitsComeBeforeRecentOneOffs() {
+        let context = QE.context(transactions: [
+            dong("u1", "Ужин", 540000, category: "cat-food", raw: "2026-11-27T10:00:00"),
+            // The partner's morning coffee, four days running.
+            dong("c1", nil, 81000, category: "cat-cafe", raw: "2026-11-26T09:00:00", userId: QE.partner),
+            dong("c2", nil, 81000, category: "cat-cafe", raw: "2026-11-25T09:00:00", userId: QE.partner),
+            dong("c3", nil, 81000, category: "cat-cafe", raw: "2026-11-24T09:00:00", userId: QE.partner),
+            dong("c4", nil, 81000, category: "cat-cafe", raw: "2026-11-23T09:00:00", userId: QE.partner),
+            // A partner's one-off: never offered.
+            dong("q1", "Квиз", 160000, category: "cat-taxi", raw: "2026-11-26T22:00:00", userId: QE.partner),
+            // My lunch twice, at about this time of day.
+            dong("l1", "Завтрак", 150000, category: "cat-food", raw: "2026-11-20T13:00:00"),
+            dong("l2", "Завтрак Вова", 150000, category: "cat-food", raw: "2026-11-18T13:00:00"),
+            // A habit from September: stale, it only fills a free slot.
+            QE.tx("s1", "Такси", amount: 50000, category: "cat-taxi", raw: "2026-09-01T09:00:00"),
+            QE.tx("s2", "Такси", amount: 50000, category: "cat-taxi", raw: "2026-09-02T09:00:00"),
+        ])
+        let items = QuickEntryPredictor.repeatCandidates(context: context, type: .expense, now: QE.now)
+        XCTAssertEqual(items.map(\.sourceTransactionId), ["l1", "c1", "u1", "s2"])
+        XCTAssertEqual(items.map(\.useCount), [2, 4, 1, 2])
+
+        let lunch = items[0]
+        XCTAssertEqual(lunch.description, "", "the wordings disagree: the category names it")
+        XCTAssertEqual(lunch.amount, 150000)
+        XCTAssertEqual(lunch.currencyCode, "VND")
+        XCTAssertEqual(lunch.categoryId, "cat-food")
+
+        let coffee = items[1]
+        XCTAssertEqual(coffee.amount, 81000)
+        XCTAssertEqual(coffee.overrides.currencyDefault, .code("VND"))
+        let repeated = QuickEntryEngine.draft(repeating: coffee, context: context, now: QE.now)
+        XCTAssertEqual(repeated.amount, 81000)
+        XCTAssertEqual(repeated.currencyCode, "VND")
+        XCTAssertEqual(repeated.categoryId, "cat-cafe")
+        XCTAssertEqual(repeated.accountId, "acc-card")
+    }
+
+    func testOneHabitWithSeveralWordings() {
+        let context = QE.context(transactions: [
+            QE.tx("k1", "Кофе", amount: 30000, category: "cat-cafe", raw: "2026-11-26T09:00:00"),
+            QE.tx("k2", nil, amount: 30000, category: "cat-cafe", raw: "2026-11-25T09:00:00"),
+            QE.tx("k3", "кофе!", amount: 30000, category: "cat-cafe", raw: "2026-11-24T09:00:00"),
+        ])
+        let items = QuickEntryPredictor.repeatCandidates(context: context, now: QE.now)
+        XCTAssertEqual(items.count, 1)
+        XCTAssertEqual(items.first?.description, "Кофе")
+        XCTAssertEqual(items.first?.useCount, 3)
+        XCTAssertEqual(items.first?.overrides.currencyDefault, .account, "own currency follows the account")
+    }
+
+    func testATripsHabitEndsWithTheTrip() {
+        let context = QE.context(transactions: [
+            dong("u1", "Ужин", 540000, category: "cat-food", raw: "2026-11-27T10:00:00"),
+            dong("v1", nil, 81000, category: "cat-cafe", raw: "2026-11-26T09:00:00"),
+            dong("v2", nil, 81000, category: "cat-cafe", raw: "2026-11-25T09:00:00"),
+            // Sri Lanka in October: rupees, no longer entered on the card.
+            QE.tx("l1", "Пиво", amount: 63_000, category: "cat-food", raw: "2026-10-21T17:00:00",
+                  foreignAmount: 2600, foreignCurrency: "LKR"),
+            QE.tx("l2", "Пиво", amount: 63_000, category: "cat-food", raw: "2026-10-20T17:00:00",
+                  foreignAmount: 2600, foreignCurrency: "LKR"),
+        ])
+        let items = QuickEntryPredictor.repeatCandidates(context: context, now: QE.now)
+        XCTAssertEqual(items.map(\.sourceTransactionId), ["v1", "u1", "l1"], "the rupee habit only fills a free slot")
+    }
+
+    func testSubscriptionChargesPostedByTheServerAreNotHabits() {
+        // `check-subscriptions` posts «Подписка: <service>» every month.
+        let context = QE.context(transactions: [
+            QE.tx("s1", "Подписка: Railway", amount: 74_683, category: "cat-food", raw: "2026-11-11T00:00:00",
+                  foreignAmount: 9, foreignCurrency: "USD"),
+            QE.tx("s2", "Подписка: Railway", amount: 74_683, category: "cat-food", raw: "2026-10-11T00:00:00",
+                  foreignAmount: 9, foreignCurrency: "USD"),
+            QE.tx("k1", "Кофе", amount: 30000, category: "cat-cafe", raw: "2026-11-01T09:00:00"),
+        ])
+        let items = QuickEntryPredictor.repeatCandidates(context: context, now: QE.now)
+        XCTAssertEqual(items.map(\.sourceTransactionId), ["k1"])
+        let result = QuickEntryEngine.draft(text: "500", context: context, now: QE.now)
+        XCTAssertEqual(result.currencyCode, "RUB", "the charges say nothing about what the user types")
+    }
+
+    func testHabitsFollowTheTimeOfDay() {
+        let context = QE.context(transactions: [
+            QE.tx("m1", "Кофе", amount: 30000, category: "cat-cafe", raw: "2026-11-25T08:00:00"),
+            QE.tx("m2", "Кофе", amount: 30000, category: "cat-cafe", raw: "2026-11-24T08:00:00"),
+            QE.tx("e1", "Ужин", amount: 200000, category: "cat-food", raw: "2026-11-25T20:00:00"),
+            QE.tx("e2", "Ужин", amount: 200000, category: "cat-food", raw: "2026-11-24T20:00:00"),
+        ])
+        let morning = QuickEntryPredictor.repeatCandidates(context: context, now: QE.date(2026, 11, 27, 9, 0))
+        XCTAssertEqual(morning.map(\.description), ["Кофе", "Ужин"])
+        let evening = QuickEntryPredictor.repeatCandidates(context: context, now: QE.date(2026, 11, 27, 20, 30))
+        XCTAssertEqual(evening.map(\.description), ["Ужин", "Кофе"])
     }
 }
