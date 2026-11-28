@@ -296,6 +296,80 @@ final class SpotlightTourTests: XCTestCase {
         XCTAssertFalse(defaults.bool(forKey: SpotlightManager.completedKey))
     }
 
+    // MARK: Lessons (Settings → «Обучение»)
+
+    func test_lessonsCoverEveryStepOnceInTourOrder() {
+        let targets = TutorialLesson.allCases.flatMap(\.targets)
+        XCTAssertEqual(Set(targets), Set(SpotlightTarget.allCases), "every target belongs to a lesson")
+        XCTAssertEqual(targets.count, SpotlightTarget.allCases.count, "and to one only")
+        XCTAssertEqual(SpotlightStep.allSteps.map(\.target), targets, "the full tour is the lessons in order")
+        for lesson in TutorialLesson.allCases {
+            XCTAssertFalse(lesson.steps.isEmpty, "\(lesson)")
+            for target in lesson.targets {
+                XCTAssertEqual(TutorialLesson.lesson(for: target), lesson)
+            }
+        }
+        XCTAssertEqual(TutorialLesson.allCases.count, 8)
+    }
+
+    func test_aLessonRunsOnItsOwnAndCountsOnceItsLastStepIsPassed() {
+        let manager = makeManager()
+        manager.run([.budgets])
+        XCTAssertTrue(manager.isActive)
+        XCTAssertEqual(manager.steps.map(\.target), [.budgetCard, .subscriptions])
+        manager.next()
+        XCTAssertTrue(manager.completedLessons.isEmpty, "one step of two is not the lesson")
+        manager.next()
+        XCTAssertFalse(manager.isActive)
+        XCTAssertEqual(manager.completedLessons, [.budgets])
+        // Kept across launches.
+        XCTAssertEqual(makeManager().completedLessons, [.budgets])
+    }
+
+    func test_skippingCountsOnlyTheLessonsPassed() {
+        let manager = makeManager()
+        manager.start()
+        // Through «Счета и карты» (two steps), then skip.
+        manager.next()
+        manager.next()
+        manager.skip()
+        XCTAssertEqual(manager.completedLessons, [.accounts])
+    }
+
+    func test_aLessonFromSettingsWaitsUntilSettingsIsClosed() {
+        let manager = makeManager()
+        manager.request([.debts])
+        XCTAssertFalse(manager.isActive)
+        XCTAssertEqual(manager.pendingLessons, [.debts])
+        manager.startPending()
+        XCTAssertNil(manager.pendingLessons)
+        XCTAssertTrue(manager.isActive)
+        XCTAssertEqual(manager.currentStep?.target, .debtsCard)
+        // Even after the tour was finished once.
+        manager.finish()
+        manager.request([.profile])
+        manager.startPending()
+        XCTAssertEqual(manager.currentStep?.target, .profileAvatar)
+    }
+
+    func test_aNewUserIsInvitedOnce() {
+        let manager = makeManager()
+        XCTAssertTrue(manager.shouldOfferIntro)
+        manager.answerIntro(showTour: false)
+        XCTAssertFalse(manager.isActive)
+        XCTAssertFalse(manager.shouldOfferIntro, "«Позже» is not asked again")
+        manager.start()
+        XCTAssertFalse(manager.isActive, "nor does the tour start by itself")
+
+        let other = UserDefaults(suiteName: suite + ".intro")!
+        other.removePersistentDomain(forName: suite + ".intro")
+        defer { other.removePersistentDomain(forName: suite + ".intro") }
+        let shown = SpotlightManager(defaults: other)
+        shown.answerIntro(showTour: true)
+        XCTAssertTrue(shown.isActive, "«Показать» runs the tour")
+        XCTAssertFalse(shown.shouldOfferIntro)
+    }
+
     func test_inactiveTourNeverSkips() {
         let manager = makeManager()
         manager.skipStepIfUnanchored()

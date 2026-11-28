@@ -29,6 +29,8 @@ import UIKit
 /// JPEGs, through the app's real download path — no network, no assets.
 enum UIHarnessCoverScreen: String, CaseIterable {
     case homeBright, homeDark, crop, ownerSection, memberSection, shared, cards, cardForm
+    /// Settings → «Обучение» (three lessons done) and the «Знакомство» card.
+    case tutorial, tourIntro
 
     static var requested: UIHarnessCoverScreen? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -238,6 +240,17 @@ struct UIHarnessCoverScreenView: View {
         switch screen {
         case .homeBright, .homeDark, .cards:
             MainTabView()
+        case .tutorial:
+            NavigationStack { TutorialView() }
+                .environment(Self.tutorialManager)
+        case .tourIntro:
+            ZStack(alignment: .bottom) {
+                MainTabView()
+                Color.black.opacity(0.35).ignoresSafeArea()
+                TutorialIntroCard(onShow: {}, onLater: {})
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 16)
+            }
         case .cardForm:
             AccountFormView(editingAccount: UIHarnessCovers.coloredAccount) {}
                 .task {
@@ -267,6 +280,16 @@ struct UIHarnessCoverScreenView: View {
             }
         }
     }
+
+    /// A tour manager with three lessons gone through (its own defaults).
+    private static let tutorialManager: SpotlightManager = {
+        let defaults = UserDefaults(suiteName: "UIHarness.tutorial")!
+        defaults.removePersistentDomain(forName: "UIHarness.tutorial")
+        let manager = SpotlightManager(defaults: defaults)
+        manager.run([.accounts, .firstEntry, .insights])
+        for _ in 0..<4 { manager.next() }
+        return manager
+    }()
 
     /// The form opens at the top; «Обложка» sits below the icon and colour
     /// grids.

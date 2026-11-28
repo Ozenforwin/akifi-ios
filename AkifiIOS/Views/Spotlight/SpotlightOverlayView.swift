@@ -11,6 +11,16 @@ struct SpotlightOverlayView: View {
                 // Dimmed background with cutout
                 dimOverlay(step: step)
 
+                // A ring in the app's colour around what the step is about.
+                if let frame = manager.currentFrame {
+                    RoundedRectangle(cornerRadius: step.cornerRadius + 3, style: .continuous)
+                        .strokeBorder(Color.accent, lineWidth: 3)
+                        .frame(width: frame.width + step.padding * 2 + 6, height: frame.height + step.padding * 2 + 6)
+                        .position(x: frame.midX, y: frame.midY)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+
                 // Tooltip
                 if let frame = manager.currentFrame {
                     tooltipView(step: step, frame: frame)

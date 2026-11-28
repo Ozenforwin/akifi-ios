@@ -237,6 +237,19 @@ Fallback mapping (iOS 18–25), provided by `Glass.swift`:
   centre; they fly out from the centre one after another on a spring, and
   again on each page swiped to. In «Кольцо» the form always opens the
   picker; accessibility text sizes get the list.
+- **Tour as lessons** (Settings → «Обучение», `TutorialView`): the 10
+  spotlight steps are cut into 8 `TutorialLesson`s (Счета и карты, Первая
+  запись, Подсказки, Долги, История, Аналитика, Бюджеты и подписки,
+  Профиль); «Пройдено уроков N из M» on a card in the accent colour, «Пройти
+  обучение заново», each lesson runs alone (Settings pops first, then the
+  tour runs on Home's tabs). A lesson counts once its last step is passed.
+  A new user gets the «Знакомство с Akifi» card (Показать / Позже) instead
+  of a tour that starts by itself. The spotlight cut-out has a 3 pt accent
+  ring.
+- **No sign on zero.** An amount that shows as zero has no «-» / «+»
+  (`CurrencyManager.signed`, `formatBalance`, `WidgetMoney.format`): a
+  −0,13 ₽ balance on a rouble card is «0 ₽» — `initial_balance` is whole
+  roubles, so «set the balance to 0» can leave kopecks.
 - **Haptics go through `HapticManager`** (Settings → «Вибрация» switches
   them all off): selection for value changes (segments via
   `Binding.withHaptic()`, account swipe, colour / icon / texture, a detent

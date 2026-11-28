@@ -446,6 +446,7 @@
 		E910CAA4A4A063D6F829390E /* SharedSnapshotWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E80EBDA381CDAD5CBF7BEB0 /* SharedSnapshotWriter.swift */; };
 		E984E71638C44E9E7534312C /* akifi_logo.png in Resources */ = {isa = PBXBuildFile; fileRef = 5656863DA0BB761890744ECF /* akifi_logo.png */; };
 		EA654A358A4D3ACFAC2178F3 /* CashFlowForecastView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD561221F1BE7179891BAC4B /* CashFlowForecastView.swift */; };
+		EA9BA674478771B64B3E7CDA /* TutorialView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBDDFE8F03F43A6881B188EE /* TutorialView.swift */; };
 		EABF9430D7D93E4004AD3770 /* Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = F548FDEE64F06C210D42CBDA /* Profile.swift */; };
 		EB0FB8AD7F18907F030A6AB8 /* ActiveCurrencyPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0486BF93797DCCFBF5882C2A /* ActiveCurrencyPicker.swift */; };
 		EB951E3BD36BAB55FBE57468 /* ShareConversationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E59DC81DB3B2EDB1356AD8F /* ShareConversationSheet.swift */; };
@@ -915,6 +916,7 @@
 		D9D69516335AAE88A38504AF /* R11PluralsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = R11PluralsTests.swift; sourceTree = "<group>"; };
 		DA6A5EFFDBABEFE7D173AAEF /* DebtMathTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebtMathTests.swift; sourceTree = "<group>"; };
 		DAB99E418B6A34CDD23F1240 /* KeyboardTapDismiss.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardTapDismiss.swift; sourceTree = "<group>"; };
+		DBDDFE8F03F43A6881B188EE /* TutorialView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TutorialView.swift; sourceTree = "<group>"; };
 		DC0F925C8D01829EEFAB0374 /* AiRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiRepository.swift; sourceTree = "<group>"; };
 		DC6691388412DB0C12F54270 /* QuickEntryContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickEntryContext.swift; sourceTree = "<group>"; };
 		DC9A03C93ED2FDADF9ED9A44 /* Currency.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Currency.swift; sourceTree = "<group>"; };
@@ -1625,6 +1627,7 @@
 				0F36AAA68493118CF39A4D3E /* ProfileEditView.swift */,
 				C7ABE6CED9D074DA7137C85F /* SettingsView.swift */,
 				C5CB1BDF1427464125AAE652 /* TagManagementView.swift */,
+				DBDDFE8F03F43A6881B188EE /* TutorialView.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -2480,6 +2483,7 @@
 				6B4D788282A411C3A672E8E5 /* TransactionsTabView.swift in Sources */,
 				86AFDAB951F927B388EDEBFE /* TransactionsViewModel.swift in Sources */,
 				A7A02FD46221C19DBDFD8FFD /* TransferFormView.swift in Sources */,
+				EA9BA674478771B64B3E7CDA /* TutorialView.swift in Sources */,
 				B91F9714824906305E9FA9EB /* TxnSettlementSheetView.swift in Sources */,
 				7A44D92BC29FE7D0E8027953 /* UIHarness.swift in Sources */,
 				298C8EBD3071E10CF3100F90 /* UIHarnessCovers.swift in Sources */,

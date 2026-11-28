@@ -2,9 +2,6 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppViewModel.self) private var appViewModel
-    /// Optional: the UI harness shows Settings without the app's root.
-    @Environment(SpotlightManager.self) private var spotlight: SpotlightManager?
-    @Environment(\.dismiss) private var dismiss
     @AppStorage("appLanguage") private var appLanguage = "system"
     @State private var showDeleteConfirmation = false
     @State private var showReceiptScanner = false
@@ -121,22 +118,11 @@ struct SettingsView: View {
 
                 HapticToggleRow()
 
-                // Replays the tour now: back to Home (Settings is pushed on
-                // its stack — the first step points at the avatar there),
-                // then the tour from step one.
-                Button {
-                    HapticManager.light()
-                    dismiss()
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .seconds(0.6))
-                        if let spotlight {
-                            spotlight.restart()
-                        } else {
-                            UserDefaults.standard.set(false, forKey: SpotlightManager.completedKey)
-                        }
-                    }
+                // «Обучение»: progress, the whole tour again, each lesson.
+                NavigationLink {
+                    TutorialView()
                 } label: {
-                    SettingsRow(icon: "lightbulb.fill", color: .yellow, title: String(localized: "settings.resetTutorial"))
+                    SettingsRow(icon: "graduationcap.fill", color: .yellow, title: String(localized: "settings.tutorial"))
                 }
             }
 

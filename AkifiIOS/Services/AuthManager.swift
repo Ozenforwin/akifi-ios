@@ -466,5 +466,8 @@ final class AuthManager {
         UserDefaults.standard.removeObject(forKey: "appLanguage")
         UserDefaults.standard.removeObject(forKey: "categoryLayout")
         UserDefaults.standard.removeObject(forKey: "hapticEnabled")
+        UserDefaults.standard.removeObject(forKey: "accountCardsStyle")
+        UserDefaults.standard.removeObject(forKey: "tutorial_lessons_done")
+        UserDefaults.standard.removeObject(forKey: "tutorial_intro_seen")
     }
 }

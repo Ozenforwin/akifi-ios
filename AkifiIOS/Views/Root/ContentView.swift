@@ -168,6 +168,9 @@ struct MainTabView: View {
     /// The tour was due while the Assistant tab was open — it starts when
     /// the user leaves the chat instead of pulling them out of it.
     @State private var spotlightStartPending = false
+    /// «Знакомство с Akifi» — the invitation in place of a tour that
+    /// starts by itself.
+    @State private var showTourIntro = false
 
     private struct PendingInvite: Identifiable {
         let code: String
@@ -249,12 +252,26 @@ struct MainTabView: View {
             topBanners
                 .zIndex(2)
 
+            if showTourIntro {
+                tourIntro
+                    .zIndex(4.5)
+            }
+
             // Spotlight onboarding overlay (must be LAST — above everything)
             SpotlightOverlayView(manager: spotlightManager)
                 .zIndex(5)
         }
         .environment(currentAccountContext)
         .environment(spotlightManager)
+        // A lesson from Settings → «Обучение»: Home pops Settings, then it
+        // runs.
+        .onChange(of: spotlightManager.pendingLessons) { _, pending in
+            guard pending != nil else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(0.6))
+                spotlightManager.startPending()
+            }
+        }
         // Each step shows on its own tab (also the first one: the tour may
         // start while another tab is open).
         .onChange(of: spotlightStepKey) { _, _ in
@@ -544,7 +561,36 @@ struct MainTabView: View {
                 spotlightStartPending = true
                 return
             }
-            spotlightManager.start()
+            // A new user is asked first («Знакомство с Akifi»); the tour
+            // never starts by itself any more.
+            guard spotlightManager.shouldOfferIntro, !showTourIntro else { return }
+            withAnimation(.spring(duration: 0.45, bounce: 0.15)) { showTourIntro = true }
+        }
+    }
+
+    /// The invitation over a dimmed screen, at the bottom.
+    private var tourIntro: some View {
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(0.35)
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
+            TutorialIntroCard(
+                onShow: { answerTourIntro(showTour: true) },
+                onLater: { answerTourIntro(showTour: false) }
+            )
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+        .transition(.opacity)
+    }
+
+    private func answerTourIntro(showTour: Bool) {
+        HapticManager.light()
+        withAnimation(.easeInOut(duration: 0.25)) { showTourIntro = false }
+        Task { @MainActor in
+            if showTour { try? await Task.sleep(for: .seconds(0.3)) }
+            spotlightManager.answerIntro(showTour: showTour)
         }
     }
 
