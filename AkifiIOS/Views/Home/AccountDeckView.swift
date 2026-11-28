@@ -108,15 +108,38 @@ struct AccountDeckView: View {
     #endif
     @State private var dragX: CGFloat = 0
     @State private var cardWidth: CGFloat = 0
+    /// The glass «Новый счёт» card is in front (`selectedIndex` keeps the
+    /// last account meanwhile).
+    @State private var onAddCard = AddAccountCard.harnessStartsHere
 
     private var count: Int { accounts.count }
     private var selected: Int { count == 0 ? 0 : min(max(selectedIndex, 0), count - 1) }
+    private var hasAddCard: Bool { onAddAccount != nil }
+    /// The accounts, then the «Новый счёт» card.
+    private var total: Int { count + (hasAddCard ? 1 : 0) }
+    /// Position of the front card among `total`.
+    private var front: Int { onAddCard && hasAddCard ? count : selected }
 
     var body: some View {
         VStack(spacing: 4) {
             ZStack(alignment: .top) {
                 ForEach(Array(accounts.enumerated()), id: \.element.id) { index, account in
-                    card(account, slot: AccountDeckLayout.slot(index: index, selected: selected, count: count, fanned: isFanned), index: index)
+                    card(index: index, slot: slot(index)) { peeking in
+                        HomeAccountCard(
+                            account: account,
+                            balance: balanceFor(account),
+                            hiddenBalances: $hiddenBalances,
+                            onEditAccount: onEditAccount,
+                            onShareAccount: onShareAccount,
+                            onSetPrimary: onSetPrimary,
+                            peeking: peeking
+                        )
+                    }
+                }
+                if hasAddCard {
+                    card(index: count, slot: slot(count)) { peeking in
+                        AddAccountCard(onAdd: { onAddAccount?() }, peeking: peeking)
+                    }
                 }
             }
             .frame(maxWidth: .infinity)
@@ -125,28 +148,33 @@ struct AccountDeckView: View {
             controls
         }
         .homeAccountsUpkeep(accounts)
+        // An account chosen elsewhere (primary, a new one) leaves the
+        // «Новый счёт» card.
+        .onChange(of: selectedIndex) { _, _ in onAddCard = false }
+        .onChange(of: accounts.count) { _, _ in onAddCard = false }
+    }
+
+    private func slot(_ index: Int) -> AccountDeckLayout.Slot {
+        AccountDeckLayout.slot(index: index, selected: front, count: total, fanned: isFanned)
+    }
+
+    /// Item `index` of the deck (`count` = the «Новый счёт» card).
+    private func title(of index: Int) -> String {
+        index < count ? accounts[index].name : String(localized: "account.new")
     }
 
     // MARK: Cards
 
     @ViewBuilder
-    private func card(_ account: Account, slot: AccountDeckLayout.Slot, index: Int) -> some View {
+    private func card<Content: View>(index: Int, slot: AccountDeckLayout.Slot, @ViewBuilder content: (Bool) -> Content) -> some View {
         let isFront = slot.depth == 0
-        HomeAccountCard(
-            account: account,
-            balance: balanceFor(account),
-            hiddenBalances: $hiddenBalances,
-            onEditAccount: onEditAccount,
-            onShareAccount: onShareAccount,
-            onSetPrimary: onSetPrimary,
-            peeking: !isFront && !isFanned
-        )
+        content(!isFront && !isFanned)
         // The cards behind are pictures to tap, not controls.
         .allowsHitTesting(isFront)
         .accessibilityHidden(!isFront)
         .overlay(alignment: .top) {
             if !isFront && slot.isVisible {
-                bringForwardButton(account, index: index)
+                bringForwardButton(title: title(of: index), index: index)
             }
         }
         .scaleEffect(slot.scale, anchor: .top)
@@ -155,11 +183,11 @@ struct AccountDeckView: View {
         .rotationEffect(.degrees(isFront && !reduceMotion ? Double(dragX / max(cardWidth, 1)) * 6 : 0), anchor: .bottom)
         .opacity(slot.isVisible ? 1 : 0)
         .zIndex(slot.zIndex)
-        .gesture(isFront && count > 1 && !isFanned ? swipe : nil)
+        .gesture(isFront && total > 1 && !isFanned ? swipe : nil)
     }
 
     /// The visible strip of a card behind: one tap brings it forward.
-    private func bringForwardButton(_ account: Account, index: Int) -> some View {
+    private func bringForwardButton(title: String, index: Int) -> some View {
         Button {
             bringForward(index)
         } label: {
@@ -168,7 +196,7 @@ struct AccountDeckView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: account.name))
+        .accessibilityLabel(Text(verbatim: title))
         .accessibilityHint(String(localized: "home.deck.bringForward.hint"))
     }
 
@@ -187,9 +215,9 @@ struct AccountDeckView: View {
                 withAnimation(motion) {
                     dragX = 0
                     if goNext {
-                        selectedIndex = (selected + 1) % count
+                        show((front + 1) % total)
                     } else if goPrev {
-                        selectedIndex = (selected - 1 + count) % count
+                        show((front - 1 + total) % total)
                     }
                 }
                 if goNext || goPrev { HapticManager.selection() }
@@ -197,11 +225,21 @@ struct AccountDeckView: View {
     }
 
     private func bringForward(_ index: Int) {
-        guard index != selected || isFanned else { return }
+        guard index != front || isFanned else { return }
         HapticManager.selection()
         withAnimation(motion) {
-            selectedIndex = index
+            show(index)
             isFanned = false
+        }
+    }
+
+    /// Puts item `index` in front (`count` = the «Новый счёт» card).
+    private func show(_ index: Int) {
+        if index >= count {
+            onAddCard = true
+        } else {
+            selectedIndex = index
+            onAddCard = false
         }
     }
 
@@ -214,7 +252,7 @@ struct AccountDeckView: View {
     /// «Все счета» fans the stack out (and back); «+» adds an account.
     private var controls: some View {
         HStack(spacing: 4) {
-            if count > 1 {
+            if total > 1 {
                 Button {
                     HapticManager.light()
                     withAnimation(motion) { isFanned.toggle() }
@@ -232,14 +270,14 @@ struct AccountDeckView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityValue(Text(verbatim: accounts.indices.contains(selected) ? accounts[selected].name : ""))
+                .accessibilityValue(Text(verbatim: title(of: front)))
                 .accessibilityAdjustableAction { direction in
                     // VoiceOver: swipe up / down moves through the accounts,
                     // like the carousel's page dots.
                     withAnimation(motion) {
                         switch direction {
-                        case .increment: selectedIndex = (selected + 1) % count
-                        case .decrement: selectedIndex = (selected - 1 + count) % count
+                        case .increment: show((front + 1) % total)
+                        case .decrement: show((front - 1 + total) % total)
                         @unknown default: break
                         }
                     }

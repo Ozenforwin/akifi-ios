@@ -225,10 +225,18 @@ Fallback mapping (iOS 18–25), provided by `Glass.swift`:
   (`AccountDeckLayout`); swipe the front card sideways to send it to the
   back, tap a strip to bring that card forward, «Все счета» fans every
   card out (76 pt each). Reduce Motion: plain slide / short ease, no turn.
+- **«Новый счёт» card** (`AddAccountCard`): a glass card in the account
+  card's proportions after the last account — the carousel's last page, the
+  deck's last card — and Home's empty state. Glass because it is a control;
+  a 1 pt outline in the text colour (glass alone vanishes over the light
+  grouped background). In the deck the card behind shows through it.
 - **«Вид категорий» is back** (Settings, `CategoryLayout`, key
-  `categoryLayout`): «Сетка» / «Список» in the full form's «Категория»
-  and in the «Все» picker of quick entry. The «Кольцо» left with the old
-  «+» flow in 1.6.0; a stored «wheel» reads as the grid.
+  `categoryLayout`): «Кольцо» / «Сетка» / «Список» in the full form's
+  «Категория» and in the «Все» picker of quick entry. «Кольцо»: up to 8
+  categories around a circle per page (swiped), the close button in the
+  centre; they fly out from the centre one after another on a spring, and
+  again on each page swiped to. In «Кольцо» the form always opens the
+  picker; accessibility text sizes get the list.
 - **Haptics go through `HapticManager`** (Settings → «Вибрация» switches
   them all off): selection for value changes (segments via
   `Binding.withHaptic()`, account swipe, colour / icon / texture, a detent

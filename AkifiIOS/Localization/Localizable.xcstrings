@@ -3199,6 +3199,52 @@
         }
       }
     },
+    "home.addCard.subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card, cash or deposit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarjeta, efectivo o depósito"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Карта, наличные или вклад"
+          }
+        }
+      }
+    },
+    "home.addCard.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to create"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca para crear"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите, чтобы создать"
+          }
+        }
+      }
+    },
     "account.cover.a11y.saving" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19790,7 +19836,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add account"
+            "value" : "Añadir cuenta"
           }
         },
         "ru" : {

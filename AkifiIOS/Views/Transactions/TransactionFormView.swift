@@ -391,7 +391,9 @@ struct TransactionFormView: View {
                 }
 
                 Section(String(localized: "common.category")) {
-                    if filteredCategories.count > 8 {
+                    // «Кольцо» opens the picker even for a few categories —
+                    // a circle doesn't fit inline in the form.
+                    if filteredCategories.count > 8 || categoryLayout == .wheel {
                         Button {
                             showCategoryPicker = true
                         } label: {

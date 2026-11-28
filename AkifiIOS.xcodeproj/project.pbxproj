@@ -422,6 +422,7 @@
 		DC4EDA9178EABCFD06606098 /* OfflineQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCE72BAFFA37271F6BF64106 /* OfflineQueue.swift */; };
 		DC9D5F73ECBB4B2767F4D1FB /* AuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD71B178C79E5256314A6EC4 /* AuthManager.swift */; };
 		DCCE4FDDAB4F748E5F7F3296 /* PendingOperationCodableTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 858E6B9892EC765AE6C97E15 /* PendingOperationCodableTests.swift */; };
+		DD7CBECDCF9F7CC2A3737678 /* AddAccountCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E127F358334565515802C34 /* AddAccountCard.swift */; };
 		DE00A59284319F4F7517AE0F /* AccountCoverRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4675CB5DE9B574BCEC424AF /* AccountCoverRepositoryTests.swift */; };
 		DE1DB9A61239B62C36EEF0A8 /* FinancialNote.swift in Sources */ = {isa = PBXBuildFile; fileRef = 463C4CB313C3A168D97B0EF9 /* FinancialNote.swift */; };
 		DE38E6ED7F124F1B58E1FB13 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81816EE24C0CD8CB770E5FD4 /* AppDelegate.swift */; };
@@ -714,6 +715,7 @@
 		6D058D6C4B704A2FC9F6F868 /* InsightCardsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsightCardsView.swift; sourceTree = "<group>"; };
 		6D9E0D98C07B9436403CFC29 /* TransactionSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionSearchView.swift; sourceTree = "<group>"; };
 		6D9EDFEB4EDB350BBE0638E8 /* UIHarnessCovers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIHarnessCovers.swift; sourceTree = "<group>"; };
+		6E127F358334565515802C34 /* AddAccountCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddAccountCard.swift; sourceTree = "<group>"; };
 		6E80EBDA381CDAD5CBF7BEB0 /* SharedSnapshotWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedSnapshotWriter.swift; sourceTree = "<group>"; };
 		6F984590947A492712553196 /* UserAccountDefaultsRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserAccountDefaultsRepository.swift; sourceTree = "<group>"; };
 		6F9AFFD83336947E443C98CF /* SheetCloseButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SheetCloseButton.swift; sourceTree = "<group>"; };
@@ -1148,6 +1150,7 @@
 				70109E59A2B41E0AF3CDC2AC /* AccountCoverViews.swift */,
 				63B1069EF4B2AF7B64B2B335 /* AccountDeckView.swift */,
 				676F23AAA29C1D39C746C9AE /* AccountFormView.swift */,
+				6E127F358334565515802C34 /* AddAccountCard.swift */,
 				149E11AA96194A21601EE73F /* HomeSavingsSnapshotView.swift */,
 				616C0D248E5CD52D019DE875 /* HomeTabView.swift */,
 				6D058D6C4B704A2FC9F6F868 /* InsightCardsView.swift */,
@@ -2184,6 +2187,7 @@
 				0AA8DBCDA3C13B7FC5B3DB6D /* AchievementsViewModel.swift in Sources */,
 				4B8053643D54199D333D083A /* ActionPreviewSheet.swift in Sources */,
 				EB0FB8AD7F18907F030A6AB8 /* ActiveCurrencyPicker.swift in Sources */,
+				DD7CBECDCF9F7CC2A3737678 /* AddAccountCard.swift in Sources */,
 				841F2CADF5FE32648BCA76CA /* AiConversation.swift in Sources */,
 				C00001869001CAAFF57ED39E /* AiRepository.swift in Sources */,
 				C52AC774F4405C0A1A0752A1 /* AkifiApp.swift in Sources */,

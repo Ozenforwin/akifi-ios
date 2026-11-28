@@ -98,13 +98,31 @@ final class AccountDeckLayoutTests: XCTestCase {
 
 /// Settings → «Вид категорий», back in 1.6.1 with grid and list.
 final class CategoryLayoutSettingTests: XCTestCase {
-    func testTheRetiredWheelReadsAsTheGrid() {
-        // @AppStorage falls back to its default when the stored raw value
-        // has no case — a «wheel» chosen before 1.6 shows the grid.
-        XCTAssertNil(CategoryLayout(rawValue: "wheel"))
+    func testAChoiceMadeBefore16ComesBack() {
+        XCTAssertEqual(CategoryLayout(rawValue: "wheel"), .wheel, "«Кольцо» is back («круга не вижу»)")
         XCTAssertEqual(CategoryLayout(rawValue: "list"), .list)
         XCTAssertEqual(CategoryLayout(rawValue: "grid"), .grid)
         XCTAssertEqual(CategoryLayout.storageKey, "categoryLayout", "the pre-1.6 key, so an old choice comes back")
+    }
+
+    func testTheWheelPagesEightAroundACircle() {
+        XCTAssertEqual(CategoryWheelLayout.pageCount(0), 1)
+        XCTAssertEqual(CategoryWheelLayout.pageCount(8), 1)
+        XCTAssertEqual(CategoryWheelLayout.pageCount(9), 2)
+        let items = Array(0..<11)
+        XCTAssertEqual(Array(CategoryWheelLayout.page(0, of: items)), Array(0..<8))
+        XCTAssertEqual(Array(CategoryWheelLayout.page(1, of: items)), [8, 9, 10])
+        XCTAssertTrue(CategoryWheelLayout.page(2, of: items).isEmpty)
+
+        let points = CategoryWheelLayout.positions(count: 4, radius: 100)
+        XCTAssertEqual(points.count, 4)
+        XCTAssertEqual(points[0].x, 0, accuracy: 1e-9)
+        XCTAssertEqual(points[0].y, -100, accuracy: 1e-9, "the first at 12 o'clock")
+        XCTAssertEqual(points[1].x, 100, accuracy: 1e-9, "then clockwise")
+        for p in CategoryWheelLayout.positions(count: 8, radius: 100) {
+            XCTAssertEqual((p.x * p.x + p.y * p.y).squareRoot(), 100, accuracy: 1e-9)
+        }
+        XCTAssertTrue(CategoryWheelLayout.positions(count: 0).isEmpty)
     }
 
     func testEveryLayoutHasANameInAllThreeLanguages() throws {

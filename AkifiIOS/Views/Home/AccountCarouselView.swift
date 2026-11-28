@@ -52,10 +52,18 @@ struct AccountCarouselView: View {
     /// `GeometryReader` with a fixed height), so the card's height follows
     /// its content and grows with Dynamic Type.
     @State private var cardWidth: CGFloat = 0
+    /// The glass «Новый счёт» card after the last account is showing
+    /// (`selectedIndex` keeps the last account meanwhile).
+    @State private var onAddPage = AddAccountCard.harnessStartsHere
 
     /// Gap between neighbouring cards while they are dragged.
     static let cardSpacing: CGFloat = 12
 
+    /// The accounts, then the «Новый счёт» card (when adding is possible).
+    private var pageCount: Int { accounts.count + (onAddAccount == nil ? 0 : 1) }
+    private var currentPage: Int { onAddPage ? accounts.count : selectedIndex }
+    private var nextPage: Int { (currentPage + 1) % pageCount }
+    private var prevPage: Int { (currentPage - 1 + pageCount) % pageCount }
     private var nextIndex: Int { (selectedIndex + 1) % accounts.count }
     private var prevIndex: Int { (selectedIndex - 1 + accounts.count) % accounts.count }
 
@@ -70,18 +78,18 @@ struct AccountCarouselView: View {
             ZStack(alignment: .top) {
                 // Neighbours one stride to either side, dragged together
                 // with the active card.
-                if accounts.count > 1 {
-                    cardView(for: nextIndex)
+                if pageCount > 1 {
+                    pageView(nextPage)
                         .carouselMotion(position: progress + 1, reduceMotion: reduceMotion)
                         .offset(x: dragOffset + pageStride)
                         .accessibilityHidden(true)
-                    cardView(for: prevIndex)
+                    pageView(prevPage)
                         .carouselMotion(position: progress - 1, reduceMotion: reduceMotion)
                         .offset(x: dragOffset - pageStride)
                         .accessibilityHidden(true)
                 }
 
-                cardView(for: selectedIndex)
+                pageView(currentPage)
                     .carouselMotion(position: progress, reduceMotion: reduceMotion)
                     .offset(x: dragOffset)
             }
@@ -90,7 +98,7 @@ struct AccountCarouselView: View {
             .clipped()
             .contentShape(Rectangle())
             .gesture(
-                accounts.count > 1
+                pageCount > 1
                 ? DragGesture(minimumDistance: 15)
                     .onChanged { value in
                         guard !isAnimating else { return }
@@ -107,7 +115,7 @@ struct AccountCarouselView: View {
                             // The tick lands as the card commits, not when
                             // the slide ends.
                             HapticManager.selection()
-                            let newIndex = goNext ? nextIndex : prevIndex
+                            let newPage = goNext ? nextPage : prevPage
                             let target: CGFloat = goNext ? -pageStride : pageStride
                             withAnimation(AccountCarouselMotion.commit(reduceMotion: reduceMotion)) {
                                 dragOffset = target
@@ -120,7 +128,12 @@ struct AccountCarouselView: View {
                                 var swap = SwiftUI.Transaction()
                                 swap.disablesAnimations = true
                                 withTransaction(swap) {
-                                    selectedIndex = newIndex
+                                    if newPage == accounts.count {
+                                        onAddPage = true
+                                    } else {
+                                        onAddPage = false
+                                        selectedIndex = newPage
+                                    }
                                     dragOffset = 0
                                 }
                                 isAnimating = false
@@ -137,6 +150,10 @@ struct AccountCarouselView: View {
             pageControl
         }
         .homeAccountsUpkeep(accounts)
+        // An account chosen elsewhere (primary, a new one) leaves the
+        // «Новый счёт» card.
+        .onChange(of: selectedIndex) { _, _ in onAddPage = false }
+        .onChange(of: accounts.count) { _, _ in onAddPage = false }
     }
 
     // MARK: - Page control
@@ -151,8 +168,8 @@ struct AccountCarouselView: View {
                 HStack(spacing: 6) {
                     ForEach(0..<accounts.count, id: \.self) { index in
                         Capsule()
-                            .fill(index == selectedIndex ? Color(hex: accounts[index].color) : Color(.tertiaryLabel))
-                            .frame(width: index == selectedIndex ? 20 : 6, height: 6)
+                            .fill(index == currentPage ? Color(hex: accounts[index].color) : Color(.tertiaryLabel))
+                            .frame(width: index == currentPage ? 20 : 6, height: 6)
                             .animation(.easeInOut(duration: 0.2), value: selectedIndex)
                     }
                 }
@@ -162,8 +179,8 @@ struct AccountCarouselView: View {
                 .accessibilityAdjustableAction { direction in
                     guard !isAnimating else { return }
                     switch direction {
-                    case .increment: selectedIndex = nextIndex
-                    case .decrement: selectedIndex = prevIndex
+                    case .increment: onAddPage = false; selectedIndex = nextIndex
+                    case .decrement: onAddPage = false; selectedIndex = prevIndex
                     @unknown default: break
                     }
                 }
@@ -182,6 +199,16 @@ struct AccountCarouselView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(String(localized: "home.addAccount"))
+        }
+    }
+
+    /// An account's card, or the «Новый счёт» card after the last one.
+    @ViewBuilder
+    private func pageView(_ page: Int) -> some View {
+        if page < accounts.count {
+            cardView(for: page)
+        } else {
+            AddAccountCard { onAddAccount?() }
         }
     }
 

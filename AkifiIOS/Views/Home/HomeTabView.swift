@@ -293,16 +293,9 @@ struct HomeTabView: View {
                 buttonTitle: String(localized: "home.addAccount")
             ) { showAddAccount = true }
         } else if dataStore.accounts.isEmpty {
-            // Empty state: the one place a full-width primary button belongs.
-            Button {
-                showAddAccount = true
-            } label: {
-                Label(String(localized: "home.addAccount"), systemImage: "plus")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.akifiPrimary)
-            .controlSize(.large)
+            // Empty state: the glass «Новый счёт» card where the first
+            // account will be (as at the end of the carousel and the deck).
+            AddAccountCard { showAddAccount = true }
         } else {
             accountCards(
                 accounts: dataStore.accounts,
