@@ -3,13 +3,24 @@ import SwiftUI
 struct SpotlightOverlayView: View {
     let manager: SpotlightManager
 
-    private static let tooltipWidth: CGFloat = 300
+    /// Measured; placement waits for it (`SpotlightTooltipLayout`).
+    @State private var tooltipHeight: CGFloat = 180
 
     var body: some View {
         if manager.isActive, let step = manager.currentStep {
             ZStack {
                 // Dimmed background with cutout
                 dimOverlay(step: step)
+
+                // A ring in the app's colour around what the step is about.
+                if let frame = manager.currentFrame {
+                    RoundedRectangle(cornerRadius: step.cornerRadius + 3, style: .continuous)
+                        .strokeBorder(Color.accent, lineWidth: 3)
+                        .frame(width: frame.width + step.padding * 2 + 6, height: frame.height + step.padding * 2 + 6)
+                        .position(x: frame.midX, y: frame.midY)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
 
                 // Tooltip
                 if let frame = manager.currentFrame {
@@ -37,18 +48,26 @@ struct SpotlightOverlayView: View {
                         .position(x: frame.midX, y: frame.midY)
                 }
                 .allowsHitTesting(true)
-                .onTapGesture { manager.next() }
+                .onTapGesture { advance() }
         } else {
             Color.black.opacity(0.65)
                 .allowsHitTesting(true)
-                .onTapGesture { manager.next() }
+                .onTapGesture { advance() }
         }
+    }
+
+    /// Next step — a light tick, and a success tap on the last one.
+    private func advance() {
+        HapticManager.play(manager.currentStepIndex + 1 < manager.totalSteps ? .light : .success)
+        manager.next()
     }
 
     // MARK: - Tooltip
 
     private func tooltipView(step: SpotlightStep, frame: CGRect) -> some View {
-        let pos = tooltipPosition(step: step, highlightFrame: frame)
+        let screen = UIScreen.main.bounds
+        let width = min(screen.width - 32, SpotlightTooltipLayout.maxWidth)
+        let isLast = manager.currentStepIndex == manager.totalSteps - 1
 
         return VStack(alignment: .leading, spacing: 8) {
             Text(String(localized: String.LocalizationValue(step.titleKey)))
@@ -58,77 +77,95 @@ struct SpotlightOverlayView: View {
             Text(String(localized: String.LocalizationValue(step.descriptionKey)))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            // Progress on its own line, the buttons under it — side by side
+            // with ten dots «Пропустить» wrapped onto two lines (device,
+            // 2026-11-29).
+            HStack(spacing: 4) {
+                ForEach(0..<manager.totalSteps, id: \.self) { i in
+                    Capsule()
+                        .fill(i == manager.currentStepIndex ? Color.accent : Color.secondary.opacity(0.35))
+                        .frame(width: i == manager.currentStepIndex ? 14 : 6, height: 6)
+                }
+            }
+            .padding(.top, 4)
+            .accessibilityElement()
+            .accessibilityLabel(Text(verbatim: "\(manager.currentStepIndex + 1) / \(manager.totalSteps)"))
 
             HStack {
-                // Step dots
-                HStack(spacing: 4) {
-                    ForEach(0..<manager.totalSteps, id: \.self) { i in
-                        Circle()
-                            .fill(i == manager.currentStepIndex ? Color.accent : Color.secondary.opacity(0.4))
-                            .frame(width: 6, height: 6)
-                    }
-                }
-                .accessibilityHidden(true)
-
-                Spacer()
-
                 Button(String(localized: "spotlight.skip")) {
                     manager.skip()
                 }
                 .buttonStyle(.borderless)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .fixedSize()
 
-                Button(manager.currentStepIndex == manager.totalSteps - 1
-                       ? String(localized: "spotlight.done")
-                       : String(localized: "spotlight.next")) {
-                    manager.next()
+                Spacer(minLength: 12)
+
+                Button(isLast ? String(localized: "spotlight.done") : String(localized: "spotlight.next")) {
+                    advance()
                 }
                 .buttonStyle(.akifiPrimary)
                 .buttonBorderShape(.capsule)
+                .lineLimit(1)
+                .fixedSize()
             }
             .font(.subheadline.weight(.semibold))
-            .padding(.top, 4)
         }
         .padding(16)
-        // The width `tooltipPosition` lays the card out with, so it keeps
-        // its 16 pt margin from the screen edges.
-        .frame(maxWidth: Self.tooltipWidth)
+        .frame(width: width, alignment: .leading)
         // A content card over the dimmed screen — solid, no shadow, no
         // glass (overlays stay content, design doc §3).
         .background(
             Color(.secondarySystemGroupedBackground),
             in: RoundedRectangle(cornerRadius: 20, style: .continuous)
         )
-        .position(pos)
+        // Its real height places it (a guessed 140 pt put a taller card
+        // over the highlighted element — device, 2026-11-29).
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tooltipHeight = $0 }
+        .position(
+            x: min(max(width / 2 + 16, frame.midX), screen.width - width / 2 - 16),
+            y: SpotlightTooltipLayout.centerY(
+                highlight: frame.insetBy(dx: -(step.padding + 3), dy: -(step.padding + 3)),
+                height: tooltipHeight,
+                preferred: step.tooltipPosition,
+                screenHeight: screen.height
+            )
+        )
     }
+}
 
-    // MARK: - Tooltip Positioning
+/// Where the tour's card goes: right under (or over) the highlighted
+/// element and its ring, never on it while there is room. Pure,
+/// unit-tested.
+enum SpotlightTooltipLayout {
+    static let maxWidth: CGFloat = 360
+    static let gap: CGFloat = 14
+    /// Status bar / navigation bar above, home indicator below.
+    static let topMargin: CGFloat = 60
+    static let bottomMargin: CGFloat = 40
 
-    private func tooltipPosition(step: SpotlightStep, highlightFrame: CGRect) -> CGPoint {
-        let screenWidth = UIScreen.main.bounds.width
-        let screenHeight = UIScreen.main.bounds.height
-        let tooltipHeight: CGFloat = 140
-        let tooltipWidth = Self.tooltipWidth
-        let gap: CGFloat = 16
-
-        let position: TooltipPosition
-        if step.tooltipPosition == .below {
-            // Check if there's room below
-            position = highlightFrame.maxY + tooltipHeight + gap < screenHeight - 80 ? .below : .above
-        } else {
-            position = highlightFrame.minY - tooltipHeight - gap > 60 ? .above : .below
-        }
-
-        let y: CGFloat
-        switch position {
-        case .above:
-            y = highlightFrame.minY - gap - tooltipHeight / 2
+    /// The card's centre y for a card of `height` next to `highlight`
+    /// (already including the cut-out's padding and the ring).
+    static func centerY(highlight: CGRect, height: CGFloat, preferred: TooltipPosition, screenHeight: CGFloat) -> CGFloat {
+        let belowTop = highlight.maxY + gap
+        let fitsBelow = belowTop + height <= screenHeight - bottomMargin
+        let aboveBottom = highlight.minY - gap
+        let fitsAbove = aboveBottom - height >= topMargin
+        let below = belowTop + height / 2
+        let above = aboveBottom - height / 2
+        switch preferred {
         case .below:
-            y = highlightFrame.maxY + gap + tooltipHeight / 2
+            if fitsBelow { return below }
+            if fitsAbove { return above }
+        case .above:
+            if fitsAbove { return above }
+            if fitsBelow { return below }
         }
-
-        let x = min(max(tooltipWidth / 2 + 16, highlightFrame.midX), screenWidth - tooltipWidth / 2 - 16)
-
-        return CGPoint(x: x, y: y)
+        // A highlight taller than the room around it: the card sits at the
+        // bottom of the screen.
+        return screenHeight - bottomMargin - height / 2
     }
 }

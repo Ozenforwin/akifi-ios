@@ -45,7 +45,7 @@ struct ContributionSheetView: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker(String(localized: "common.type"), selection: $type) {
+                    Picker(String(localized: "common.type"), selection: $type.withHaptic()) {
                         Text(String(localized: "contribution.deposit")).tag(ContributionType.contribution)
                         Text(String(localized: "contribution.withdraw")).tag(ContributionType.withdrawal)
                     }

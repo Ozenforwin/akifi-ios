@@ -9,6 +9,8 @@ struct SharedAccountDetailView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @Environment(CurrentAccountContext.self) private var currentAccountContext
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     @State private var showShareSheet = false
     /// Snapshot of `currentAccountContext.accountId` taken on appear, so we
@@ -195,24 +197,26 @@ struct SharedAccountDetailView: View {
         let color = Color(hex: account.color)
         let participants = participantUserIds
         let cover = appViewModel.accountCovers.image(for: coverPath)
-        let palette: AccountCardPalette = cover == nil ? .tinted(color) : .cover
+        // «Насыщенность» / texture from the live row (this view's copy can
+        // be older than an edit made from the Home card).
+        let look = (dataStore.accounts.first { $0.id == account.id } ?? account).cardLook
+        let colored = cover == nil && !look.isDefault
+        let palette: AccountCardPalette = cover == nil ? .forLook(look, scheme: colorScheme) : .cover
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(cover == nil ? color.opacity(0.14) : palette.iconTileFill)
+                    .fill(cover == nil && !colored ? color.opacity(0.14) : palette.iconTileFill)
                     .frame(width: 52, height: 52)
                     .overlay { Text(account.icon).font(.title2) }
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(account.name)
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(cover == nil ? AnyShapeStyle(.primary.opacity(0.7)) : AnyShapeStyle(palette.primary))
-                    Text(balance < 0
-                         ? "-\(cm.formatAmount(balance.displayAmount))"
-                         : cm.formatAmount(balance.displayAmount))
+                        .foregroundStyle(cover == nil && !colored ? AnyShapeStyle(.primary.opacity(0.7)) : AnyShapeStyle(palette.primary))
+                    Text(cm.formatBalance(balance.displayAmount))
                         .font(.system(size: 32, weight: .bold, design: .rounded))
-                        .foregroundStyle(balance < 0 ? palette.expense : palette.primary)
+                        .foregroundStyle(cm.showsNegative(balance.displayAmount) ? palette.expense : palette.primary)
                         .monospacedDigit()
                         .minimumScaleFactor(0.7)
                         .lineLimit(1)
@@ -239,12 +243,16 @@ struct SharedAccountDetailView: View {
                 }
             }
         }
+        .accountCoverTextShadow(cover?.tone, dim: account.coverDim, uniform: true)
+        .shadow(color: .black.opacity(colored ? 0.6 * look.textShadow(over: .init(colorScheme)) : 0), radius: 1.5, x: 0, y: 0.5)
         .padding(18)
         .background {
             if let cover {
                 // The Home card's photo; text spans the whole header here,
                 // so the scrim is even (as strong as its stronger band).
                 AccountCoverBackdrop(cover: cover, uniformScrim: true, dim: account.coverDim)
+            } else if colored {
+                AccountCardColorFill(look: look, shape: shape, showsTexture: colorSchemeContrast != .increased)
             } else {
                 shape.fill(
                     LinearGradient(
@@ -257,7 +265,7 @@ struct SharedAccountDetailView: View {
         }
         .clipShape(shape)
         .overlay {
-            if cover == nil {
+            if cover == nil && !colored {
                 shape.stroke(color.opacity(0.18), lineWidth: 0.5)
             }
         }

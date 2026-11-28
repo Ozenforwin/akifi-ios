@@ -35,7 +35,7 @@ struct ShareConversationSheet: View {
                         .keyboardType(.emailAddress)
                         .autocorrectionDisabled()
 
-                    Picker(String(localized: "share.conversation.permission"), selection: $permission) {
+                    Picker(String(localized: "share.conversation.permission"), selection: $permission.withHaptic()) {
                         Text(String(localized: "share.conversation.permission.read")).tag(SharePermission.read)
                         Text(String(localized: "share.conversation.permission.write")).tag(SharePermission.write)
                     }

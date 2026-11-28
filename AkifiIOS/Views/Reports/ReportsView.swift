@@ -9,6 +9,11 @@ struct ReportsView: View {
     /// Row separators start under the text, past the icon.
     private var dividerInset: CGFloat { 16 + rowIconSize + 12 }
     @State private var sheetData: CategorySheetData?
+    /// The category the overview is filtered to — a slice or a row tapped,
+    /// until tapped again, the hole is tapped or the chip is cleared
+    /// (Vladimir, 2026-11-29: «в обзоре расходов тоже сделай активный
+    /// пирог»). Keyed by name, like the breakdown.
+    @State private var donutFilter: String?
     @State private var showCustomPeriodSheet = false
     @State private var showAccountFilter = false
     @State private var showCategoryFilter = false
@@ -52,7 +57,7 @@ struct ReportsView: View {
                 filtersBar
                 periodPager
 
-                Picker(String(localized: "common.type"), selection: $vm.selectedSegment) {
+                Picker(String(localized: "common.type"), selection: $vm.selectedSegment.withHaptic()) {
                     Text(String(localized: "common.expenses")).tag(ReportsViewModel.ReportSegment.expense)
                     Text(String(localized: "common.incomes")).tag(ReportsViewModel.ReportSegment.income)
                     Text(String(localized: "common.transfers")).tag(ReportsViewModel.ReportSegment.transfers)
@@ -175,16 +180,126 @@ struct ReportsView: View {
             )
             .frame(maxHeight: .infinity)
         } else {
+            let filter = items.first { $0.category.name == donutFilter }
             ScrollView {
                 VStack(spacing: 16) {
-                    donutSection(items: items)
+                    donutSection(items: items, filter: filter)
 
-                    categoryList(items: items)
-                        .akifiCard(padding: 0)
+                    if let filter {
+                        filteredCategory(filter)
+                            .akifiCard()
+                            .transition(.asymmetric(
+                                insertion: .move(edge: .bottom).combined(with: .opacity),
+                                removal: .opacity
+                            ))
+                    } else {
+                        categoryList(items: items)
+                            .akifiCard(padding: 0)
+                            .transition(.opacity)
+                    }
                 }
                 .padding(.horizontal)
             }
             .contentMargins(.bottom, AkifiChrome.floatingButtonClearance, for: .scrollContent)
+            // Another period / type: the filter starts over.
+            .onChange(of: vm.selectedSegment) { _, _ in donutFilter = nil }
+            .onAppear {
+                if DonutHit.harnessPreselects, donutFilter == nil { donutFilter = items.first?.category.name }
+            }
+        }
+    }
+
+    private var donutMotion: Animation {
+        .spring(response: 0.38, dampingFraction: 0.72)
+    }
+
+    /// Filters to the category named `name`, or clears when it already is.
+    private func toggleDonutFilter(_ name: String?) {
+        let next = name == donutFilter ? nil : name
+        guard next != donutFilter else { return }
+        HapticManager.selection()
+        withAnimation(donutMotion) { donutFilter = next }
+    }
+
+    private func transactions(of item: ReportsViewModel.CategoryBreakdownItem) -> [Transaction] {
+        vm.transactions(inCategoryNamed: item.category.name, from: dataStore.transactions, categories: dataStore.categories)
+            .sorted { $0.rawDateTime > $1.rawDateTime }
+    }
+
+    /// The filtered category: a chip that clears it, its latest operations
+    /// and «Все операции».
+    private func filteredCategory(_ item: ReportsViewModel.CategoryBreakdownItem) -> some View {
+        let txs = transactions(of: item)
+        let isExpense = vm.selectedType == .expense
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Button {
+                    toggleDonutFilter(nil)
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(verbatim: "\(item.category.icon) \(item.category.name)")
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 32)
+                    .background(Color(hex: item.category.color).opacity(0.15), in: Capsule())
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(String(localized: "analytics.filter.clear.hint"))
+
+                Spacer(minLength: 8)
+
+                Text(CurrencyManager.signed(cm.formatAmount(item.amount.displayAmount), prefix: isExpense ? "-" : "+"))
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+            }
+
+            ForEach(txs.prefix(5)) { tx in
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(tx.description?.isEmpty == false ? tx.description! : item.category.name)
+                            .font(.subheadline)
+                            .lineLimit(1)
+                        Text(tx.formattedDateTime)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 8)
+                    Text(CurrencyManager.signed(
+                        cm.formatAmount(dataStore.amountInBaseDisplay(tx)),
+                        prefix: isExpense ? "-" : "+"
+                    ))
+                        .font(.subheadline.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(isExpense ? Color.expense : Color.income)
+                }
+                .padding(.vertical, 6)
+                .frame(minHeight: 44)
+                .accessibilityElement(children: .combine)
+            }
+
+            Button {
+                sheetData = CategorySheetData(item: item, transactions: txs)
+            } label: {
+                HStack {
+                    Spacer()
+                    Text(String(localized: "analytics.filter.all \(txs.count)"))
+                        .font(.caption.weight(.medium))
+                    Image(systemName: "chevron.right")
+                        .font(.caption2)
+                    Spacer()
+                }
+                .foregroundStyle(Color.accent)
+                .padding(.vertical, 10)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -516,7 +631,7 @@ struct ReportsView: View {
     // MARK: - Donut Section
 
     @ViewBuilder
-    private func donutSection(items: [ReportsViewModel.CategoryBreakdownItem]) -> some View {
+    private func donutSection(items: [ReportsViewModel.CategoryBreakdownItem], filter: ReportsViewModel.CategoryBreakdownItem?) -> some View {
         if !items.isEmpty {
             let total = items.reduce(Int64(0)) { $0 + $1.amount } // allowlisted-amount: CategoryBreakdownItem.amount is already FX-normalized via ReportsViewModel.categoryBreakdown
             ReportDonutChart(
@@ -533,8 +648,22 @@ struct ReportsView: View {
                 totalLabel: cm.formatAmount(total.displayAmount),
                 typeLabel: vm.selectedType == .expense
                     ? String(localized: "common.expenses")
-                    : String(localized: "common.incomes")
+                    : String(localized: "common.incomes"),
+                selectedId: filter?.category.name,
+                selectedLabel: filter.map { cm.formatAmount($0.amount.displayAmount) },
+                onTap: { hit in
+                    switch hit {
+                    case .hole:
+                        toggleDonutFilter(nil)
+                    case .slice(let fraction):
+                        let index = DonutHit.index(atFraction: fraction, amounts: items.map(\.amount)) // allowlisted-amount: CategoryBreakdownItem.amount is already FX-normalized via ReportsViewModel.categoryBreakdown (slice sizes only)
+                        toggleDonutFilter(index.map { items[$0].category.name })
+                    case .outside:
+                        break
+                    }
+                }
             )
+            .id(vm.selectedType)
         }
     }
 
@@ -609,14 +738,9 @@ struct ReportsView: View {
         return VStack(spacing: 0) {
             ForEach(items, id: \.category.name) { item in
                 Button {
-                    // Filtering lives in the VM so it stays in lockstep with
-                    // `categoryBreakdown` (and is covered by tests).
-                    let catTxs = vm.transactions(
-                        inCategoryNamed: item.category.name,
-                        from: dataStore.transactions,
-                        categories: dataStore.categories
-                    )
-                    sheetData = CategorySheetData(item: item, transactions: catTxs)
+                    // A row filters like its slice; «Все операции» under the
+                    // filter opens the sheet.
+                    toggleDonutFilter(item.category.name)
                 } label: {
                     HStack(spacing: 12) {
                         Text(item.category.icon)
@@ -637,7 +761,7 @@ struct ReportsView: View {
                         Spacer()
 
                         let sign = vm.selectedType == .expense ? "-" : "+"
-                        Text("\(sign)\(cm.formatAmount(item.amount.displayAmount))")
+                        Text(CurrencyManager.signed(cm.formatAmount(item.amount.displayAmount), prefix: sign))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                             .monospacedDigit()
@@ -690,6 +814,18 @@ private struct ReportDonutChart: View {
     let total: Int64
     let totalLabel: String
     let typeLabel: String
+    /// The slice the screen is filtered to (it steps out, the rest dim).
+    var selectedId: String?
+    /// Its amount, for the centre.
+    var selectedLabel: String?
+    /// Taps (slice / hole); nil keeps the donut a picture.
+    var onTap: ((DonutHit) -> Void)?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Drives the entrance: the ring turns in and grows.
+    @State private var shown = false
+
+    private var selected: DonutSlice? { items.first { $0.id == selectedId } }
 
     private let donutSize: CGFloat = 200
     private let iconRadius: CGFloat = 155
@@ -706,29 +842,66 @@ private struct ReportDonutChart: View {
         // beyond that they would collide (the list below scales fully).
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.vertical, 8)
+        .rotationEffect(.degrees(shown || reduceMotion ? 0 : -120))
+        .scaleEffect(shown ? 1 : 0.6)
+        .opacity(shown ? 1 : 0)
+        .onAppear {
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.7, dampingFraction: 0.78)) {
+                shown = true
+            }
+        }
     }
 
+    @ViewBuilder
     private var donutChart: some View {
-        Chart(items, id: \.id) { item in
+        let chart = Chart(items, id: \.id) { item in
+            let isSelected = item.id == selectedId
             SectorMark(
                 angle: .value("Amount", item.amount),
-                innerRadius: .ratio(0.55),
-                angularInset: 1.5
+                innerRadius: .ratio(DonutHit.innerRatio),
+                // The chosen slice steps out; the others make room.
+                outerRadius: .ratio(selectedId == nil ? 0.95 : (isSelected ? 1.0 : 0.88)),
+                angularInset: isSelected ? 2.5 : 1.5
             )
             .foregroundStyle(Color(hex: item.colorHex))
+            .cornerRadius(isSelected ? 6 : 3)
+            .opacity(selectedId == nil || isSelected ? 1 : 0.3)
         }
         .frame(width: donutSize, height: donutSize)
         .chartBackground { _ in
             VStack(spacing: 2) {
-                Text(totalLabel)
-                    .font(.subheadline.weight(.semibold))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Text(typeLabel)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                if let selected {
+                    Text(selected.icon)
+                        .font(.title3)
+                    Text(String(format: "%.0f%%", selected.percentage))
+                        .font(.title3.weight(.semibold))
+                        .monospacedDigit()
+                    if let selectedLabel {
+                        Text(selectedLabel)
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                } else {
+                    Text(totalLabel)
+                        .font(.subheadline.weight(.semibold))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(typeLabel)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
             }
+            .id(selectedId ?? "total")
+            .transition(.scale(scale: 0.8).combined(with: .opacity))
+        }
+        if let onTap {
+            chart.donutTapGesture(onTap: onTap)
+        } else {
+            chart
         }
     }
 
@@ -793,6 +966,8 @@ private struct ReportDonutChart: View {
                     .foregroundStyle(Color(hex: item.colorHex))
             }
             .position(x: c.x + iconRadius * cos(angle), y: c.y + iconRadius * sin(angle))
+            .opacity(selectedId == nil || item.id == selectedId ? 1 : 0.3)
+            .scaleEffect(item.id == selectedId ? 1.15 : 1)
             .allowsHitTesting(false)
         }
     }

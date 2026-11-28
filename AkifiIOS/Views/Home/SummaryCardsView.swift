@@ -71,7 +71,7 @@ struct SummaryCardsView: View {
         layout {
             SummaryCard(
                 title: String(localized: "summary.monthlyIncome"),
-                formattedAmount: "+\(appViewModel.currencyManager.formatAmount(monthlyIncome.displayAmount))",
+                formattedAmount: CurrencyManager.signed(appViewModel.currencyManager.formatAmount(monthlyIncome.displayAmount), prefix: "+"),
                 systemIcon: "arrow.up.right",
                 iconColor: Color.income,
                 amountColor: Color.income
@@ -79,7 +79,7 @@ struct SummaryCardsView: View {
 
             SummaryCard(
                 title: String(localized: "summary.monthlyExpense"),
-                formattedAmount: "-\(appViewModel.currencyManager.formatAmount(monthlyExpense.displayAmount))",
+                formattedAmount: CurrencyManager.signed(appViewModel.currencyManager.formatAmount(monthlyExpense.displayAmount), prefix: "-"),
                 systemIcon: "arrow.down.left",
                 iconColor: Color.expense,
                 amountColor: Color.expense

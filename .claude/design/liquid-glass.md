@@ -198,6 +198,69 @@ Fallback mapping (iOS 18–25), provided by `Glass.swift`:
   account is which. Home's account cards use `.akifiCard(tint: accountColor)`:
   a light diagonal wash (10 % → 22 %) and a 0.5 pt hairline in the account's
   colour, no shadow, still content (not glass). Other cards stay neutral.
+- **«Насыщенность» and «Текстура» (1.6.1, `accounts.card_tint` /
+  `card_texture`, shared like the colour).** 0 / null = the wash above
+  (`.akifiCard(tint:)` draws it unchanged); 100 = the card filled with a
+  diagonal gradient of the colour, darkened just enough for white text at
+  4.5 : 1 with the cover scrim's margin (`AccountCardLook`, unit-tested:
+  a light amber becomes a gold card). In between the text is black where
+  black reaches 4.5 : 1, else white, with a shadow where white falls short
+  (a narrow middle band). On a coloured card income, expense and the star
+  use the one ink — red / green on a red / green card would not read.
+  Textures (dots, lines, waves, grid, grain, weave) are drawn in the ink at
+  low opacity, hidden under Increase Contrast; an unknown key draws none.
+  A cover photo replaces colour and texture. The account form shows a live
+  preview of the card above the fields.
+- **Sliders have no `step:`.** On iOS 26 a stepped `Slider` draws a tick per
+  step (101 ticks read as a dotted line under «Затемнение», device
+  2026-11-28); bindings round to whole values instead. The composite
+  `Slider(…label:minimumValueLabel:maximumValueLabel:)` initializer crashed
+  the type checker inside the form — the icons sit next to a plain slider.
+- **Home's account cards: «Лента» or «Колода»** (Settings → «Карты счетов»,
+  `AccountCardsStyle`, this device only; default «Лента»). Лента: one card,
+  swiped; the leaving card shrinks and turns away like a page, the arriving
+  one turns in, the swipe lands on a spring (`AccountCarouselMotion`).
+  Колода: the next two cards peek out above the front one, each a 40 pt
+  strip with icon, name and balance, a little narrower per step back
+  (`AccountDeckLayout`); swipe the front card sideways to send it to the
+  back, tap a strip to bring that card forward, «Все счета» fans every
+  card out (76 pt each). Reduce Motion: plain slide / short ease, no turn.
+- **«Новый счёт» card** (`AddAccountCard`): a glass card in the account
+  card's proportions after the last account — the carousel's last page, the
+  deck's last card — and Home's empty state. Glass because it is a control;
+  a 1 pt outline in the text colour (glass alone vanishes over the light
+  grouped background). In the deck the card behind shows through it.
+  Clipped to its own shape: the glass's shadow spilled past it and the
+  carousel's rectangular clip showed it as square corners (device).
+  A short arc of accent light runs round the outline every 3.2 s
+  (`RunningGlowBorder`, DesignSystem) — the one sanctioned animated
+  gradient, asked for by Vladimir; none under Reduce Motion, none on a
+  card peeking behind the deck's front card.
+- **«Вид категорий» is back** (Settings, `CategoryLayout`, key
+  `categoryLayout`): «Кольцо» / «Сетка» / «Список» in the full form's
+  «Категория» and in the «Все» picker of quick entry. «Кольцо»: up to 8
+  categories around a circle per page (swiped), the close button in the
+  centre; they fly out from the centre one after another on a spring, and
+  again on each page swiped to. In «Кольцо» the form always opens the
+  picker; accessibility text sizes get the list.
+- **Tour as lessons** (Settings → «Обучение», `TutorialView`): the 10
+  spotlight steps are cut into 8 `TutorialLesson`s (Счета и карты, Первая
+  запись, Подсказки, Долги, История, Аналитика, Бюджеты и подписки,
+  Профиль); «Пройдено уроков N из M» on a card in the accent colour, «Пройти
+  обучение заново», each lesson runs alone (Settings pops first, then the
+  tour runs on Home's tabs). A lesson counts once its last step is passed.
+  A new user gets the «Знакомство с Akifi» card (Показать / Позже) instead
+  of a tour that starts by itself. The spotlight cut-out has a 3 pt accent
+  ring.
+- **No sign on zero.** An amount that shows as zero has no «-» / «+»
+  (`CurrencyManager.signed`, `formatBalance`, `WidgetMoney.format`): a
+  −0,13 ₽ balance on a rouble card is «0 ₽» — `initial_balance` is whole
+  roubles, so «set the balance to 0» can leave kopecks.
+- **Haptics go through `HapticManager`** (Settings → «Вибрация» switches
+  them all off): selection for value changes (segments via
+  `Binding.withHaptic()`, account swipe, colour / icon / texture, a detent
+  every quarter of «Насыщенность»), light for small toggles, medium for
+  deletes, success / error for saves.
 - **Quick entry keeps the keyboard up.** The window-wide tap-to-hide-keyboard
   gesture skips UIKit controls, never delays touch-ups, and is suspended
   while quick entry is on screen (`KeyboardTapDismiss`). The type control
@@ -276,6 +339,26 @@ Fallback mapping (iOS 18–25), provided by `Glass.swift`:
   account's own currency, the total is the snapshot's base-currency total
   (the «Баланс» widget's number); any hidden balance hides the total too.
 
+## 11a. Аки widgets (1.6.1, design «Akifi — виджеты iOS»)
+- **Аки** is the app icon as a character (`AkiMascotView`, a Canvas port of
+  the design's SVG; `mono` for the Lock Screen). Ten moods; the mood is the
+  first match of the design's rule list (`AkiMoodResolver`) and changes
+  with the clock — the timeline has entries at 06:00, 19:00, each evening
+  hour and midnight.
+- **Colour**: a mood with something to say colours the widget (the design's
+  palettes, `AkiPalette`); on a calm day each small widget keeps its own —
+  limit blue, streak peach, balance periwinkle, day mint. «Счёт», «Все
+  счета», «Быстрая запись» are pastels too (`AkiPlainWidgetStyle`). Pastels
+  are the same in both appearances; full-colour content reads in the light
+  scheme (`akiPastelContent`). Tinted / clear modes keep system colours and
+  the mono mascot.
+- **Layout** (the mockups overlapped): small — text owns the top, Аки the
+  bottom-trailing corner, the bar and footnote only the width left of him;
+  every text has a line limit and may shrink; amounts use non-breaking
+  spaces; Lock Screen lines are single lines.
+- Type: system rounded (the design's Nunito is not shipped).
+- Strings `aki.*` live in the app catalog AND the widget bundle.
+
 ## 12. Account covers (Vladimir, 2026-11-28)
 - **Who:** the account's OWNER (`accounts.user_id`) sets, re-crops or removes
   the cover; every member of a shared account sees the same cover and no
@@ -297,6 +380,14 @@ Fallback mapping (iOS 18–25), provided by `Glass.swift`:
   #F43F5E → #FDA4AF) — the semantic ones fail on a dark scrim. Accessibility text sizes and
   layouts other than the Home card (shared account header) use one even
   scrim strong enough for the brightest spot anywhere.
+- **«Затемнение» (owner, `accounts.cover_dim`, shared):** «Авто» = the
+  computed scrim above. The slider spans the whole range — 0 = the photo
+  untouched, 100 = 85 % black, «Авто» sits where the computed scrim is.
+  Lighter than «Авто» the text gets a soft dark shadow in proportion to the
+  darkening that is missing (`AccountCoverTextShadow`). (Device 2026-11-28:
+  the light end used to stop at a 3 : 1 floor measured on the brightest
+  spot — ~60 % black on a bright photo — so «светлее» stayed dark.)
+  Increase Contrast never goes lighter than «Авто».
 - **Picker and crop:** «Обложка» section in «Настройки счёта»
   (`AccountFormView`, existing accounts only): preview, «Выбрать фото»
   (`PhotosPicker`, images, out of process — no library permission),

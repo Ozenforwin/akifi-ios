@@ -75,6 +75,7 @@ struct JournalTabView: View {
                     selection: Binding(
                         get: { viewModel.selectedFilter },
                         set: { filter in
+                            if filter != viewModel.selectedFilter { HapticManager.selection() }
                             viewModel.selectedFilter = filter
                             viewModel.refilter()
                         }

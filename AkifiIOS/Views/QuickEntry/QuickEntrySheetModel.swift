@@ -154,6 +154,12 @@ final class QuickEntrySheetModel {
     @ObservationIgnored private var hasPrefilledOverrides = false
     @ObservationIgnored private var isSettingTextProgrammatically = false
     @ObservationIgnored private var repeatCache: [TransactionType: [QuickEntryRepeatItem]] = [:]
+    /// Repeats picked by a typed amount, per «type|amount|currency».
+    @ObservationIgnored private var amountRepeatCache: [String: [QuickEntryRepeatItem]] = [:]
+    /// The amount-picked list last shown: it stays while one of its items
+    /// is applied (the phrase then has words, the general list may not
+    /// hold that item).
+    @ObservationIgnored private var lastAmountRepeats: [QuickEntryRepeatItem] = []
     /// Field text when the current dictation started; nil when not dictating.
     @ObservationIgnored private var textBeforeVoice: String?
     @ObservationIgnored private var usedVoice = false
@@ -229,19 +235,63 @@ final class QuickEntrySheetModel {
         }
     }
 
-    /// Recent entries of the current type to repeat with one tap.
+    /// Entries of the current type the user keeps making (then recent
+    /// ones), to repeat with one tap. With just an amount in the field
+    /// («15000»), the entries made with exactly that amount — however rare
+    /// (Vladimir, 2026-11-28: «ввожу 15000 — он не подсказывает, что это
+    /// повторить алименты»).
     var repeatCandidates: [QuickEntryRepeatItem] {
         let type = draft.type
+        if appliedRepeatId == nil, let typed = typedAmount {
+            let items = amountRepeats(type: type, amount: typed.amount, currency: typed.currency)
+            lastAmountRepeats = items
+            return items
+        }
+        let general = generalRepeats(type: type)
+        if let applied = appliedRepeatId,
+           !general.contains(where: { $0.id == applied }),
+           lastAmountRepeats.contains(where: { $0.id == applied }) {
+            return lastAmountRepeats
+        }
+        return general
+    }
+
+    /// The strip shows on an untouched field, on a field holding just an
+    /// amount that was entered before, and while a repeat is applied.
+    var showsRepeatStrip: Bool {
+        guard !repeatCandidates.isEmpty else { return false }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || appliedRepeatId != nil
+            || typedAmount != nil
+    }
+
+    /// The field holds an amount and nothing that describes the entry
+    /// («15000», «15 000 ₽», «15000 вчера»): the amount and the currency
+    /// the phrase named.
+    private var typedAmount: (amount: Decimal, currency: String?)? {
+        let parse = draft.parse
+        guard let amount = parse.amount, amount > 0,
+              parse.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              parse.categoryHints.isEmpty, parse.account == nil else { return nil }
+        return (amount, parse.currencyCode)
+    }
+
+    private func generalRepeats(type: TransactionType) -> [QuickEntryRepeatItem] {
         if let cached = repeatCache[type] { return cached }
-        let items = QuickEntryPredictor.repeatCandidates(context: context, type: type, limit: Self.repeatLimit)
+        let items = QuickEntryPredictor.repeatCandidates(context: context, type: type, limit: Self.repeatLimit, now: now())
         repeatCache[type] = items
         return items
     }
 
-    /// The strip shows on an untouched field (and while a repeat is applied).
-    var showsRepeatStrip: Bool {
-        guard !repeatCandidates.isEmpty else { return false }
-        return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || appliedRepeatId != nil
+    private func amountRepeats(type: TransactionType, amount: Decimal, currency: String?) -> [QuickEntryRepeatItem] {
+        let key = "\(type.rawValue)|\(amount)|\(currency ?? "")"
+        if let cached = amountRepeatCache[key] { return cached }
+        let items = QuickEntryPredictor.repeatCandidates(
+            context: context, type: type, limit: Self.repeatLimit, now: now(),
+            amount: amount, currencyCode: currency
+        )
+        amountRepeatCache[key] = items
+        return items
     }
 
     var summary: QuickEntrySummary {
@@ -339,20 +389,16 @@ final class QuickEntrySheetModel {
     }
 
     /// One tap on a «Повторить» item: its description, amount, category and
-    /// account, today.
+    /// account, today. An amount in the account's own currency follows the
+    /// account if the user switches it (like the form); a foreign entry
+    /// keeps its currency and is converted again on save
+    /// (`QuickEntryRepeatItem.overrides`).
     func applyRepeat(_ item: QuickEntryRepeatItem) {
-        var o = item.overrides
-        // In the account's own currency the amount follows the account if
-        // the user switches it (like the form); a foreign entry keeps its
-        // currency and is converted again on save.
-        if item.currencyCode.uppercased() == item.accountCurrency.uppercased() {
-            o.currencyCode = nil
-        }
-        overrides = o
+        overrides = item.overrides
         hasPrefilledOverrides = true
         currencyChosenByUser = false
         appliedRepeatId = item.id
-        setTextProgrammatically(Self.phrase(description: item.description, amount: item.amount, currency: item.currencyCode == item.accountCurrency ? nil : item.currencyCode))
+        setTextProgrammatically(Self.phrase(description: item.description, amount: item.amount, currency: item.isForeign ? item.currencyCode : nil))
         recompute()
     }
 
@@ -361,6 +407,7 @@ final class QuickEntrySheetModel {
     func updateContext(_ context: QuickEntryContext) {
         self.context = context
         repeatCache = [:]
+        amountRepeatCache = [:]
         recompute()
     }
 
@@ -445,7 +492,12 @@ final class QuickEntrySheetModel {
             hasPrefilledOverrides = false
             appliedRepeatId = nil
             overrides.amount = nil
-            if !currencyChosenByUser { overrides.currencyCode = nil }
+            if !currencyChosenByUser, let prefilled = overrides.currencyCode {
+                // The phrase may name another currency now; until it does,
+                // the prefilled amount's currency stays (it is a chip).
+                overrides.currencyDefault = .code(prefilled)
+                overrides.currencyCode = nil
+            }
             overrides.description = nil
         }
         recompute()

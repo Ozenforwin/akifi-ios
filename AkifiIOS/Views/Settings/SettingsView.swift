@@ -112,12 +112,17 @@ struct SettingsView: View {
                     SettingsRow(icon: "paintbrush.fill", color: .indigo, title: String(localized: "settings.theme"), value: appViewModel.themeManager.themeName)
                 }
 
+                AccountCardsStyleRow()
+
+                CategoryLayoutRow()
+
                 HapticToggleRow()
 
-                Button {
-                    UserDefaults.standard.set(false, forKey: "spotlight_completed")
+                // «Обучение»: progress, the whole tour again, each lesson.
+                NavigationLink {
+                    TutorialView()
                 } label: {
-                    SettingsRow(icon: "lightbulb.fill", color: .yellow, title: String(localized: "settings.resetTutorial"))
+                    SettingsRow(icon: "graduationcap.fill", color: .yellow, title: String(localized: "settings.tutorial"))
                 }
             }
 
@@ -561,11 +566,50 @@ struct BaseCurrencyPickerView: View {
     }
 }
 
+/// «Карты счетов»: Home's account cards as a carousel or a deck.
+struct AccountCardsStyleRow: View {
+    @AppStorage(AccountCardsStyle.storageKey) private var style: AccountCardsStyle = .carousel
+
+    var body: some View {
+        Picker(selection: $style.withHaptic()) {
+            ForEach(AccountCardsStyle.allCases) { option in
+                Text(String(localized: String.LocalizationValue(option.titleKey))).tag(option)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                SettingsIconTile(systemName: "rectangle.stack.fill", color: .orange)
+                Text(String(localized: "settings.accountCards"))
+            }
+        }
+        .pickerStyle(.menu)
+    }
+}
+
+/// «Вид категорий»: grid or list in the category pickers.
+struct CategoryLayoutRow: View {
+    @AppStorage(CategoryLayout.storageKey) private var layout: CategoryLayout = .grid
+
+    var body: some View {
+        Picker(selection: $layout.withHaptic()) {
+            ForEach(CategoryLayout.allCases) { option in
+                Text(String(localized: String.LocalizationValue(option.titleKey))).tag(option)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                SettingsIconTile(systemName: "square.grid.2x2", color: .teal)
+                Text(String(localized: "settings.categoryLayout"))
+            }
+        }
+        .pickerStyle(.menu)
+    }
+}
+
 struct HapticToggleRow: View {
     @AppStorage("hapticEnabled") private var hapticEnabled = true
 
     var body: some View {
-        Toggle(isOn: $hapticEnabled) {
+        // Turning it on answers with a tap — the setting is felt, not read.
+        Toggle(isOn: $hapticEnabled.withHaptic(.light)) {
             HStack(spacing: 12) {
                 SettingsIconTile(systemName: "hand.tap.fill", color: .pink)
                 Text(String(localized: "settings.haptic"))

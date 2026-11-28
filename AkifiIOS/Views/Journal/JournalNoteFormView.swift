@@ -207,6 +207,7 @@ struct JournalNoteFormView: View {
             selection: Binding(
                 get: { displayType },
                 set: { newValue in
+                    if newValue != displayType { HapticManager.selection() }
                     withAnimation(.easeInOut(duration: 0.15)) { displayType = newValue }
                     if newValue == .reflection && !hasPeriod {
                         // Default to current month

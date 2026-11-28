@@ -44,8 +44,9 @@ private struct AllAccountsWidgetEntryView: View {
             family: family,
             renderingMode: renderingMode
         )
+        .akiPastelContent(renderingMode)
         .containerBackground(for: .widget) {
-            Color(.secondarySystemGroupedBackground)
+            Color(akiHex: AkiPlainWidgetStyle.accounts)
         }
     }
 }

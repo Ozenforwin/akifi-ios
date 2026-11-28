@@ -60,6 +60,9 @@ struct QuickEntryRequest: Equatable, Sendable, Identifiable {
         QuickEntryOverrides(
             amount: amount,
             currencyCode: currencyCode,
+            // A prefilled amount without a currency is in the account's
+            // own (see `currencyCode`) — never guessed from history.
+            currencyDefault: amount != nil && currencyCode == nil ? .account : .inferred,
             accountId: accountId,
             category: categoryId.map { .category($0) } ?? .automatic,
             description: note

@@ -40,21 +40,41 @@ final class AccountCoverDimTests: XCTestCase {
         }
     }
 
-    /// «Светлее» can go lighter than automatic, never below WCAG AA for
-    /// large text (3 : 1) for every colour drawn on a cover.
-    func testTheLightEndKeepsLargeTextReadable() {
+    /// The slider spans the whole range: the light end shows the photo
+    /// untouched, however bright (device 2026-11-28: it stopped at ~60 %
+    /// black on a bright photo and «светлее» stayed dark).
+    func testTheLightEndShowsThePhoto() {
         for tone in tones {
             let lightest = AccountCoverScrim.make(for: tone, dim: 0)
-            let auto = AccountCoverScrim.make(for: tone)
-            XCTAssertLessThanOrEqual(lightest.bottom, auto.bottom + 1e-9, "the light end is not darker than auto")
-            for (luminance, opacity) in [(tone.top, lightest.top), (tone.bottom, lightest.bottom)] {
-                let background = AccountCoverScrim.scrimmed(luminance, opacity: opacity)
-                for text in AccountCoverScrim.textLuminances {
-                    XCTAssertGreaterThanOrEqual(
-                        AccountCoverScrim.contrastRatio(text, background), AccountCoverScrim.lightestContrast - 0.01,
-                        "tone \(tone): text \(text) on \(background)"
-                    )
-                }
+            XCTAssertEqual(lightest.top, 0, accuracy: 1e-9, "tone \(tone)")
+            XCTAssertEqual(lightest.bottom, 0, accuracy: 1e-9, "tone \(tone)")
+            XCTAssertEqual(lightest.uniform, 0, accuracy: 1e-9, "tone \(tone)")
+        }
+        // A bright photo: the slider moves the scrim a long way, not 60 → 85 %.
+        let bright = AccountCoverTone(top: 1, bottom: 1)
+        let span = AccountCoverScrim.make(for: bright, dim: 100).bottom - AccountCoverScrim.make(for: bright, dim: 0).bottom
+        XCTAssertGreaterThanOrEqual(span, AccountCoverScrim.darkestOpacity - 1e-9)
+    }
+
+    /// Lighter than automatic the text gets a shadow, the more the lighter;
+    /// none at automatic and darker, none on «Авто».
+    func testTextShadowMakesUpForTheMissingScrim() {
+        for tone in tones {
+            let position = AccountCoverScrim.autoDimPosition(for: tone)
+            XCTAssertEqual(AccountCoverScrim.textShadow(for: tone, dim: nil), 0)
+            XCTAssertEqual(AccountCoverScrim.textShadow(for: tone, dim: position), 0, accuracy: 1e-9)
+            XCTAssertEqual(AccountCoverScrim.textShadow(for: tone, dim: 100), 0, accuracy: 1e-9)
+            XCTAssertEqual(AccountCoverScrim.textShadow(for: tone, dim: 0), 1, accuracy: 1e-9, "tone \(tone)")
+            XCTAssertEqual(AccountCoverScrim.textShadow(for: tone, dim: 0, uniform: true), 1, accuracy: 1e-9)
+            var previous = 1.0
+            for dim in stride(from: 0, through: position, by: 5) {
+                let shadow = AccountCoverScrim.textShadow(for: tone, dim: dim)
+                XCTAssertLessThanOrEqual(shadow, previous + 1e-9)
+                previous = shadow
+            }
+            for dim in [0, 50] {
+                XCTAssertEqual(AccountCoverScrim.textShadow(for: tone, increasedContrast: true, dim: dim), 0, accuracy: 1e-9,
+                               "Increase Contrast keeps the full scrim, no shadow needed")
             }
         }
     }
@@ -79,7 +99,9 @@ final class AccountCoverDimTests: XCTestCase {
             XCTAssertTrue((0...100).contains(position))
             let atPosition = AccountCoverScrim.make(for: tone, dim: position)
             let auto = AccountCoverScrim.make(for: tone)
-            XCTAssertEqual(atPosition.bottom, auto.bottom, accuracy: 0.01, "tone \(tone)")
+            XCTAssertEqual(atPosition.top, auto.top, accuracy: 1e-9, "tone \(tone)")
+            XCTAssertEqual(atPosition.bottom, auto.bottom, accuracy: 1e-9, "tone \(tone)")
+            XCTAssertEqual(atPosition.uniform, auto.uniform, accuracy: 1e-9, "tone \(tone)")
         }
     }
 

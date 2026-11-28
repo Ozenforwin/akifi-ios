@@ -113,7 +113,7 @@ struct SavingsGoalFormView: View {
                     DisclosureGroup(String(localized: "savings.interest"), isExpanded: $showInterest) {
                         TextField(String(localized: "savings.interestRate"), text: $interestRate)
                             .keyboardType(.decimalPad)
-                        Picker(String(localized: "savings.interestType"), selection: $interestType) {
+                        Picker(String(localized: "savings.interestType"), selection: $interestType.withHaptic()) {
                             Text(String(localized: "savings.annual")).tag("annual")
                             Text(String(localized: "savings.monthly")).tag("monthly")
                         }

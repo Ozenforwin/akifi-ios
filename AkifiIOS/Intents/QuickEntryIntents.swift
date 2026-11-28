@@ -185,6 +185,8 @@ enum QuickEntryIntentSupport {
             overrides: QuickEntryOverrides(
                 type: input.type,
                 amount: input.amount,
+                // Saved without a look: the account currency, as said.
+                currencyDefault: .account,
                 accountId: input.accountId,
                 category: category,
                 description: note

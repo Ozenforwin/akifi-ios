@@ -40,7 +40,9 @@ struct AccountCoverImage: Sendable {
 /// colour the card uses on a cover (`textLuminances`). Dark photos get only
 /// a light vignette (`floor`), bright ones as much as they need. The
 /// opacities are a pure function of the measured tone, so the guarantee is
-/// unit-tested rather than eyeballed.
+/// unit-tested rather than eyeballed. It holds for «Авто»; an owner who
+/// slides lighter trades it for the photo, and the text gets a shadow
+/// instead (`textShadow`).
 ///
 /// SwiftUI composites in gamma-encoded sRGB: a pixel of value v under black
 /// at opacity a becomes v·(1−a).
@@ -86,50 +88,59 @@ struct AccountCoverScrim: Equatable, Sendable {
 
     // MARK: - Owner's dimming («Затемнение», accounts.cover_dim)
 
-    /// Contrast at the light end of the slider: WCAG AA for large text —
-    /// the balance and the name stay readable however light the owner
-    /// goes; the small month figures may soften. Never lighter with
-    /// Increase Contrast on (the automatic 7 : 1 is the light end then).
-    static let lightestContrast = 3.0
     /// Black opacity at the dark end of the slider.
     static let darkestOpacity = 0.85
 
-    /// The scrim for the owner's `dim` (nil = automatic): per band,
-    /// `dim` 0…100 runs from the readability floor to `darkestOpacity`.
+    /// The scrim for the owner's `dim` (nil = automatic). The slider spans
+    /// the whole range: 0 shows the photo untouched, 100 is
+    /// `darkestOpacity`, and at `autoDimPosition` it is exactly the
+    /// automatic scrim (each band keeps its own shape on both sides of it).
+    /// Below automatic the text keeps a shadow instead (`textShadow`).
+    ///
+    /// The light end used to stop at a 3 : 1 contrast floor, measured on the
+    /// photo's brightest spot: on a bright photo that is ~60 % black, so the
+    /// whole slider only moved between ~60 % and 85 % and «светлее» stayed
+    /// dark (device feedback 2026-11-28).
+    ///
+    /// Increase Contrast wins over a light choice: never lighter than the
+    /// automatic 7 : 1 scrim then.
     static func make(for tone: AccountCoverTone, increasedContrast: Bool = false, dim: Int?) -> AccountCoverScrim {
         let auto = make(for: tone, increasedContrast: increasedContrast)
         guard let dim else { return auto }
-        let lightest = lightestScrim(for: tone, increasedContrast: increasedContrast)
-        let t = Double(min(max(dim, 0), 100)) / 100
-        func band(_ light: Double) -> Double {
-            let dark = max(light, darkestOpacity)
-            return min(light + (dark - light) * t, maxOpacity)
+        let value = min(max(dim, 0), 100)
+        let position = autoDimPosition(for: tone, increasedContrast: increasedContrast)
+        func band(_ automatic: Double) -> Double {
+            if value <= position {
+                if increasedContrast || position == 0 { return automatic }
+                return automatic * Double(value) / Double(position)
+            }
+            let dark = max(automatic, darkestOpacity)
+            let t = Double(value - position) / Double(100 - position)
+            return min(automatic + (dark - automatic) * t, maxOpacity)
         }
-        return AccountCoverScrim(top: band(lightest.top), bottom: band(lightest.bottom), uniform: band(lightest.uniform))
+        return AccountCoverScrim(top: band(auto.top), bottom: band(auto.bottom), uniform: band(auto.uniform))
     }
 
     /// Where the automatic scrim sits on the slider (0…100) — the slider's
-    /// position while the account is on «Авто». Measured on the balance
-    /// band, the one the card is read by.
+    /// position while the account is on «Авто»: the balance band's opacity
+    /// on the 0 … `darkestOpacity` scale (the card is read by that band).
     static func autoDimPosition(for tone: AccountCoverTone, increasedContrast: Bool = false) -> Int {
         let auto = make(for: tone, increasedContrast: increasedContrast)
-        let light = lightestScrim(for: tone, increasedContrast: increasedContrast).bottom
-        let dark = max(light, darkestOpacity)
-        guard dark - light > 0.0001 else { return 0 }
-        let t = (auto.bottom - light) / (dark - light)
-        return Int((min(max(t, 0), 1) * 100).rounded())
+        return Int((min(max(auto.bottom / darkestOpacity, 0), 1) * 100).rounded())
     }
 
-    /// The slider's light end: the large-text contrast floor (or the
-    /// automatic scrim with Increase Contrast on).
-    private static func lightestScrim(for tone: AccountCoverTone, increasedContrast: Bool) -> AccountCoverScrim {
-        if increasedContrast { return make(for: tone, increasedContrast: true) }
-        let target = lightestContrast * margin
-        let darkestText = textLuminances.min() ?? 1
-        func needed(_ background: Double) -> Double {
-            min(requiredOpacity(backgroundLuminance: background, textLuminance: darkestText, contrast: target), maxOpacity)
+    /// How strong the text's shadow is (0…1) when the owner went lighter
+    /// than the automatic scrim: the share of the needed darkening that is
+    /// missing over the text. 0 at automatic and darker.
+    static func textShadow(for tone: AccountCoverTone, increasedContrast: Bool = false, dim: Int?, uniform: Bool = false) -> Double {
+        guard dim != nil else { return 0 }
+        let auto = make(for: tone, increasedContrast: increasedContrast)
+        let chosen = make(for: tone, increasedContrast: increasedContrast, dim: dim)
+        func missing(_ needed: Double, _ actual: Double) -> Double {
+            needed > 0.0001 ? min(max(1 - actual / needed, 0), 1) : 0
         }
-        return AccountCoverScrim(top: needed(tone.top), bottom: needed(tone.bottom), uniform: needed(tone.overall))
+        if uniform { return missing(auto.uniform, chosen.uniform) }
+        return max(missing(auto.top, chosen.top), missing(auto.bottom, chosen.bottom))
     }
 
     /// Gradient stops (location, black opacity), top to bottom: flat over

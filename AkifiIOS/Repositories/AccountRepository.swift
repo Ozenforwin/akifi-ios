@@ -52,7 +52,7 @@ final class AccountRepository: Sendable {
 
     /// `currency` has no default on purpose (M3): a silent "rub" turned the
     /// onboarding's first account into roubles for a USD user.
-    func create(name: String, icon: String, color: String, initialBalance: Int64, currency: String, accountType: AccountType = .checking) async throws -> Account {
+    func create(name: String, icon: String, color: String, initialBalance: Int64, currency: String, accountType: AccountType = .checking, cardTint: Int? = nil, cardTexture: String? = nil) async throws -> Account {
         struct CreateInput: Encodable {
             let user_id: String
             let name: String
@@ -61,6 +61,10 @@ final class AccountRepository: Sendable {
             let initial_balance: Int64
             let currency: String
             let account_type: String
+            // Omitted when nil (the default look) — synthesized encoding
+            // skips nil optionals.
+            let card_tint: Int?
+            let card_texture: String?
         }
 
         // RLS policy requires user_id = auth.uid().
@@ -79,7 +83,9 @@ final class AccountRepository: Sendable {
                 color: color,
                 initial_balance: balanceRubles,
                 currency: currency,
-                account_type: accountType.rawValue
+                account_type: accountType.rawValue,
+                card_tint: cardTint,
+                card_texture: cardTexture
             ))
             .select()
             .single()
@@ -87,21 +93,56 @@ final class AccountRepository: Sendable {
             .value
     }
 
-    func update(id: String, name: String, icon: String, color: String, currency: String, initialBalance: Int64? = nil) async throws {
-        struct UpdateInput: Encodable {
-            let name: String
-            let icon: String
-            let color: String
-            let currency: String
-            let initial_balance: Int64?
-        }
+    /// The card's strength and texture, written together. `texture` nil is
+    /// sent as an explicit null («Без текстуры»).
+    struct CardAppearance: Equatable, Sendable {
+        var tint: Int?
+        var texture: String?
+    }
 
-        let balanceRubles = initialBalance.map { $0 / 100 }
+    /// `appearance` nil leaves `card_tint` / `card_texture` untouched.
+    func update(id: String, name: String, icon: String, color: String, currency: String, initialBalance: Int64? = nil, appearance: CardAppearance? = nil) async throws {
         try await supabase
             .from("accounts")
-            .update(UpdateInput(name: name, icon: icon, color: color, currency: currency, initial_balance: balanceRubles))
+            .update(Self.updateInput(name: name, icon: icon, color: color, currency: currency, initialBalance: initialBalance, appearance: appearance))
             .eq("id", value: id)
             .execute()
+    }
+
+    struct UpdateInput: Encodable {
+        let name: String
+        let icon: String
+        let color: String
+        let currency: String
+        /// Whole units; omitted when nil (the balance wasn't touched).
+        let initialBalance: Int64?
+        let appearance: CardAppearance?
+
+        enum CodingKeys: String, CodingKey {
+            case name, icon, color, currency
+            case initialBalance = "initial_balance"
+            case cardTint = "card_tint"
+            case cardTexture = "card_texture"
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(name, forKey: .name)
+            try c.encode(icon, forKey: .icon)
+            try c.encode(color, forKey: .color)
+            try c.encode(currency, forKey: .currency)
+            try c.encodeIfPresent(initialBalance, forKey: .initialBalance)
+            if let appearance {
+                if let tint = appearance.tint { try c.encode(tint, forKey: .cardTint) } else { try c.encodeNil(forKey: .cardTint) }
+                if let texture = appearance.texture { try c.encode(texture, forKey: .cardTexture) } else { try c.encodeNil(forKey: .cardTexture) }
+            }
+        }
+    }
+
+    /// iOS keeps kopecks, the column whole units.
+    static func updateInput(name: String, icon: String, color: String, currency: String, initialBalance: Int64?, appearance: CardAppearance?) -> UpdateInput {
+        UpdateInput(name: name, icon: icon, color: color, currency: currency,
+                    initialBalance: initialBalance.map { $0 / 100 }, appearance: appearance)
     }
 
     func delete(id: String) async throws {

@@ -11,9 +11,27 @@ struct QuickEntryOverrides: Equatable, Sendable {
         case category(String)
     }
 
+    /// The currency of an amount when neither `currencyCode` nor the phrase
+    /// names one.
+    enum CurrencyDefault: Equatable, Sendable {
+        /// Predicted from what was entered on the account lately and from
+        /// the amount itself (`QuickEntryPredictor.entryCurrency`).
+        case inferred
+        /// The account's own currency, following the account when it is
+        /// switched: a prefilled amount booked in the account currency (a
+        /// «Повторить» item, a widget link, Siri — whose amount is always
+        /// in the account currency).
+        case account
+        /// A prefilled foreign amount's currency (ISO): it stays while the
+        /// phrase is edited and the account switched.
+        case code(String)
+    }
+
     var type: TransactionType?
     var amount: Decimal?
+    /// The currency chip: wins over the phrase.
     var currencyCode: String?
+    var currencyDefault: CurrencyDefault = .inferred
     var accountId: String?
     var category: CategoryChoice = .automatic
     var date: Date?
@@ -23,6 +41,7 @@ struct QuickEntryOverrides: Equatable, Sendable {
         type: TransactionType? = nil,
         amount: Decimal? = nil,
         currencyCode: String? = nil,
+        currencyDefault: CurrencyDefault = .inferred,
         accountId: String? = nil,
         category: CategoryChoice = .automatic,
         date: Date? = nil,
@@ -31,6 +50,7 @@ struct QuickEntryOverrides: Equatable, Sendable {
         self.type = type
         self.amount = amount
         self.currencyCode = currencyCode
+        self.currencyDefault = currencyDefault
         self.accountId = accountId
         self.category = category
         self.date = date
@@ -150,7 +170,13 @@ enum QuickEntryEngine {
             (account, accountSource) = (QuickEntryDefaults.defaultAccount(for: type, context: context), .fallback)
         }
 
-        // Currency: explicit beats the account's own.
+        let amount = overrides.amount ?? parse.amount
+        let amountSource: QuickEntryDraft.Source = overrides.amount != nil ? .user : (parse.amount != nil ? .text : .fallback)
+
+        // Currency: the chip > the phrase > a prefilled amount's own >
+        // what the account has been entered in lately, if the amount is
+        // typical for it (abroad «81000» is dong on a rouble account, «300»
+        // stays roubles) > the account's own.
         let currency: String
         let currencySource: QuickEntryDraft.Source
         if let c = overrides.currencyCode {
@@ -158,11 +184,16 @@ enum QuickEntryEngine {
         } else if let c = parse.currencyCode {
             (currency, currencySource) = (c.uppercased(), .text)
         } else {
-            (currency, currencySource) = (QuickEntryDefaults.currency(for: account, context: context), .fallback)
+            switch overrides.currencyDefault {
+            case .code(let c):
+                (currency, currencySource) = (c.uppercased(), .user)
+            case .account:
+                (currency, currencySource) = (QuickEntryDefaults.currency(for: account, context: context), .fallback)
+            case .inferred:
+                let predicted = QuickEntryPredictor.entryCurrency(on: account, amount: amount, type: type, context: context, now: now)
+                (currency, currencySource) = (predicted.code, predicted.fromHistory ? .history : .fallback)
+            }
         }
-
-        let amount = overrides.amount ?? parse.amount
-        let amountSource: QuickEntryDraft.Source = overrides.amount != nil ? .user : (parse.amount != nil ? .text : .fallback)
 
         let date = overrides.date ?? parse.date ?? QuickEntryDefaults.defaultDate(now: now)
         let dateSource: QuickEntryDraft.Source = overrides.date != nil ? .user : (parse.date != nil ? .text : .fallback)
@@ -171,6 +202,8 @@ enum QuickEntryEngine {
             text: description,
             type: type,
             accountId: account?.id,
+            amount: amount,
+            currencyCode: currency,
             entryDate: date,
             nameHints: parse.categoryHints,
             context: context,

@@ -141,7 +141,7 @@ struct ChallengeFormView: View {
 
     private var durationSection: some View {
         Section(String(localized: "challenges.form.duration")) {
-            Picker(String(localized: "challenges.form.duration"), selection: $durationDays) {
+            Picker(String(localized: "challenges.form.duration"), selection: $durationDays.withHaptic()) {
                 Text(String(localized: "challenges.duration.7")).tag(7)
                 Text(String(localized: "challenges.duration.14")).tag(14)
                 Text(String(localized: "challenges.duration.30")).tag(30)

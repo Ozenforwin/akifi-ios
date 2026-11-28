@@ -34,6 +34,7 @@ struct TransactionFormView: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var showCategoryPicker = false
+    @AppStorage(CategoryLayout.storageKey) private var categoryLayout: CategoryLayout = .grid
     @State private var showCalculator = true
     /// Entry currency + "the user picked it" (M4). Programmatic sync goes
     /// through `follow` / `load`; only the picker's setter calls
@@ -326,7 +327,7 @@ struct TransactionFormView: View {
                 }
 
                 Section {
-                    Picker(String(localized: "common.type"), selection: $selectedType) {
+                    Picker(String(localized: "common.type"), selection: $selectedType.withHaptic()) {
                         Text(String(localized: "common.expense")).tag(TransactionType.expense)
                         Text(String(localized: "common.income")).tag(TransactionType.income)
                     }
@@ -390,7 +391,9 @@ struct TransactionFormView: View {
                 }
 
                 Section(String(localized: "common.category")) {
-                    if filteredCategories.count > 8 {
+                    // «Кольцо» opens the picker even for a few categories —
+                    // a circle doesn't fit inline in the form.
+                    if filteredCategories.count > 8 || categoryLayout == .wheel {
                         Button {
                             showCategoryPicker = true
                         } label: {
@@ -409,6 +412,14 @@ struct TransactionFormView: View {
                                     .foregroundStyle(.tertiary)
                             }
                         }
+                    } else if categoryLayout == .list {
+                        // Settings → «Вид категорий» → «Список».
+                        ForEach(filteredCategories) { category in
+                            CategoryListRow(category: category, isSelected: selectedCategoryId == category.id) {
+                                if selectedCategoryId != category.id { HapticManager.selection() }
+                                selectedCategoryId = category.id
+                            }
+                        }
                     } else {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 70))], spacing: 12) {
                             ForEach(filteredCategories) { category in
@@ -416,6 +427,7 @@ struct TransactionFormView: View {
                                     category: category,
                                     isSelected: selectedCategoryId == category.id
                                 ) {
+                                    if selectedCategoryId != category.id { HapticManager.selection() }
                                     selectedCategoryId = category.id
                                 }
                             }
@@ -1168,9 +1180,11 @@ struct TransactionFormView: View {
                 // the "removed it in Settings but it keeps coming back"
                 // pattern users complained about.
             }
+            HapticManager.success()
             await onSave()
             dismiss()
         } catch {
+            HapticManager.error()
             errorMessage = FormErrorMessage.text(for: error)
         }
 
@@ -1485,6 +1499,7 @@ struct CategoryChip: View {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(category.name), \(isSelected ? "выбрано" : "")")
+        .accessibilityLabel(category.name)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

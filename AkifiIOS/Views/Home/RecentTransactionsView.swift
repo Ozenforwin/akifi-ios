@@ -66,6 +66,7 @@ struct RecentTransactionsView: View {
                         }
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                             Button(role: .destructive) {
+                                HapticManager.medium()
                                 onDelete?(transaction)
                             } label: {
                                 Label(String(localized: "common.delete"), systemImage: "trash.fill")

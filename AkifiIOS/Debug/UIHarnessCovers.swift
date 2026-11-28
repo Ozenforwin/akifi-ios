@@ -16,17 +16,54 @@ import UIKit
 /// | `memberSection` | the same for a member of a shared account (no edit controls) |
 /// | `shared` | the shared account's detail header with its cover |
 ///
+/// `-AkifiUIHarnessCoverDim <0…100>` sets the owner's «Затемнение» on both
+/// cover accounts (default: «Авто»).
+///
+/// Coloured cards without a cover (1.6.1): `cards` (Home) and `cardForm`
+/// (account settings: live preview + «Карта»), with
+/// `-AkifiUIHarnessCardTint <0…100>` (default 100) and
+/// `-AkifiUIHarnessCardTexture <key|none>` (default `dots`).
+///
 /// Covers are served by the harness network stub
 /// (`UIHarnessFixtures.reply` → `UIHarnessCovers.reply`) as generated
 /// JPEGs, through the app's real download path — no network, no assets.
 enum UIHarnessCoverScreen: String, CaseIterable {
-    case homeBright, homeDark, crop, ownerSection, memberSection, shared
+    case homeBright, homeDark, crop, ownerSection, memberSection, shared, cards, cardForm
+    /// Settings → «Обучение» (three lessons done) and the «Знакомство» card.
+    case tutorial, tourIntro
+    /// Операции → «Обзор расходов».
+    case reports
 
     static var requested: UIHarnessCoverScreen? {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-AkifiUIHarnessCover"),
               index + 1 < arguments.count else { return nil }
         return UIHarnessCoverScreen(rawValue: arguments[index + 1])
+    }
+
+    /// `-AkifiUIHarnessCoverDim <0…100>`: the owner's «Затемнение».
+    static var dim: Int? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-AkifiUIHarnessCoverDim"),
+              index + 1 < arguments.count else { return nil }
+        return Int(arguments[index + 1]).map { min(max($0, 0), 100) }
+    }
+
+    static func argument(_ name: String) -> String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: name), index + 1 < arguments.count else { return nil }
+        return arguments[index + 1]
+    }
+
+    /// `-AkifiUIHarnessCardTint`: «Насыщенность» of the coloured cards.
+    static var cardTint: Int {
+        argument("-AkifiUIHarnessCardTint").flatMap(Int.init).map { min(max($0, 0), 100) } ?? 100
+    }
+
+    /// `-AkifiUIHarnessCardTexture`: a texture key, `none` for none.
+    static var cardTexture: String? {
+        let value = argument("-AkifiUIHarnessCardTexture") ?? "dots"
+        return value == "none" ? nil : value
     }
 }
 
@@ -39,20 +76,37 @@ enum UIHarnessCovers {
     static var brightAccount: Account {
         Account(id: brightAccountId, userId: "demo", name: "Отпуск", icon: "🏖️", color: "#38BDF8",
                 initialBalance: 184_500_00, isPrimary: UIHarnessCoverScreen.requested != .homeDark,
-                currency: "rub", coverPath: brightCoverPath)
+                currency: "rub", coverPath: brightCoverPath, coverDim: UIHarnessCoverScreen.dim)
     }
 
     /// A shared account someone else owns: the viewer ("demo") is a member.
     static var sharedAccount: Account {
         Account(id: sharedAccountId, userId: "partner", name: "Семейный", icon: "🏠", color: "#A78BFA",
                 initialBalance: 63_240_00, isPrimary: UIHarnessCoverScreen.requested == .homeDark,
-                currency: "rub", coverPath: darkCoverPath)
+                currency: "rub", coverPath: darkCoverPath, coverDim: UIHarnessCoverScreen.dim)
     }
 
     /// The harness's account list for a cover screen: the cover accounts in
     /// front of the demo ones (installed by `UIHarness.makeAppViewModel`).
+    /// A card with no cover, coloured per the harness arguments.
+    static var coloredAccount: Account {
+        Account(id: "8b3f4e5d-6c7b-4a81-8c9d-1e2f3a4b5c6d", userId: "demo", name: "Тинькофф", icon: "💳",
+                color: UIHarnessCoverScreen.argument("-AkifiUIHarnessCardColor") ?? "#F472B6",
+                initialBalance: 412_350_00, isPrimary: true, currency: "rub",
+                cardTint: UIHarnessCoverScreen.cardTint, cardTexture: UIHarnessCoverScreen.cardTexture)
+    }
+
     static var accounts: [Account]? {
         guard let screen = UIHarnessCoverScreen.requested else { return nil }
+        if screen == .cards || screen == .cardForm {
+            return [coloredAccount] + DemoData.accounts.map { account in
+                var copy = account
+                copy.isPrimary = false
+                copy.cardTint = UIHarnessCoverScreen.cardTint
+                copy.cardTexture = UIHarnessCoverScreen.cardTexture
+                return copy
+            }
+        }
         let covered = screen == .homeDark ? [sharedAccount, brightAccount] : [brightAccount, sharedAccount]
         return covered + DemoData.accounts.map { account in
             var copy = account
@@ -186,8 +240,27 @@ struct UIHarnessCoverScreenView: View {
     @ViewBuilder
     private var content: some View {
         switch screen {
-        case .homeBright, .homeDark:
+        case .homeBright, .homeDark, .cards:
             MainTabView()
+        case .reports:
+            NavigationStack { ReportsView() }
+        case .tutorial:
+            NavigationStack { TutorialView() }
+                .environment(Self.tutorialManager)
+        case .tourIntro:
+            ZStack(alignment: .bottom) {
+                MainTabView()
+                Color.black.opacity(0.35).ignoresSafeArea()
+                TutorialIntroCard(onShow: {}, onLater: {})
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 16)
+            }
+        case .cardForm:
+            AccountFormView(editingAccount: UIHarnessCovers.coloredAccount) {}
+                .task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    UIHarness.scrollVisibleList(by: CGFloat(Double(UIHarnessCoverScreen.argument("-AkifiUIHarnessScroll") ?? "0") ?? 0))
+                }
         case .crop:
             if let data = UIHarnessCovers.photo(.beach, size: CGSize(width: 2400, height: 1800)),
                let cgImage = AccountCoverImageProcessor.decode(data) {
@@ -211,6 +284,16 @@ struct UIHarnessCoverScreenView: View {
             }
         }
     }
+
+    /// A tour manager with three lessons gone through (its own defaults).
+    private static let tutorialManager: SpotlightManager = {
+        let defaults = UserDefaults(suiteName: "UIHarness.tutorial")!
+        defaults.removePersistentDomain(forName: "UIHarness.tutorial")
+        let manager = SpotlightManager(defaults: defaults)
+        manager.run([.accounts, .firstEntry, .insights])
+        for _ in 0..<4 { manager.next() }
+        return manager
+    }()
 
     /// The form opens at the top; «Обложка» sits below the icon and colour
     /// grids.

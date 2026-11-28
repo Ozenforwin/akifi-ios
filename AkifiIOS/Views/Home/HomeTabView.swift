@@ -4,6 +4,11 @@ struct HomeTabView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @Environment(CurrentAccountContext.self) private var currentAccountContext
     @State private var viewModel = HomeViewModel()
+    /// A lesson asked for in Settings → «Обучение» runs on Home's tabs:
+    /// Settings (pushed on this stack) closes first.
+    @Environment(SpotlightManager.self) private var spotlight: SpotlightManager?
+    /// Settings → «Карты счетов»: the carousel or the deck.
+    @AppStorage(AccountCardsStyle.storageKey) private var cardsStyle: AccountCardsStyle = .carousel
     @State private var showAddAccount = false
     @State private var showProfile = false
     @State private var showShareAccount = false
@@ -75,6 +80,7 @@ struct HomeTabView: View {
                     // 1c. «Долги» — people, never part of the account totals.
                     if !isNewUser {
                         DebtsHomeEntry()
+                            .spotlight(.debtsCard)
                     }
 
                     // 2. Streak
@@ -144,6 +150,9 @@ struct HomeTabView: View {
             }
             .navigationDestination(isPresented: $showProfile) {
                 SettingsView()
+            }
+            .onChange(of: spotlight?.pendingLessons) { _, pending in
+                if pending != nil { showProfile = false }
             }
             .sheet(isPresented: $showAddAccount) {
                 AccountFormView {
@@ -247,10 +256,37 @@ struct HomeTabView: View {
 
     // MARK: - Account Section
 
+    /// The account cards in the style chosen in Settings.
+    @ViewBuilder
+    private func accountCards(
+        accounts: [Account],
+        selectedIndex: Binding<Int>,
+        balanceFor: @escaping (Account) -> Int64,
+        onAddAccount: @escaping () -> Void,
+        onEditAccount: @escaping (Account) -> Void,
+        onShareAccount: @escaping (Account) -> Void,
+        onSetPrimary: @escaping (Account) -> Void
+    ) -> some View {
+        switch cardsStyle {
+        case .carousel:
+            AccountCarouselView(
+                accounts: accounts, selectedIndex: selectedIndex, balanceFor: balanceFor,
+                onAddAccount: onAddAccount, onEditAccount: onEditAccount,
+                onShareAccount: onShareAccount, onSetPrimary: onSetPrimary
+            )
+        case .deck:
+            AccountDeckView(
+                accounts: accounts, selectedIndex: selectedIndex, balanceFor: balanceFor,
+                onAddAccount: onAddAccount, onEditAccount: onEditAccount,
+                onShareAccount: onShareAccount, onSetPrimary: onSetPrimary
+            )
+        }
+    }
+
     @ViewBuilder
     private var accountSection: some View {
         if isNewUser {
-            AccountCarouselView(
+            accountCards(
                 accounts: DemoData.accounts,
                 selectedIndex: .constant(0),
                 balanceFor: { _ in DemoData.accounts.first?.initialBalance ?? 0 },
@@ -264,18 +300,11 @@ struct HomeTabView: View {
                 buttonTitle: String(localized: "home.addAccount")
             ) { showAddAccount = true }
         } else if dataStore.accounts.isEmpty {
-            // Empty state: the one place a full-width primary button belongs.
-            Button {
-                showAddAccount = true
-            } label: {
-                Label(String(localized: "home.addAccount"), systemImage: "plus")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.akifiPrimary)
-            .controlSize(.large)
+            // Empty state: the glass «Новый счёт» card where the first
+            // account will be (as at the end of the carousel and the deck).
+            AddAccountCard { showAddAccount = true }
         } else {
-            AccountCarouselView(
+            accountCards(
                 accounts: dataStore.accounts,
                 selectedIndex: $viewModel.selectedAccountIndex,
                 balanceFor: dataStore.balance,

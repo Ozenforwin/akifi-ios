@@ -18,6 +18,8 @@ struct BudgetsTabView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @State private var viewModel = BudgetsViewModel()
     @State private var segment: Segment = .budgets
+    /// The tour: its budgets / subscriptions steps open their segment.
+    @Environment(SpotlightManager.self) private var spotlight: SpotlightManager?
     @State private var showSubscriptionForm = false
     @State private var editingSubscription: SubscriptionTracker?
     @State private var subscriptionsVM = SubscriptionsViewModel()
@@ -57,7 +59,7 @@ struct BudgetsTabView: View {
             List {
                 // «Бюджеты | Подписки» right under the large title (a pinned
                 // bar blurred the title with its scroll-edge effect).
-                Picker(String(localized: "budget.title"), selection: $segment.animation(.snappy)) {
+                Picker(String(localized: "budget.title"), selection: $segment.animation(.snappy).withHaptic()) {
                     ForEach(Segment.allCases) { item in
                         Text(item.title).tag(item)
                     }
@@ -65,7 +67,6 @@ struct BudgetsTabView: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .controlSize(.large)
-                .spotlight(.subscriptions)
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
@@ -194,6 +195,7 @@ struct BudgetsTabView: View {
                             hint: String(localized: "welcome.subscriptionHint"),
                             buttonTitle: String(localized: "subscriptions.add")
                         ) { showSubscriptionForm = true }
+                        .spotlight(.subscriptions)
                         .listRowSeparator(.hidden)
                         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                         .listRowBackground(Color.clear)
@@ -212,9 +214,12 @@ struct BudgetsTabView: View {
                             .padding(.vertical, 24)
                             Spacer()
                         }
+                        .spotlight(.subscriptions)
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color.clear)
                     } else {
+                        // The tour points at the first subscription.
+                        let firstSubscriptionId = subscriptionsByStatus.first { !$0.items.isEmpty }?.items.first?.id
                         ForEach(subscriptionsByStatus, id: \.status) { group in
                             if !group.items.isEmpty {
                                 Text(group.title)
@@ -228,6 +233,7 @@ struct BudgetsTabView: View {
                                     .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 0, trailing: 16))
                                 ForEach(group.items) { sub in
                                     subscriptionRow(sub)
+                                        .spotlight(sub.id == firstSubscriptionId ? .subscriptions : nil)
                                         .opacity(sub.status == .cancelled ? 0.55 : 1.0)
                                         .listRowSeparator(.hidden)
                                         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
@@ -279,6 +285,19 @@ struct BudgetsTabView: View {
             // No-op when nothing changed since the last fetch; data changes
             // also refresh via SharedSnapshotWriter after every DataStore load.
             .task { await viewModel.loadMetrics(dataStore: dataStore) }
+            // The tour's budgets / subscriptions steps show their segment
+            // (device, 2026-11-29: the subscriptions step only pointed at the
+            // segmented control).
+            .onChange(of: spotlight?.currentStep?.target, initial: true) { _, target in
+                switch target {
+                case .subscriptions where segment != .subscriptions:
+                    withAnimation(.snappy) { segment = .subscriptions }
+                case .budgetCard where segment != .budgets:
+                    withAnimation(.snappy) { segment = .budgets }
+                default:
+                    break
+                }
+            }
             .navigationTitle(String(localized: "budget.title"))
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
@@ -555,7 +574,7 @@ struct EditSubscriptionFormView: View {
                 }
 
                 Section {
-                    Picker(String(localized: "subscriptions.status"), selection: $status) {
+                    Picker(String(localized: "subscriptions.status"), selection: $status.withHaptic()) {
                         Text(String(localized: "subscriptions.status.active")).tag(SubscriptionTrackerStatus.active)
                         Text(String(localized: "subscriptions.status.paused")).tag(SubscriptionTrackerStatus.paused)
                         Text(String(localized: "subscriptions.status.cancelled")).tag(SubscriptionTrackerStatus.cancelled)

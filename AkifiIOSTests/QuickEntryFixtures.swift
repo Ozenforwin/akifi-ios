@@ -82,6 +82,35 @@ enum QE {
     static let restaurants = category("cat-rest", "Кафе и рестораны")
     static let salary = category("cat-salary", "Зарплата", .income)
     static let gifts = category("cat-gifts", "Подарки", .income)
+    static let kids = category("cat-kids", "Дети")
+
+    /// Vladimir's case (prod, 2026-11-28): «Алименты» 15 000 ₽ to «Дети»
+    /// once a month (one with a typo), drowned in six everyday habits; and
+    /// a one-off 15 000 rupees abroad a month ago.
+    static func monthlyAlimonyHistory() -> [Transaction] {
+        [
+            tx("cof1", "Кофе", amount: 30000, category: "cat-cafe", raw: "2026-11-27T09:00:00"),
+            tx("cof2", "Кофе", amount: 30000, category: "cat-cafe", raw: "2026-11-26T09:00:00"),
+            tx("cof3", "Кофе", amount: 30000, category: "cat-cafe", raw: "2026-11-25T09:00:00"),
+            tx("cof4", "Кофе", amount: 30000, category: "cat-cafe", raw: "2026-11-24T09:00:00"),
+            tx("tx1", "Такси", amount: 45000, category: "cat-taxi", raw: "2026-11-26T19:00:00"),
+            tx("tx2", "Такси", amount: 45000, category: "cat-taxi", raw: "2026-11-25T19:00:00"),
+            tx("tx3", "Такси", amount: 30000, category: "cat-taxi", raw: "2026-11-26T08:00:00"),
+            tx("tx4", "Такси", amount: 30000, category: "cat-taxi", raw: "2026-11-24T08:00:00"),
+            tx("fd1", "Продукты", amount: 120000, category: "cat-food", raw: "2026-11-25T18:00:00"),
+            tx("fd2", "Продукты", amount: 120000, category: "cat-food", raw: "2026-11-23T18:00:00"),
+            tx("fd3", "Рынок", amount: 250000, category: "cat-food", raw: "2026-11-24T12:00:00"),
+            tx("fd4", "Рынок", amount: 250000, category: "cat-food", raw: "2026-11-22T12:00:00"),
+            tx("caf1", "Обед", amount: 50000, category: "cat-cafe", raw: "2026-11-26T13:00:00"),
+            tx("caf2", "Обед", amount: 50000, category: "cat-cafe", raw: "2026-11-25T13:00:00"),
+            tx("al1", "Алименьы", amount: 1_500_000, category: "cat-kids", raw: "2026-11-06T11:00:00"),
+            tx("al2", "Алименты", amount: 1_500_000, category: "cat-kids", raw: "2026-10-02T17:39:00"),
+            tx("al3", "Алименты", amount: 1_500_000, category: "cat-kids", raw: "2026-09-02T11:00:00"),
+            tx("al4", "Алименты", amount: 1_500_000, category: "cat-kids", raw: "2026-08-02T11:00:00"),
+            tx("lk1", "Кальянка", amount: 450_000, category: "cat-cafe", raw: "2026-10-28T21:00:00",
+               foreignAmount: 15000, foreignCurrency: "LKR"),
+        ]
+    }
 
     static func context(
         accounts: [Account] = [card, cash, usd, deposit, sber],

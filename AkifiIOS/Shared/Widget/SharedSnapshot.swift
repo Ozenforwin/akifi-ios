@@ -90,6 +90,21 @@ struct SharedSnapshot: Codable, Sendable, Equatable {
     /// the «Быстрая запись» widget. nil in v1 payloads.
     var repeatItems: [RepeatItem]? = nil
 
+    // MARK: Streak by day (1.6.1) — optional, older payloads decode.
+    /// Days in a row ending on `streakLastDay` (the newest day with an
+    /// entry, today or earlier). With the day, the widget reads the streak
+    /// on any later date without the app: alive, at risk tonight, broken
+    /// yesterday (`AkiStreak.resolve`). `currentStreak` alone is 0 until
+    /// today's first entry, which hid the streak about to burn.
+    var streakRun: Int? = nil
+    /// "yyyy-MM-dd" of the newest day with an entry; nil without entries.
+    var streakLastDay: String? = nil
+    /// The longest streak ever reached.
+    var bestStreak: Int? = nil
+    /// Days with an entry among the last 14, "yyyy-MM-dd" — the week row
+    /// of the large widget.
+    var recentEntryDays: [String]? = nil
+
     /// One money account as the «Счёт» widget shows it. Every amount is in
     /// THIS account's own currency (ADR-001: `amount_native`), minor units
     /// ×100 like the rest of the app — never converted.
@@ -184,7 +199,9 @@ struct SharedSnapshot: Codable, Sendable, Equatable {
                        title: String(localized: "widget.sample.taxi", defaultValue: "Такси"),
                        icon: "🚕", amountText: "420 ₽", accountName: nil,
                        url: "akifi://quick-add?mode=expense&source=widget")
-        ]
+        ],
+        streakRun: 12,
+        bestStreak: 12
     )
 }
 

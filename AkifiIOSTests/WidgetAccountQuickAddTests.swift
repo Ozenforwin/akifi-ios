@@ -71,7 +71,7 @@ final class WidgetAccountQuickAddTests: XCTestCase {
             // Card → cash.
             tx("t-move-out", cardId, .expense, 2_000_00, raw: "2026-11-23T12:00:00", group: "g-move"),
             tx("t-move-in", cashId, .income, 2_000_00, raw: "2026-11-23T12:00:00", group: "g-move"),
-            // The partner's row on the shared account: never «my» repeat.
+            // The partner's one-off on the shared account: never offered to repeat.
             tx("t-pizza", familyId, .expense, 1_500_00, raw: "2026-11-26T21:00:00", description: "Пицца", user: partner),
         ]
     }
@@ -195,7 +195,7 @@ final class WidgetAccountQuickAddTests: XCTestCase {
     func test_repeatItems_topThreeOwnEntries_withPrefilledLinks() throws {
         let snapshot = build(makeStore())
         let items = try XCTUnwrap(snapshot.repeatItems)
-        XCTAssertEqual(items.map(\.title), ["Кофе", "Uber", "Netflix"], "newest own entries; the partner's pizza and transfers are out")
+        XCTAssertEqual(items.map(\.title), ["Кофе", "Uber", "Netflix"], "no habits yet: newest own entries; the partner's one-off pizza and transfers are out")
         XCTAssertTrue(items.allSatisfy { !$0.isIncome })
 
         let coffee = items[0]
@@ -534,20 +534,22 @@ final class WidgetAccountQuickAddTests: XCTestCase {
         XCTAssertNotEqual(rewritten.lastUpdated, base.lastUpdated)
         XCTAssertEqual(SharedSnapshotWriter.kindsToReload(from: base, to: rewritten), [])
 
-        // The eye toggle: the two account widgets («Счёт», «Все счета»).
+        // The eye toggle: the two account widgets («Счёт», «Все счета») and
+        // Аки's (1.6.1: «Баланс» hides its total, he covers his eyes).
         let hidden = build(store, hidden: [Self.cardId])
-        XCTAssertEqual(SharedSnapshotWriter.kindsToReload(from: base, to: hidden), [AkifiWidgetKind.account, AkifiWidgetKind.accounts])
+        XCTAssertEqual(SharedSnapshotWriter.kindsToReload(from: base, to: hidden),
+                       AkifiWidgetKind.aki.union([AkifiWidgetKind.account, AkifiWidgetKind.accounts]))
 
-        // «Повторить» moved: only «Быстрая запись».
+        // «Повторить» moved: «Быстрая запись», and «Сегодня» lists it too —
+        // which comes with the rest of Аки's widgets.
         var repeats = base
         repeats.repeatItems = Array(base.repeatItems?.prefix(1) ?? [])
-        XCTAssertEqual(SharedSnapshotWriter.kindsToReload(from: base, to: repeats), [AkifiWidgetKind.quickAdd])
+        XCTAssertEqual(SharedSnapshotWriter.kindsToReload(from: base, to: repeats), AkifiWidgetKind.aki.union([AkifiWidgetKind.quickAdd]))
 
         // A new day: the day-bound widgets.
         // (29th, not 28th: a later day in every time zone the simulator may have.)
         let tomorrow = base.rolledOver(to: QE.date(2026, 11, 29, 12))
-        XCTAssertEqual(SharedSnapshotWriter.kindsToReload(from: base, to: tomorrow),
-                       [AkifiWidgetKind.dailyLimit, AkifiWidgetKind.daySummary])
+        XCTAssertEqual(SharedSnapshotWriter.kindsToReload(from: base, to: tomorrow), AkifiWidgetKind.aki)
 
         // A new expense touches the totals, the day, the account and «Повторить».
         store.transactions.insert(Self.tx("t-new", Self.cardId, .expense, 100_00, raw: "2026-11-27T13:00:00", description: "Булочка"), at: 0)
@@ -567,7 +569,9 @@ final class WidgetAccountQuickAddTests: XCTestCase {
         XCTAssertEqual(AkifiWidgetKind.account, "ru.akifi.widget.account")
         XCTAssertEqual(AkifiWidgetKind.quickAdd, "ru.akifi.widget.quickAdd")
         XCTAssertEqual(AkifiWidgetKind.accounts, "ru.akifi.widget.accounts")
-        XCTAssertEqual(AkifiWidgetKind.all.count, 7)
+        XCTAssertEqual(AkifiWidgetKind.today, "ru.akifi.widget.today")
+        XCTAssertEqual(AkifiWidgetKind.all.count, 8)
+        XCTAssertTrue(AkifiWidgetKind.aki.isSubset(of: AkifiWidgetKind.all))
     }
 
     // MARK: - Formatting

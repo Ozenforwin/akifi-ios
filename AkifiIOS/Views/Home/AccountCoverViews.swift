@@ -170,7 +170,7 @@ final class AccountCoverFlow {
     static func balanceText(for account: Account, app: AppViewModel) -> String {
         let balance = app.dataStore.balance(for: account)
         let fmt = app.currencyManager
-        return balance < 0 ? "-\(fmt.formatAmount(balance.displayAmount))" : fmt.formatAmount(balance.displayAmount)
+        return fmt.formatBalance(balance.displayAmount)
     }
 }
 
@@ -296,7 +296,10 @@ struct AccountCoverSection: View {
                     .accessibilityHint(String(localized: "account.cover.dim.auto.hint"))
                 }
             }
-            Slider(value: value, in: 0...100, step: 1) {
+            // No `step:` — on iOS 26 a stepped Slider draws a tick per step,
+            // 101 of them read as a dotted line under the track (device,
+            // 2026-11-28). The binding rounds to whole percent instead.
+            Slider(value: value, in: 0...100) {
                 Text(String(localized: "account.cover.dim.title"))
             } minimumValueLabel: {
                 Image(systemName: "sun.max")
@@ -331,6 +334,7 @@ struct AccountCoverSection: View {
                     balanceText: AccountCoverFlow.balanceText(for: liveAccount, app: appViewModel),
                     compact: true
                 )
+                .accountCoverTextShadow(cover.tone, dim: shownDim)
                 .padding(12)
             } else {
                 shape.fill(Color(hex: liveAccount.color).opacity(0.16))
@@ -517,6 +521,7 @@ struct AccountCoverCropView: View {
                     ZStack {
                         AccountCoverScrimView(tone: tone, dim: account.coverDim)
                         AccountCoverCardText(account: account, balanceText: balanceText)
+                            .accountCoverTextShadow(tone, dim: account.coverDim)
                             .padding(CardStyle.Size.regular.defaultPadding)
                     }
                     .frame(width: viewport.width, height: viewport.height)

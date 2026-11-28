@@ -105,13 +105,46 @@ struct AccountCoverScrimView: View {
     }
 }
 
+/// The card's text over a cover the owner made lighter than automatic: a
+/// soft dark shadow does what the missing scrim did, in proportion to how
+/// much of it is missing (`AccountCoverScrim.textShadow`). Nothing at
+/// automatic and darker, nothing without a cover.
+struct AccountCoverTextShadow: ViewModifier {
+    let tone: AccountCoverTone?
+    var dim: Int?
+    var uniform = false
+
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func body(content: Content) -> some View {
+        let strength = tone.map {
+            AccountCoverScrim.textShadow(
+                for: $0, increasedContrast: contrast == .increased, dim: dim,
+                uniform: uniform || dynamicTypeSize.isAccessibilitySize
+            )
+        } ?? 0
+        content
+            // A tight edge for the glyphs, a wide soft halo for the area.
+            .shadow(color: .black.opacity(0.6 * strength), radius: 1.5, x: 0, y: 0.5)
+            .shadow(color: .black.opacity(0.4 * strength), radius: 6, x: 0, y: 0)
+    }
+}
+
 extension View {
+    /// See `AccountCoverTextShadow`. `uniform` for text laid out over the
+    /// even scrim (`AccountCoverBackdrop(uniformScrim:)`).
+    func accountCoverTextShadow(_ tone: AccountCoverTone?, dim: Int?, uniform: Bool = false) -> some View {
+        modifier(AccountCoverTextShadow(tone: tone, dim: dim, uniform: uniform))
+    }
+
     /// The account card's frame with a cover: same padding and corners as
     /// `.akifiCard(tint:)` (20 pt continuous), the photo instead of the
-    /// tint, no shadow, no glass.
+    /// tint, no card shadow, no glass.
     func accountCoverCard(_ cover: AccountCoverImage, dim: Int? = nil, cornerRadius: CGFloat = CardStyle.Size.regular.cornerRadius) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         return self
+            .accountCoverTextShadow(cover.tone, dim: dim)
             .padding(CardStyle.Size.regular.defaultPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background { AccountCoverBackdrop(cover: cover, dim: dim) }
