@@ -68,7 +68,7 @@ struct CategoriesManagementView: View {
             // Expense / income switch scrolls with the list (no sticky
             // header under the bar).
             Section {
-                Picker(String(localized: "common.type"), selection: $selectedTab) {
+                Picker(String(localized: "common.type"), selection: $selectedTab.withHaptic()) {
                     Text(String(localized: "common.expenses")).tag(CategoryType.expense)
                     Text(String(localized: "common.incomes")).tag(CategoryType.income)
                 }
@@ -365,7 +365,7 @@ struct AddCategoryView: View {
                 Section {
                     TextField(String(localized: "common.name"), text: $name)
 
-                    Picker(String(localized: "common.type"), selection: $type) {
+                    Picker(String(localized: "common.type"), selection: $type.withHaptic()) {
                         Text(String(localized: "common.expense")).tag(CategoryType.expense)
                         Text(String(localized: "common.income")).tag(CategoryType.income)
                     }

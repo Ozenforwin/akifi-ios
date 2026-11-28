@@ -180,7 +180,7 @@ struct NotificationSettingsView: View {
                 Section(String(localized: "notifications.expenses")) {
                     Toggle(String(localized: "notifications.largeExpenses"), isOn: model.binding(\.largeExpenses))
                     if settings.largeExpenses {
-                        Picker(String(localized: "notifications.largeThreshold"), selection: model.binding(\.largeExpenseThreshold)) {
+                        Picker(String(localized: "notifications.largeThreshold"), selection: model.binding(\.largeExpenseThreshold).withHaptic()) {
                             ForEach(thresholdOptions, id: \.value) { option in
                                 Text(option.label).tag(option.value)
                             }

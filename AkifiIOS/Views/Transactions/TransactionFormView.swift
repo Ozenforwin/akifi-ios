@@ -326,7 +326,7 @@ struct TransactionFormView: View {
                 }
 
                 Section {
-                    Picker(String(localized: "common.type"), selection: $selectedType) {
+                    Picker(String(localized: "common.type"), selection: $selectedType.withHaptic()) {
                         Text(String(localized: "common.expense")).tag(TransactionType.expense)
                         Text(String(localized: "common.income")).tag(TransactionType.income)
                     }
@@ -1168,9 +1168,11 @@ struct TransactionFormView: View {
                 // the "removed it in Settings but it keeps coming back"
                 // pattern users complained about.
             }
+            HapticManager.success()
             await onSave()
             dismiss()
         } catch {
+            HapticManager.error()
             errorMessage = FormErrorMessage.text(for: error)
         }
 

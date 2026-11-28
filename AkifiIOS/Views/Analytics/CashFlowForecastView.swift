@@ -129,7 +129,7 @@ struct CashFlowForecastView: View {
     }
 
     private var horizonPicker: some View {
-        Picker(String(localized: "forecast.horizon"), selection: $horizon) {
+        Picker(String(localized: "forecast.horizon"), selection: $horizon.withHaptic()) {
             ForEach(Horizon.allCases) { h in
                 Text(h.localizedName).tag(h)
             }

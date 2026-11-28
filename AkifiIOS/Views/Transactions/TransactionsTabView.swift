@@ -215,6 +215,7 @@ struct TransactionsTabView: View {
                         // the delete would fail silently, so don't offer it.
                         if dataStore.canModifyAutoTransfer(transaction) {
                             Button(role: .destructive) {
+                                HapticManager.medium()
                                 Task { await dataStore.deleteTransaction(transaction) }
                             } label: {
                                 Label(String(localized: "common.delete"), systemImage: "trash.fill")
@@ -511,7 +512,7 @@ struct TransactionFilterSheet: View {
             Form {
                 // Type filter
                 Section(String(localized: "transactions.filterType")) {
-                    Picker(String(localized: "transactions.filterType"), selection: $selectedType) {
+                    Picker(String(localized: "transactions.filterType"), selection: $selectedType.withHaptic()) {
                         ForEach(TransactionTypeFilter.allCases, id: \.self) { type in
                             Text(type.label).tag(type)
                         }
@@ -522,7 +523,7 @@ struct TransactionFilterSheet: View {
 
                 // Period filter
                 Section(String(localized: "transactions.filterPeriod")) {
-                    Picker(String(localized: "transactions.filterPeriod"), selection: $selectedPeriod) {
+                    Picker(String(localized: "transactions.filterPeriod"), selection: $selectedPeriod.withHaptic()) {
                         ForEach(FilterPeriod.allCases, id: \.self) { period in
                             if period == .custom {
                                 Label(period.label, systemImage: "calendar")

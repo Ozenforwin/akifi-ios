@@ -80,6 +80,14 @@ final class SpotlightManager {
         currentStepIndex = 0
     }
 
+    /// Settings → «Пройти обучение заново»: the tour from its first step,
+    /// right now (`reset()` alone only re-armed it for the next launch —
+    /// the button looked dead).
+    func restart() {
+        reset()
+        start()
+    }
+
     // MARK: - Anchors
 
     func report(_ target: SpotlightTarget, frame: CGRect, owner: UUID) {

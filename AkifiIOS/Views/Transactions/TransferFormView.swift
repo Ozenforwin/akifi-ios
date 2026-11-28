@@ -462,8 +462,10 @@ struct TransferFormView: View {
                 ))
             }
             await onSave()
+            HapticManager.success()
             dismiss()
         } catch {
+            HapticManager.error()
             errorMessage = FormErrorMessage.text(for: error)
         }
 
@@ -566,8 +568,10 @@ struct TransferFormView: View {
         do {
             try await appViewModel.dataStore.updateTransaction(id: stored.id, input)
             await onSave()
+            HapticManager.success()
             dismiss()
         } catch {
+            HapticManager.error()
             errorMessage = FormErrorMessage.text(for: error)
         }
         isLoading = false

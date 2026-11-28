@@ -35,7 +35,7 @@ struct WidgetFilterView: View {
     @Binding var selectedPeriod: WidgetPeriod
 
     var body: some View {
-        Picker(String(localized: "common.period"), selection: $selectedPeriod) {
+        Picker(String(localized: "common.period"), selection: $selectedPeriod.withHaptic()) {
             ForEach(WidgetPeriod.allCases, id: \.self) { period in
                 Text(period.label).tag(period)
             }

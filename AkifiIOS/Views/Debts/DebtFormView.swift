@@ -75,7 +75,7 @@ struct DebtForm: View {
                 Section {
                     Picker(String(localized: "debts.form.first"), selection: Binding(
                         get: { action },
-                        set: { firstAction = $0 }
+                        set: { firstAction = $0; HapticManager.selection() }
                     )) {
                         Text(String(localized: "debts.form.first.lend")).tag(DebtAction.lend)
                         Text(String(localized: "debts.form.first.borrow")).tag(DebtAction.borrow)

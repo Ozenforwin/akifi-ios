@@ -57,7 +57,7 @@ struct BudgetsTabView: View {
             List {
                 // «Бюджеты | Подписки» right under the large title (a pinned
                 // bar blurred the title with its scroll-edge effect).
-                Picker(String(localized: "budget.title"), selection: $segment.animation(.snappy)) {
+                Picker(String(localized: "budget.title"), selection: $segment.animation(.snappy).withHaptic()) {
                     ForEach(Segment.allCases) { item in
                         Text(item.title).tag(item)
                     }
@@ -555,7 +555,7 @@ struct EditSubscriptionFormView: View {
                 }
 
                 Section {
-                    Picker(String(localized: "subscriptions.status"), selection: $status) {
+                    Picker(String(localized: "subscriptions.status"), selection: $status.withHaptic()) {
                         Text(String(localized: "subscriptions.status.active")).tag(SubscriptionTrackerStatus.active)
                         Text(String(localized: "subscriptions.status.paused")).tag(SubscriptionTrackerStatus.paused)
                         Text(String(localized: "subscriptions.status.cancelled")).tag(SubscriptionTrackerStatus.cancelled)

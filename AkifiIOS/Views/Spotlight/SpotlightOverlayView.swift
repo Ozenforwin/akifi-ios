@@ -37,12 +37,18 @@ struct SpotlightOverlayView: View {
                         .position(x: frame.midX, y: frame.midY)
                 }
                 .allowsHitTesting(true)
-                .onTapGesture { manager.next() }
+                .onTapGesture { advance() }
         } else {
             Color.black.opacity(0.65)
                 .allowsHitTesting(true)
-                .onTapGesture { manager.next() }
+                .onTapGesture { advance() }
         }
+    }
+
+    /// Next step — a light tick, and a success tap on the last one.
+    private func advance() {
+        HapticManager.play(manager.currentStepIndex + 1 < manager.totalSteps ? .light : .success)
+        manager.next()
     }
 
     // MARK: - Tooltip
@@ -81,7 +87,7 @@ struct SpotlightOverlayView: View {
                 Button(manager.currentStepIndex == manager.totalSteps - 1
                        ? String(localized: "spotlight.done")
                        : String(localized: "spotlight.next")) {
-                    manager.next()
+                    advance()
                 }
                 .buttonStyle(.akifiPrimary)
                 .buttonBorderShape(.capsule)

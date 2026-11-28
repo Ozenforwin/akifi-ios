@@ -112,7 +112,7 @@ struct EmailAuthView: View {
     private var form: some View {
                 VStack(spacing: 24) {
                     // Mode picker
-                    Picker(String(localized: "auth.signIn"), selection: $mode) {
+                    Picker(String(localized: "auth.signIn"), selection: $mode.withHaptic()) {
                         ForEach(AuthMode.allCases, id: \.self) { m in
                             Text(m.title).tag(m)
                         }

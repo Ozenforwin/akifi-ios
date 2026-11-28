@@ -52,7 +52,7 @@ struct ReportsView: View {
                 filtersBar
                 periodPager
 
-                Picker(String(localized: "common.type"), selection: $vm.selectedSegment) {
+                Picker(String(localized: "common.type"), selection: $vm.selectedSegment.withHaptic()) {
                     Text(String(localized: "common.expenses")).tag(ReportsViewModel.ReportSegment.expense)
                     Text(String(localized: "common.incomes")).tag(ReportsViewModel.ReportSegment.income)
                     Text(String(localized: "common.transfers")).tag(ReportsViewModel.ReportSegment.transfers)

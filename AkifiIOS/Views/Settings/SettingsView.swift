@@ -2,6 +2,9 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppViewModel.self) private var appViewModel
+    /// Optional: the UI harness shows Settings without the app's root.
+    @Environment(SpotlightManager.self) private var spotlight: SpotlightManager?
+    @Environment(\.dismiss) private var dismiss
     @AppStorage("appLanguage") private var appLanguage = "system"
     @State private var showDeleteConfirmation = false
     @State private var showReceiptScanner = false
@@ -114,8 +117,20 @@ struct SettingsView: View {
 
                 HapticToggleRow()
 
+                // Replays the tour now: back to Home (Settings is pushed on
+                // its stack — the first step points at the avatar there),
+                // then the tour from step one.
                 Button {
-                    UserDefaults.standard.set(false, forKey: "spotlight_completed")
+                    HapticManager.light()
+                    dismiss()
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(0.6))
+                        if let spotlight {
+                            spotlight.restart()
+                        } else {
+                            UserDefaults.standard.set(false, forKey: SpotlightManager.completedKey)
+                        }
+                    }
                 } label: {
                     SettingsRow(icon: "lightbulb.fill", color: .yellow, title: String(localized: "settings.resetTutorial"))
                 }
@@ -565,7 +580,8 @@ struct HapticToggleRow: View {
     @AppStorage("hapticEnabled") private var hapticEnabled = true
 
     var body: some View {
-        Toggle(isOn: $hapticEnabled) {
+        // Turning it on answers with a tap — the setting is felt, not read.
+        Toggle(isOn: $hapticEnabled.withHaptic(.light)) {
             HStack(spacing: 12) {
                 SettingsIconTile(systemName: "hand.tap.fill", color: .pink)
                 Text(String(localized: "settings.haptic"))

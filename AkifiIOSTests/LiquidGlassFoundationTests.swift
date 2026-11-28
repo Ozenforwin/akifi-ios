@@ -279,6 +279,23 @@ final class SpotlightTourTests: XCTestCase {
         XCTAssertTrue(manager.isActive)
     }
 
+    /// Settings → «Пройти обучение заново» runs the tour now, from the
+    /// first step — even after it was finished (reset alone only re-armed
+    /// it for the next launch).
+    func test_restartRunsAFinishedTourFromTheFirstStep() {
+        let manager = makeManager()
+        manager.start()
+        manager.next()
+        manager.finish()
+        XCTAssertFalse(manager.isActive)
+
+        manager.restart()
+
+        XCTAssertTrue(manager.isActive)
+        XCTAssertEqual(manager.currentStepIndex, 0)
+        XCTAssertFalse(defaults.bool(forKey: SpotlightManager.completedKey))
+    }
+
     func test_inactiveTourNeverSkips() {
         let manager = makeManager()
         manager.skipStepIfUnanchored()

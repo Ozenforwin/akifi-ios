@@ -82,7 +82,7 @@ struct CategoryBreakdownView: View {
     }
 
     private var typePicker: some View {
-        Picker(String(localized: "common.type"), selection: $selectedType) {
+        Picker(String(localized: "common.type"), selection: $selectedType.withHaptic()) {
             Text(String(localized: "common.expenses")).tag(CategoryType.expense)
             Text(String(localized: "common.incomes")).tag(CategoryType.income)
         }
