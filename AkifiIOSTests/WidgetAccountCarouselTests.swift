@@ -506,7 +506,9 @@ final class WidgetAccountCarouselTests: XCTestCase {
             todayNet: base.todayNet, netWorth: base.netWorth, dayKey: base.dayKey, accounts: base.accounts,
             monthKey: base.monthKey, repeatItems: base.repeatItems
         )
-        XCTAssertEqual(SharedSnapshotWriter.kindsToReload(from: base, to: total), [AkifiWidgetKind.balance, AkifiWidgetKind.accounts])
+        // The total moves «Баланс» and «Все счета» — and with «Баланс» every
+        // Аки widget (1.6.1: his mood is read from the same data on all).
+        XCTAssertEqual(SharedSnapshotWriter.kindsToReload(from: base, to: total), AkifiWidgetKind.aki.union([AkifiWidgetKind.accounts]))
 
         let usdBase = SharedSnapshot(
             schemaVersion: base.schemaVersion, lastUpdated: base.lastUpdated, baseCurrency: "USD",

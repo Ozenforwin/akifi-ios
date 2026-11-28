@@ -251,3 +251,51 @@ extension View {
         modifier(AccountColorCardStyle(look: look))
     }
 }
+
+// MARK: - Running glow
+
+/// A short arc of light running round a shape's outline — the «Новый счёт»
+/// card's call to action (Vladimir, 2026-11-29: «добавь анимацию свечения
+/// по кругу, чтобы она шла по обводке»). The one sanctioned animated
+/// gradient (design doc §9); Reduce Motion keeps the plain outline.
+struct RunningGlowBorder<S: InsettableShape>: View {
+    let shape: S
+    var color: Color = .accent
+    var lineWidth: CGFloat = 2
+    /// One lap, seconds.
+    var period: Double = 3.2
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if reduceMotion {
+            EmptyView()
+        } else {
+            TimelineView(.animation) { context in
+                let t = context.date.timeIntervalSinceReferenceDate
+                let phase = (t.truncatingRemainder(dividingBy: period)) / period * 360
+                let gradient = AngularGradient(
+                    gradient: Gradient(stops: [
+                        .init(color: color.opacity(0), location: 0),
+                        .init(color: color.opacity(0), location: 0.70),
+                        .init(color: color, location: 0.88),
+                        .init(color: color.opacity(0), location: 1),
+                    ]),
+                    center: .center,
+                    startAngle: .degrees(phase),
+                    endAngle: .degrees(phase + 360)
+                )
+                ZStack {
+                    // A soft halo under a crisp line.
+                    shape.strokeBorder(gradient, lineWidth: lineWidth * 3).blur(radius: 6)
+                    shape.strokeBorder(gradient, lineWidth: lineWidth)
+                }
+                // The halo stays inside the card: the carousel clips to a
+                // rectangle and cut the outer half with straight edges.
+                .clipShape(shape)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}

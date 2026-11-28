@@ -31,6 +31,8 @@ enum UIHarnessCoverScreen: String, CaseIterable {
     case homeBright, homeDark, crop, ownerSection, memberSection, shared, cards, cardForm
     /// Settings → «Обучение» (three lessons done) and the «Знакомство» card.
     case tutorial, tourIntro
+    /// Операции → «Обзор расходов».
+    case reports
 
     static var requested: UIHarnessCoverScreen? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -240,6 +242,8 @@ struct UIHarnessCoverScreenView: View {
         switch screen {
         case .homeBright, .homeDark, .cards:
             MainTabView()
+        case .reports:
+            NavigationStack { ReportsView() }
         case .tutorial:
             NavigationStack { TutorialView() }
                 .environment(Self.tutorialManager)

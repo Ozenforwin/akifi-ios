@@ -25,8 +25,9 @@ private struct QuickAddWidgetEntryView: View {
 
     var body: some View {
         QuickAddWidgetView(repeatItems: entry.snapshot?.repeatItems, family: family, renderingMode: renderingMode)
+            .akiPastelContent(renderingMode)
             .containerBackground(for: .widget) {
-                Color(.secondarySystemGroupedBackground)
+                Color(akiHex: AkiPlainWidgetStyle.quickAdd)
             }
     }
 }

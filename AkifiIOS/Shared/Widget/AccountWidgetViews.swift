@@ -65,11 +65,13 @@ struct AccountWidgetBackground: View {
 
     var body: some View {
         ZStack {
-            Color(.secondarySystemGroupedBackground)
-            if renderingMode == .fullColor, let account = state.account {
-                let tint = WidgetPalette.color(hex: account.colorHex) ?? WidgetPalette.accent
+            // A pastel of the account's colour (1.6.1), the same in both
+            // appearances; the content reads in the light scheme.
+            if renderingMode == .fullColor { Color.white } else { Color(.secondarySystemGroupedBackground) }
+            if renderingMode == .fullColor {
+                let tint = state.account.flatMap { WidgetPalette.color(hex: $0.colorHex) } ?? WidgetPalette.accent
                 LinearGradient(
-                    colors: [tint.opacity(WidgetPalette.wash.start), tint.opacity(WidgetPalette.wash.end)],
+                    colors: [tint.opacity(AkiPlainWidgetStyle.accountWash.start), tint.opacity(AkiPlainWidgetStyle.accountWash.end)],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )

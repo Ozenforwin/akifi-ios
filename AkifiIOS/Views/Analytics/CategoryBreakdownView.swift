@@ -3,6 +3,7 @@ import Charts
 
 struct CategoryBreakdownView: View {
     @Environment(AppViewModel.self) private var appViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Owns the period filter (shared with the cashflow chart, so every
     /// widget moves in lockstep) and memoizes the breakdown per
@@ -12,16 +13,26 @@ struct CategoryBreakdownView: View {
     let state: AnalyticsTabState
 
     @State private var selectedType: CategoryType = .expense
-    @State private var selectedCategory: CategorySpending?
+    /// The category the card is filtered to (a slice or a row tapped),
+    /// until tapped again, the centre is tapped or the chip is cleared
+    /// (Vladimir, 2026-11-29: «чтобы пирог был кликабельным и работал как
+    /// фильтр, добавь анимацию»). Sticky — the old angle selection only
+    /// lasted while the finger was down.
+    @State private var filterId: String?
     @State private var isExpanded = false
     @State private var sheetCategory: CategorySpending?
-    @State private var chartSelection: Decimal?
+    /// Drives the donut's entrance (and its replay on expense ⇄ income).
+    @State private var donutShown = false
 
     private let collapsedCount = 5
+    /// Operations of the filtered category listed inline.
+    private let inlineTransactions = 5
 
     var body: some View {
         let breakdown = state.categoryBreakdown(type: selectedType)
         let data = breakdown.spending
+        // A category that left the period / type is no filter any more.
+        let filter = data.first { $0.id == filterId }
         VStack(alignment: .leading, spacing: 12) {
             // Header: title + expense/income toggle
             ViewThatFits(in: .horizontal) {
@@ -47,31 +58,37 @@ struct CategoryBreakdownView: View {
                 )
                 .frame(height: 200)
             } else {
-                // Interactive donut chart
-                donutChart(data, total: breakdown.total)
+                donutChart(data, total: breakdown.total, filter: filter)
 
-                // Category list
-                categoryListSection(data)
+                if let filter {
+                    filteredSection(filter, transactions: transactions(of: filter, in: breakdown))
+                        .transition(.asymmetric(
+                            insertion: .move(edge: .bottom).combined(with: .opacity),
+                            removal: .opacity
+                        ))
+                } else {
+                    categoryListSection(data)
+                        .transition(.opacity)
+                }
             }
         }
         .akifiCard()
         .sheet(item: $sheetCategory) { category in
             CategoryTransactionsSheet(
                 category: category,
-                transactions: breakdown.filtered.filter {
-                    !$0.isTransfer && $0.categoryId == category.id
-                }
+                transactions: transactions(of: category, in: breakdown),
+                type: selectedType
             )
             .presentationDetents([.medium, .large])
         }
-        .onChange(of: chartSelection) { _, newValue in
-            withAnimation(.easeInOut(duration: 0.15)) {
-                if let val = newValue {
-                    selectedCategory = Self.findCategory(for: val, in: data)
-                } else {
-                    selectedCategory = nil
-                }
-            }
+        .onAppear {
+            showDonut()
+            if DonutHit.harnessPreselects, filterId == nil { filterId = data.first?.id }
+        }
+        .onChange(of: selectedType) { _, _ in
+            filterId = nil
+            donutShown = false
+            showDonut()
         }
     }
 
@@ -90,56 +107,190 @@ struct CategoryBreakdownView: View {
         .labelsHidden()
     }
 
-    // MARK: - Donut Chart with tap selection
+    private var motion: Animation {
+        reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.38, dampingFraction: 0.72)
+    }
 
-    private func donutChart(_ data: [CategorySpending], total: Decimal) -> some View {
+    private func showDonut() {
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.7, dampingFraction: 0.78)) {
+            donutShown = true
+        }
+    }
+
+    /// Filters to `category`, or clears the filter when it already is.
+    private func toggleFilter(_ category: CategorySpending?) {
+        let next = category?.id == filterId ? nil : category?.id
+        guard next != filterId else { return }
+        HapticManager.selection()
+        withAnimation(motion) {
+            filterId = next
+        }
+    }
+
+    private func transactions(of category: CategorySpending, in breakdown: CategoryBreakdown) -> [Transaction] {
+        breakdown.filtered
+            .filter { !$0.isTransfer && $0.categoryId == category.id }
+            .sorted { $0.rawDateTime > $1.rawDateTime }
+    }
+
+    // MARK: - Donut
+
+    private func donutChart(_ data: [CategorySpending], total: Decimal, filter: CategorySpending?) -> some View {
         Chart(data) { item in
+            let isSelected = filter?.id == item.id
             SectorMark(
                 angle: .value("Amount", item.amount),
-                innerRadius: .ratio(0.55),
-                angularInset: 1.5
+                innerRadius: .ratio(DonutHit.innerRatio),
+                // The chosen slice steps out; the others make room.
+                outerRadius: .ratio(filter == nil ? 0.95 : (isSelected ? 1.0 : 0.88)),
+                angularInset: isSelected ? 2.5 : 1.5
             )
             .foregroundStyle(Color(hex: item.color))
-            .cornerRadius(4)
-            .opacity(selectedCategory == nil || selectedCategory?.id == item.id ? 1.0 : 0.3)
+            .cornerRadius(isSelected ? 6 : 4)
+            .opacity(filter == nil || isSelected ? 1.0 : 0.3)
+            .accessibilityLabel(Text(verbatim: item.name))
+            .accessibilityValue(Text(verbatim: "\(Int(item.percentage))%, \(appViewModel.currencyManager.formatAmount(item.amount))"))
         }
-        .chartAngleSelection(value: $chartSelection)
+        .chartLegend(.hidden)
         .frame(height: 220)
         .chartBackground { _ in
-            // Center label: selected category or total
-            VStack(spacing: 2) {
-                if let sel = selectedCategory {
-                    Text(sel.name)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text("\(Int(sel.percentage))%")
-                        .font(.title2.weight(.semibold))
-                        .monospacedDigit()
-                    Text(appViewModel.currencyManager.formatAmount(sel.amount))
-                        .font(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text(appViewModel.currencyManager.formatAmount(total))
-                        .font(.subheadline.weight(.semibold))
-                        .monospacedDigit()
-                    Text(selectedType == .expense
-                         ? String(localized: "common.expenses")
-                         : String(localized: "common.incomes"))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+            centerLabel(total: total, filter: filter)
+        }
+        .donutTapGesture { hit in
+            switch hit {
+            case .hole:
+                toggleFilter(nil)
+            case .slice(let fraction):
+                let index = DonutHit.index(atFraction: fraction, amounts: data.map(\.amount))
+                toggleFilter(index.map { data[$0] })
+            case .outside:
+                break
+            }
+        }
+        // Entrance: the ring turns in and grows (again on expense ⇄ income).
+        .rotationEffect(.degrees(donutShown || reduceMotion ? 0 : -120))
+        .scaleEffect(donutShown ? 1 : 0.6)
+        .opacity(donutShown ? 1 : 0)
+    }
+
+    @ViewBuilder
+    private func centerLabel(total: Decimal, filter: CategorySpending?) -> some View {
+        VStack(spacing: 2) {
+            if let filter {
+                Text(filter.icon)
+                    .font(.title3)
+                Text(filter.name)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .frame(maxWidth: 110)
+                Text("\(Int(filter.percentage))%")
+                    .font(.title2.weight(.semibold))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                Text(appViewModel.currencyManager.formatAmount(filter.amount))
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.numericText())
+            } else {
+                Text(appViewModel.currencyManager.formatAmount(total))
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                Text(selectedType == .expense
+                     ? String(localized: "common.expenses")
+                     : String(localized: "common.incomes"))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .id(filter?.id ?? "total")
+        .transition(.scale(scale: 0.8).combined(with: .opacity))
+    }
+
+    // MARK: - Filtered
+
+    /// The chip that clears the filter, then the category's operations.
+    private func filteredSection(_ category: CategorySpending, transactions: [Transaction]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Button {
+                    toggleFilter(nil)
+                } label: {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(Color(hex: category.color))
+                            .frame(width: 8, height: 8)
+                        Text(verbatim: "\(category.icon) \(category.name)")
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 32)
+                    .background(Color(hex: category.color).opacity(0.15), in: Capsule())
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: category.name))
+                .accessibilityHint(String(localized: "analytics.filter.clear.hint"))
+
+                Spacer(minLength: 8)
+
+                Text(String(localized: "analytics.transactionsCount.\(transactions.count)"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            ForEach(transactions.prefix(inlineTransactions)) { tx in
+                transactionRow(tx, category: category)
+            }
+
+            if transactions.count > inlineTransactions {
+                Button {
+                    sheetCategory = category
+                } label: {
+                    HStack {
+                        Spacer()
+                        Text(String(localized: "analytics.filter.all \(transactions.count)"))
+                            .font(.caption.weight(.medium))
+                        Image(systemName: "chevron.right")
+                            .font(.caption2)
+                        Spacer()
+                    }
+                    .foregroundStyle(Color.accent)
+                    .padding(.vertical, 10)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
     }
 
-    static func findCategory(for value: Decimal, in data: [CategorySpending]) -> CategorySpending? {
-        var cumulative: Decimal = 0
-        for item in data {
-            cumulative += item.amount
-            if value <= cumulative { return item }
+    private func transactionRow(_ tx: Transaction, category: CategorySpending) -> some View {
+        let fmt = appViewModel.currencyManager
+        let amount = fmt.formatAmount(appViewModel.dataStore.amountInBaseDisplay(tx))
+        return HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tx.description?.isEmpty == false ? tx.description! : category.name)
+                    .font(.subheadline)
+                    .lineLimit(1)
+                Text(tx.formattedDateTime)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            Text(CurrencyManager.signed(amount, prefix: selectedType == .expense ? "-" : "+"))
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(selectedType == .expense ? Color.expense : Color.income)
         }
-        return data.last
+        .padding(.vertical, 6)
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - Category List
@@ -150,10 +301,9 @@ struct CategoryBreakdownView: View {
             : Array(data.prefix(collapsedCount))
         return VStack(spacing: 0) {
             ForEach(visibleData) { item in
-                let isSelected = selectedCategory?.id == item.id
-
+                // A row filters like its slice.
                 Button {
-                    sheetCategory = item
+                    toggleFilter(item)
                 } label: {
                     HStack(spacing: 8) {
                         Circle()
@@ -162,11 +312,11 @@ struct CategoryBreakdownView: View {
                         Text(item.icon)
                             .font(.caption)
                         Text(item.name)
-                            .font(isSelected ? .subheadline.weight(.semibold) : .subheadline)
+                            .font(.subheadline)
                             .foregroundStyle(.primary)
                         Spacer()
                         Text(appViewModel.currencyManager.formatAmount(item.amount))
-                            .font(isSelected ? .subheadline.weight(.semibold) : .subheadline.weight(.medium))
+                            .font(.subheadline.weight(.medium))
                             .monospacedDigit()
                             .foregroundStyle(.primary)
                         Text("\(Int(item.percentage))%")
@@ -182,7 +332,7 @@ struct CategoryBreakdownView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .opacity(selectedCategory == nil || isSelected ? 1.0 : 0.5)
+                .accessibilityHint(String(localized: "analytics.filter.hint"))
             }
 
             // Show more / less
@@ -220,6 +370,9 @@ struct CategoryTransactionsSheet: View {
 
     let category: CategorySpending
     let transactions: [Transaction]
+    var type: CategoryType = .expense
+
+    private var isIncome: Bool { type == .income }
 
     var body: some View {
         NavigationStack {
@@ -246,7 +399,7 @@ struct CategoryTransactionsSheet: View {
                                 Text(appViewModel.currencyManager.formatAmount(category.amount))
                                     .font(.title3.weight(.semibold))
                                     .monospacedDigit()
-                                    .foregroundStyle(Color.expense)
+                                    .foregroundStyle(isIncome ? Color.income : Color.expense)
                             }
                             .accessibilityElement(children: .combine)
                         }
@@ -262,9 +415,12 @@ struct CategoryTransactionsSheet: View {
                                             .foregroundStyle(.secondary)
                                     }
                                     Spacer(minLength: 8)
-                                    Text("-\(appViewModel.currencyManager.formatAmount(appViewModel.dataStore.amountInBaseDisplay(tx)))")
+                                    Text(CurrencyManager.signed(
+                                        appViewModel.currencyManager.formatAmount(appViewModel.dataStore.amountInBaseDisplay(tx)),
+                                        prefix: isIncome ? "+" : "-"
+                                    ))
                                         .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(Color.expense)
+                                        .foregroundStyle(isIncome ? Color.income : Color.expense)
                                         .monospacedDigit()
                                 }
                                 .accessibilityElement(children: .combine)

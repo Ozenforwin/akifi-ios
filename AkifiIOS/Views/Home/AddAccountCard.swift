@@ -25,22 +25,40 @@ struct AddAccountCard: View {
     #endif
 
     var body: some View {
-        Button(action: onAdd) {
-            BankCardProportionLayout(aspect: AccountCoverCrop.cardAspect) {
-                content
-                    .padding(CardStyle.Size.regular.defaultPadding)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .akifiGlass(in: shape, interactive: true)
-                    // Glass over the light grouped background all but
-                    // vanishes (simulator, 2026-11-29): an outline in the
-                    // text colour keeps the card's shape readable.
-                    .overlay { shape.strokeBorder(Color.primary.opacity(0.16), lineWidth: 1) }
-                    .contentShape(shape)
-            }
+        BankCardProportionLayout(aspect: AccountCoverCrop.cardAspect) {
+            content
+                .padding(CardStyle.Size.regular.defaultPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .akifiGlass(in: shape, interactive: true)
+                // The glass's own shadow spills past the shape; the
+                // carousel clips to a rectangle, so the spill showed as
+                // square corners (device, 2026-11-29). Clip to the card.
+                .clipShape(shape)
+                // Glass over the light grouped background all but
+                // vanishes (simulator, 2026-11-29): an outline in the
+                // text colour keeps the card's shape readable.
+                .overlay { shape.strokeBorder(Color.primary.opacity(0.16), lineWidth: 1) }
+                // A light running round the outline — an invitation.
+                .overlay {
+                    if !peeking {
+                        RunningGlowBorder(shape: shape)
+                    }
+                }
+                .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        // A tap, not a Button: a Button fires when the finger lifts inside
+        // it even after a swipe, so swiping on from this card opened the
+        // new-account form (device, 2026-11-29). A tap gesture fails as
+        // soon as the finger travels, and the carousel / deck swipe wins.
+        .onTapGesture {
+            HapticManager.light()
+            onAdd()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
         .accessibilityLabel(String(localized: "home.addAccount"))
         .accessibilityHint(String(localized: "home.addCard.subtitle"))
+        .accessibilityAction { onAdd() }
     }
 
     private var content: some View {

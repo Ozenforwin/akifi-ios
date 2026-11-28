@@ -15,5 +15,12 @@ enum AkifiWidgetKind {
     /// «Все счета» — every account with its balance (1.6.0).
     static let accounts = "ru.akifi.widget.accounts"
 
-    static let all: Set<String> = [balance, dailyLimit, streak, daySummary, account, quickAdd, accounts]
+    /// «Сегодня» — Аки, the day's limit and quick entry (1.6.1).
+    static let today = "ru.akifi.widget.today"
+
+    /// The widgets Аки lives on: his mood reads the limit, the streak, the
+    /// day and the hidden balances together, so they reload together.
+    static let aki: Set<String> = [balance, dailyLimit, streak, daySummary, today]
+
+    static let all: Set<String> = [balance, dailyLimit, streak, daySummary, account, quickAdd, accounts, today]
 }

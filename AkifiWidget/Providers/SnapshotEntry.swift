@@ -34,12 +34,16 @@ enum SnapshotTimelinePolicy {
             // writes a snapshot.
             return Timeline(entries: [SnapshotEntry(date: now, snapshot: nil)], policy: .after(next))
         }
-        let cal = SharedSnapshot.dayCalendar
+        // Аки (1.6.1) changes with the clock: he wakes at 06:00, starts
+        // nudging at 19:00, counts the evening's hours down and the day
+        // rolls over at midnight — an entry for each, so it happens while
+        // the app is closed (the midnight entry is the Y11 one).
         var entries = [SnapshotEntry(date: now, snapshot: snapshot.rolledOver(to: now))]
-        if let midnight = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now)) {
-            entries.append(SnapshotEntry(date: midnight, snapshot: snapshot.rolledOver(to: midnight)))
+        for date in AkiMoodResolver.refreshDates(after: now) {
+            entries.append(SnapshotEntry(date: date, snapshot: snapshot.rolledOver(to: date)))
         }
-        return Timeline(entries: entries, policy: .after(next))
+        let last = entries.last?.date ?? now
+        return Timeline(entries: entries, policy: .after(max(next, last)))
     }
 
     /// The stored snapshot, or nil — never the gallery placeholder.

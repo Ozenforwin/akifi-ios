@@ -142,3 +142,72 @@ final class CategoryLayoutSettingTests: XCTestCase {
         }
     }
 }
+
+/// The donuts that work as a filter (Analytics «По категориям», Операции →
+/// «Обзор расходов»): where a tap landed.
+final class DonutHitTests: XCTestCase {
+    private let plot = CGRect(x: 0, y: 0, width: 200, height: 200)
+
+    func testTheHoleClearsAndBeyondTheRingIsIgnored() {
+        XCTAssertEqual(DonutHit.hit(at: CGPoint(x: 100, y: 100), in: plot), .hole)
+        XCTAssertEqual(DonutHit.hit(at: CGPoint(x: 100, y: 60), in: plot), .hole, "40 pt from the centre, inside 0.55 × 100")
+        XCTAssertEqual(DonutHit.hit(at: CGPoint(x: 100, y: -30), in: plot), .outside)
+        XCTAssertEqual(DonutHit.hit(at: CGPoint(x: 0, y: 0), in: CGRect.zero), .outside)
+    }
+
+    func testTheRingIsReadClockwiseFromTwelve() {
+        func fraction(_ point: CGPoint) -> Double? {
+            if case .slice(let f) = DonutHit.hit(at: point, in: plot) { return f }
+            return nil
+        }
+        XCTAssertEqual(fraction(CGPoint(x: 100, y: 15)) ?? -1, 0, accuracy: 1e-9, "12 o'clock")
+        XCTAssertEqual(fraction(CGPoint(x: 185, y: 100)) ?? -1, 0.25, accuracy: 1e-9, "3 o'clock")
+        XCTAssertEqual(fraction(CGPoint(x: 100, y: 185)) ?? -1, 0.5, accuracy: 1e-9, "6 o'clock")
+        XCTAssertEqual(fraction(CGPoint(x: 15, y: 100)) ?? -1, 0.75, accuracy: 1e-9, "9 o'clock")
+        // A finger a little past the ring still counts.
+        XCTAssertNotNil(fraction(CGPoint(x: 100, y: -8)))
+    }
+
+    func testAFractionPicksItsSlice() {
+        let amounts: [Decimal] = [50, 30, 20]
+        XCTAssertEqual(DonutHit.index(atFraction: 0, amounts: amounts), 0)
+        XCTAssertEqual(DonutHit.index(atFraction: 0.49, amounts: amounts), 0)
+        XCTAssertEqual(DonutHit.index(atFraction: 0.5, amounts: amounts), 1)
+        XCTAssertEqual(DonutHit.index(atFraction: 0.79, amounts: amounts), 1)
+        XCTAssertEqual(DonutHit.index(atFraction: 0.81, amounts: amounts), 2)
+        XCTAssertEqual(DonutHit.index(atFraction: 0.999, amounts: amounts), 2)
+        XCTAssertNil(DonutHit.index(atFraction: 0.3, amounts: [Decimal]()))
+        XCTAssertEqual(DonutHit.index(atFraction: 0.6, amounts: [Int64(10), 10]), 1, "kopecks work the same")
+    }
+}
+
+/// The tour's card goes next to the highlighted element, never on it
+/// (device, 2026-11-29).
+final class SpotlightTooltipLayoutTests: XCTestCase {
+    private let screen: CGFloat = 874
+
+    func testBelowWhenThereIsRoom() {
+        let highlight = CGRect(x: 16, y: 160, width: 370, height: 300)
+        let y = SpotlightTooltipLayout.centerY(highlight: highlight, height: 200, preferred: .below, screenHeight: screen)
+        XCTAssertEqual(y - 100, highlight.maxY + SpotlightTooltipLayout.gap, "the card's top right under the ring")
+    }
+
+    func testAboveWhenBelowHasNoRoom() {
+        let highlight = CGRect(x: 300, y: 720, width: 70, height: 70)
+        let y = SpotlightTooltipLayout.centerY(highlight: highlight, height: 200, preferred: .below, screenHeight: screen)
+        XCTAssertEqual(y + 100, highlight.minY - SpotlightTooltipLayout.gap, "the card's bottom right over the ring")
+    }
+
+    func testATallerCardMovesFurtherAway() {
+        let highlight = CGRect(x: 16, y: 160, width: 370, height: 300)
+        let short = SpotlightTooltipLayout.centerY(highlight: highlight, height: 140, preferred: .below, screenHeight: screen)
+        let tall = SpotlightTooltipLayout.centerY(highlight: highlight, height: 220, preferred: .below, screenHeight: screen)
+        XCTAssertEqual(tall - short, 40, accuracy: 1e-9, "the measured height, not a guess")
+    }
+
+    func testAHighlightFillingTheScreenPutsTheCardAtTheBottom() {
+        let highlight = CGRect(x: 0, y: 70, width: 402, height: 760)
+        let y = SpotlightTooltipLayout.centerY(highlight: highlight, height: 200, preferred: .above, screenHeight: screen)
+        XCTAssertEqual(y, screen - SpotlightTooltipLayout.bottomMargin - 100)
+    }
+}

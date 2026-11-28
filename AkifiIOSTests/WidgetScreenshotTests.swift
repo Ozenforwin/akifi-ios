@@ -95,7 +95,9 @@ final class WidgetScreenshotTests: XCTestCase {
         let size = Self.size(family)
         let accessory = Self.isAccessory(family)
         let mode: WidgetRenderingMode = accessory ? .vibrant : (look == .tinted ? .accented : .fullColor)
-        let scheme: ColorScheme = (look == .light && !accessory) ? .light : .dark
+        // 1.6.1: a full-colour widget is a pastel in both appearances and
+        // reads its content in the light scheme (`akiPastelContent`).
+        let scheme: ColorScheme = (look != .tinted && !accessory) ? .light : .dark
         let tint = Color(red: 0.62, green: 0.78, blue: 1.0)
 
         let widget = content(mode)
@@ -195,7 +197,7 @@ final class WidgetScreenshotTests: XCTestCase {
         try render(name, family: family, look: look, dynamicType: dynamicType) { mode in
             AllAccountsWidgetView(state: state, family: family, renderingMode: mode)
         } background: { _ in
-            Color(.secondarySystemGroupedBackground)
+            Color(akiHex: AkiPlainWidgetStyle.accounts)
         }
     }
 
@@ -211,7 +213,7 @@ final class WidgetScreenshotTests: XCTestCase {
         try render(name, family: family, look: look, dynamicType: dynamicType) { mode in
             QuickAddWidgetView(repeatItems: items, family: family, renderingMode: mode)
         } background: { _ in
-            Color(.secondarySystemGroupedBackground)
+            Color(akiHex: AkiPlainWidgetStyle.quickAdd)
         }
     }
 

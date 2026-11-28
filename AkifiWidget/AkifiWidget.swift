@@ -18,6 +18,7 @@ struct AkifiWidgetBundle: WidgetBundle {
         DailyLimitWidget()
         StreakWidget()
         DaySummaryWidget()
+        TodayWidget()
         QuickEntryControl()
     }
 }

@@ -100,6 +100,7 @@ private struct AccountWidgetEntryView: View {
             renderingMode: renderingMode,
             pager: entry.content.pager
         )
+        .akiPastelContent(renderingMode)
         .containerBackground(for: .widget) {
             AccountWidgetBackground(state: entry.content.state, renderingMode: renderingMode)
         }

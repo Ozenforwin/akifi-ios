@@ -49,6 +49,38 @@ enum SharedSnapshotWriter {
     /// Internal (not private) so tests can check what the widget gets.
     /// `now` and `hiddenBalanceIds` are seams for tests; production reads
     /// the clock and the Home card's eye toggles.
+    /// The newest day with an entry (never after `today`), the run of
+    /// consecutive days ending there, and the entry days among the last 14.
+    nonisolated static func streakDays(
+        _ transactions: [Transaction], today: String,
+        calendar: Calendar = SharedSnapshot.dayCalendar
+    ) -> (run: Int, lastDay: String?, recent: [String]) {
+        let days = Set(transactions.map { String($0.date.prefix(10)) }.filter { $0 <= today })
+        guard let last = days.max() else { return (0, nil, []) }
+        func date(_ key: String) -> Date? {
+            let p = key.split(separator: "-").compactMap { Int($0) }
+            guard p.count == 3 else { return nil }
+            return calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
+        }
+        var run = 0
+        if var cursor = date(last) {
+            while days.contains(SharedSnapshot.dayKey(for: cursor, calendar: calendar)) {
+                run += 1
+                guard let previous = calendar.date(byAdding: .day, value: -1, to: cursor) else { break }
+                cursor = previous
+            }
+        }
+        var recent: [String] = []
+        if let end = date(today) {
+            for offset in 0..<14 {
+                guard let day = calendar.date(byAdding: .day, value: -offset, to: end) else { continue }
+                let key = SharedSnapshot.dayKey(for: day, calendar: calendar)
+                if days.contains(key) { recent.append(key) }
+            }
+        }
+        return (max(run, 1), last, recent.sorted())
+    }
+
     static func buildSnapshot(
         dataStore: DataStore,
         currencyManager: CurrencyManager,
@@ -157,6 +189,15 @@ enum SharedSnapshotWriter {
             todayNet: todayNet,
             netWorth: nil  // reserved for future widget
         )
+        // The streak by day (1.6.1): the newest day with an entry and the
+        // run ending there — the widgets derive «alive / burns tonight /
+        // broke yesterday» from them on any later date.
+        let streakDays = Self.streakDays(dataStore.transactions, today: todayStr)
+        snapshot.streakRun = streakDays.run
+        snapshot.streakLastDay = streakDays.lastDay
+        snapshot.bestStreak = max(StreakTracker.maxStreakReached(), streakDays.run)
+        snapshot.recentEntryDays = streakDays.recent
+
         // Y11: the widget zeroes "today" and re-spreads the allowance when
         // it renders on a later day than this one.
         snapshot.dayKey = todayStr
@@ -321,6 +362,16 @@ enum SharedSnapshotWriter {
         if currencyChanged || old.totalBalance != new.totalBalance
             || listedAccounts(old.accounts) != listedAccounts(new.accounts) {
             kinds.insert(AkifiWidgetKind.accounts)
+        }
+        // Аки (1.6.1): his mood on every one of his widgets reads the limit,
+        // the streak, the day and the hidden balances together — a change
+        // in any of them reloads them all («Сегодня» also shows «Повторить»).
+        let hidden: ([SharedSnapshot.AccountItem]?) -> [Bool]? = { $0?.map(\.isBalanceHidden) }
+        if !kinds.isDisjoint(with: AkifiWidgetKind.aki)
+            || old.streakRun != new.streakRun || old.streakLastDay != new.streakLastDay
+            || old.bestStreak != new.bestStreak || old.recentEntryDays != new.recentEntryDays
+            || hidden(old.accounts) != hidden(new.accounts) || old.repeatItems != new.repeatItems {
+            kinds.formUnion(AkifiWidgetKind.aki)
         }
         return kinds
     }

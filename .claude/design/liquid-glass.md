@@ -230,6 +230,12 @@ Fallback mapping (iOS 18–25), provided by `Glass.swift`:
   deck's last card — and Home's empty state. Glass because it is a control;
   a 1 pt outline in the text colour (glass alone vanishes over the light
   grouped background). In the deck the card behind shows through it.
+  Clipped to its own shape: the glass's shadow spilled past it and the
+  carousel's rectangular clip showed it as square corners (device).
+  A short arc of accent light runs round the outline every 3.2 s
+  (`RunningGlowBorder`, DesignSystem) — the one sanctioned animated
+  gradient, asked for by Vladimir; none under Reduce Motion, none on a
+  card peeking behind the deck's front card.
 - **«Вид категорий» is back** (Settings, `CategoryLayout`, key
   `categoryLayout`): «Кольцо» / «Сетка» / «Список» in the full form's
   «Категория» and in the «Все» picker of quick entry. «Кольцо»: up to 8
@@ -332,6 +338,26 @@ Fallback mapping (iOS 18–25), provided by `Glass.swift`:
   to `akifi://account?id=` (Home selects that account). Balances in each
   account's own currency, the total is the snapshot's base-currency total
   (the «Баланс» widget's number); any hidden balance hides the total too.
+
+## 11a. Аки widgets (1.6.1, design «Akifi — виджеты iOS»)
+- **Аки** is the app icon as a character (`AkiMascotView`, a Canvas port of
+  the design's SVG; `mono` for the Lock Screen). Ten moods; the mood is the
+  first match of the design's rule list (`AkiMoodResolver`) and changes
+  with the clock — the timeline has entries at 06:00, 19:00, each evening
+  hour and midnight.
+- **Colour**: a mood with something to say colours the widget (the design's
+  palettes, `AkiPalette`); on a calm day each small widget keeps its own —
+  limit blue, streak peach, balance periwinkle, day mint. «Счёт», «Все
+  счета», «Быстрая запись» are pastels too (`AkiPlainWidgetStyle`). Pastels
+  are the same in both appearances; full-colour content reads in the light
+  scheme (`akiPastelContent`). Tinted / clear modes keep system colours and
+  the mono mascot.
+- **Layout** (the mockups overlapped): small — text owns the top, Аки the
+  bottom-trailing corner, the bar and footnote only the width left of him;
+  every text has a line limit and may shrink; amounts use non-breaking
+  spaces; Lock Screen lines are single lines.
+- Type: system rounded (the design's Nunito is not shipped).
+- Strings `aki.*` live in the app catalog AND the widget bundle.
 
 ## 12. Account covers (Vladimir, 2026-11-28)
 - **Who:** the account's OWNER (`accounts.user_id`) sets, re-crops or removes
