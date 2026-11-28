@@ -100,6 +100,41 @@ final class QuickEntrySheetTests: XCTestCase {
         XCTAssertEqual(model.summary.title, "Кафе", "no description: the category names it")
     }
 
+    /// Vladimir, 2026-11-28: «ввожу 15000 — он не подсказывает, что это
+    /// повторить алименты». The amount alone brings the strip back with
+    /// the entries made with exactly that amount.
+    func testTypingAnAmountOffersTheEntriesMadeWithIt() throws {
+        let model = makeModel(context: QE.context(categories: [QE.cafe, QE.groceries, QE.taxi, QE.kids],
+                                                  transactions: QE.monthlyAlimonyHistory()))
+        XCTAssertFalse(model.repeatCandidates.contains { $0.categoryId == "cat-kids" })
+
+        model.text = "15000"
+        XCTAssertTrue(model.showsRepeatStrip)
+        let alimony = try XCTUnwrap(model.repeatCandidates.first)
+        XCTAssertEqual(alimony.description, "Алименты")
+        XCTAssertEqual(model.draft.categoryId, "cat-kids", "the amount alone already files it")
+
+        model.applyRepeat(alimony)
+        XCTAssertEqual(model.draft.description, "Алименты")
+        XCTAssertEqual(model.draft.categoryId, "cat-kids")
+        XCTAssertEqual(model.draft.amount, 15000)
+        XCTAssertTrue(model.canSave)
+        XCTAssertTrue(model.showsRepeatStrip, "the applied item stays visible, selected")
+        XCTAssertTrue(model.repeatCandidates.contains { $0.id == alimony.id })
+        XCTAssertEqual(model.appliedRepeatId, alimony.id)
+    }
+
+    func testAnAmountWithWordsOrNeverEnteredHidesTheStrip() {
+        let model = makeModel(context: QE.context(categories: [QE.cafe, QE.groceries, QE.taxi, QE.kids],
+                                                  transactions: QE.monthlyAlimonyHistory()))
+        model.text = "15000 подарок"
+        XCTAssertFalse(model.showsRepeatStrip, "words describe the entry — no repeats under them")
+        model.text = "777"
+        XCTAssertFalse(model.showsRepeatStrip, "nothing was ever entered with 777")
+        model.text = ""
+        XCTAssertTrue(model.showsRepeatStrip)
+    }
+
     func testANewAmountOffersChipsWithoutPreselecting() {
         let model = makeModel()
         model.text = "777"

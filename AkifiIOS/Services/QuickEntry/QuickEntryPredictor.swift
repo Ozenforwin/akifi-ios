@@ -384,6 +384,9 @@ enum QuickEntryPredictor {
     /// times, the last time within `repeatRecentDays`.
     static let repeatMinUses = 2
     static let repeatRecentDays = 60
+    /// Half-life when the typed amount picks the patterns: a monthly payment
+    /// (alimony, rent) keeps its weight between two payments.
+    static let amountRepeatHalfLifeDays = 180.0
 
     /// Entries worth one tap, best first.
     ///
@@ -400,13 +403,26 @@ enum QuickEntryPredictor {
     /// nor a subscription charge the server posts by itself.
     /// Rows on deleted accounts, rows with neither a description nor a
     /// category and zero amounts are skipped; a hidden category is dropped.
+    ///
+    /// `amount` (the field holds just a number — «15000»): only patterns
+    /// entered with exactly that amount, in `currencyCode` when the phrase
+    /// named one, else in a currency still entered on their account. Any
+    /// pattern used `repeatMinUses` times counts as a habit however long ago
+    /// (a monthly payment is never «recent»), weighted over
+    /// `amountRepeatHalfLifeDays`; the user's one-offs follow, newest first.
+    /// Vladimir, 2026-11-28: «ввожу 15000 — он не подсказывает, что это
+    /// повторить алименты».
     static func repeatCandidates(
         context: QuickEntryContext,
         type: TransactionType? = nil,
         limit: Int = 6,
-        now: Date = Date()
+        now: Date = Date(),
+        amount: Decimal? = nil,
+        currencyCode: String? = nil
     ) -> [QuickEntryRepeatItem] {
         guard limit > 0 else { return [] }
+        let typedCurrency = amount == nil ? nil : currencyCode?.uppercased()
+        let halfLife = amount == nil ? repeatHalfLifeDays : amountRepeatHalfLifeDays
 
         struct Pattern {
             var rows: [QuickEntryHistoryItem] = []   // newest first
@@ -421,7 +437,7 @@ enum QuickEntryPredictor {
             item.day.map { max(0, calendar.dateComponents([.day], from: $0, to: today).day ?? 0) }
         }
         func weight(_ item: QuickEntryHistoryItem) -> Double {
-            var w = age(item).map { pow(0.5, Double($0) / repeatHalfLifeDays) } ?? 0.05
+            var w = age(item).map { pow(0.5, Double($0) / halfLife) } ?? 0.05
             if !item.isOwn { w *= 0.5 }
             if let hour = item.hour {
                 let diff = abs(hour - nowHour)
@@ -438,6 +454,8 @@ enum QuickEntryPredictor {
             guard let accountId = item.accountId, context.account(accountId) != nil,
                   let currency = item.entryCurrency, item.entryAmount > 0 else { continue }
             guard !item.text.isEmpty || item.categoryId != nil else { continue }
+            if let amount, item.entryAmount != amount { continue }
+            if let typedCurrency, currency != typedCurrency { continue }
             let key = [item.type.rawValue, accountId, item.categoryId ?? "-", "\(item.entryAmount)", currency]
                 .joined(separator: "|")
             if patterns[key] == nil {
@@ -462,8 +480,20 @@ enum QuickEntryPredictor {
         for key in order {
             guard let pattern = patterns[key], let newest = pattern.rows.first,
                   let accountId = newest.accountId, let currency = newest.entryCurrency else { continue }
+            // The typed currency settles it; otherwise one the account
+            // still uses (a trip's 15 000 rupees aren't offered at home).
+            let currencyFits = typedCurrency != nil || isInPlay(currency, on: accountId)
+            if amount != nil {
+                guard currencyFits else { continue }
+                if pattern.rows.count >= repeatMinUses {
+                    habits.append((key, pattern.score))
+                } else if pattern.hasOwn {
+                    others.append(key)
+                }
+                continue
+            }
             let recent = age(newest).map { $0 <= repeatRecentDays } ?? false
-            if pattern.rows.count >= repeatMinUses, recent, isInPlay(currency, on: accountId) {
+            if pattern.rows.count >= repeatMinUses, recent, currencyFits {
                 habits.append((key, pattern.score))
             } else if pattern.hasOwn {
                 others.append(key)   // `order` is newest first

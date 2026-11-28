@@ -366,6 +366,42 @@ final class QuickEntryRecurringTests: XCTestCase {
         XCTAssertTrue(result.suggestions.prefix(2).allSatisfy { $0.reason == .sameAmount })
     }
 
+    // MARK: Repeat by the typed amount
+
+    /// «15000» → «Повторить: Алименты», however rare next to the daily ones.
+    func testTheTypedAmountOffersItsMonthlyHabit() {
+        let context = QE.context(categories: [QE.cafe, QE.groceries, QE.taxi, QE.kids], transactions: QE.monthlyAlimonyHistory())
+
+        let everyday = QuickEntryPredictor.repeatCandidates(context: context, type: .expense, limit: 6, now: QE.now)
+        XCTAssertEqual(everyday.count, 6)
+        XCTAssertFalse(everyday.contains { $0.categoryId == "cat-kids" }, "a monthly payment never makes the everyday strip")
+
+        let matched = QuickEntryPredictor.repeatCandidates(context: context, type: .expense, limit: 6, now: QE.now, amount: 15000)
+        let first = try? XCTUnwrap(matched.first)
+        XCTAssertEqual(first?.description, "Алименты", "the wording most rows share, not the newest typo")
+        XCTAssertEqual(first?.categoryId, "cat-kids")
+        XCTAssertEqual(first?.amount, 15000)
+        XCTAssertEqual(first?.currencyCode, "RUB")
+        XCTAssertEqual(first?.useCount, 4)
+        XCTAssertFalse(matched.contains { $0.currencyCode == "LKR" }, "the trip's rupees aren't offered at home")
+    }
+
+    func testTheTypedCurrencyPicksTheTripsEntry() {
+        let context = QE.context(categories: [QE.cafe, QE.groceries, QE.taxi, QE.kids], transactions: QE.monthlyAlimonyHistory())
+        let matched = QuickEntryPredictor.repeatCandidates(
+            context: context, type: .expense, limit: 6, now: QE.now, amount: 15000, currencyCode: "lkr"
+        )
+        XCTAssertEqual(matched.map(\.description), ["Кальянка"])
+        XCTAssertEqual(matched.first?.currencyCode, "LKR")
+    }
+
+    func testAnAmountNeverEnteredOffersNothing() {
+        let context = QE.context(categories: [QE.cafe, QE.groceries, QE.taxi, QE.kids], transactions: QE.monthlyAlimonyHistory())
+        XCTAssertTrue(QuickEntryPredictor.repeatCandidates(context: context, type: .expense, now: QE.now, amount: 777).isEmpty)
+        XCTAssertTrue(QuickEntryPredictor.repeatCandidates(context: context, type: .income, now: QE.now, amount: 15000).isEmpty,
+                      "an expense amount isn't an income to repeat")
+    }
+
     func testWordsDecideOverTheAmount() {
         let context = QE.context(transactions: [
             dong("c1", nil, 81000, category: "cat-cafe", raw: "2026-11-26T09:00:00"),
