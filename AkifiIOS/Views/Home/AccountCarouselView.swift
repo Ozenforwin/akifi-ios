@@ -97,6 +97,9 @@ struct AccountCarouselView: View {
 
                         if goNext || goPrev {
                             isAnimating = true
+                            // The tick lands as the card commits, not when
+                            // the slide ends.
+                            HapticManager.selection()
                             let newIndex = goNext ? nextIndex : prevIndex
                             let target: CGFloat = goNext ? -pageStride : pageStride
                             withAnimation(.easeOut(duration: 0.25)) {
@@ -198,6 +201,7 @@ struct AccountCarouselView: View {
             balance: balanceFor(account),
             isBalanceHidden: hiddenBalances.contains(account.id),
             onToggleHidden: {
+                HapticManager.light()
                 hiddenBalances = HiddenBalancesStore.toggle(account.id)
             },
             onTogglePrimary: {
@@ -224,6 +228,7 @@ struct AccountCarouselView: View {
 /// rarer actions (primary, share, settings) live in the «…» menu.
 struct AccountCardView: View {
     @Environment(AppViewModel.self) private var appViewModel
+    @Environment(\.colorScheme) private var colorScheme
     let account: Account
     let balance: Int64
     var isBalanceHidden: Bool = false
@@ -247,7 +252,7 @@ struct AccountCardView: View {
     }
 
     private var palette: AccountCardPalette {
-        cover == nil ? .tinted(accountColor) : .cover
+        cover == nil ? .forLook(account.cardLook, scheme: colorScheme) : .cover
     }
 
     var body: some View {
@@ -272,7 +277,9 @@ struct AccountCardView: View {
                 // text, still content — no glass, no shadow (Vladimir, 1.6.0).
                 content.accountCoverCard(cover, dim: account.coverDim)
             } else {
-                content.akifiCard(tint: accountColor)
+                // The account colour at its «Насыщенность», with its texture
+                // (the plain tinted card while both are default).
+                content.accountColorCard(account.cardLook)
             }
         }
         // Fades the photo in when it finishes loading (one card per account

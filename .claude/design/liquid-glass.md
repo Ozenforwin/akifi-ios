@@ -198,6 +198,29 @@ Fallback mapping (iOS 18–25), provided by `Glass.swift`:
   account is which. Home's account cards use `.akifiCard(tint: accountColor)`:
   a light diagonal wash (10 % → 22 %) and a 0.5 pt hairline in the account's
   colour, no shadow, still content (not glass). Other cards stay neutral.
+- **«Насыщенность» and «Текстура» (1.6.1, `accounts.card_tint` /
+  `card_texture`, shared like the colour).** 0 / null = the wash above
+  (`.akifiCard(tint:)` draws it unchanged); 100 = the card filled with a
+  diagonal gradient of the colour, darkened just enough for white text at
+  4.5 : 1 with the cover scrim's margin (`AccountCardLook`, unit-tested:
+  a light amber becomes a gold card). In between the text is black where
+  black reaches 4.5 : 1, else white, with a shadow where white falls short
+  (a narrow middle band). On a coloured card income, expense and the star
+  use the one ink — red / green on a red / green card would not read.
+  Textures (dots, lines, waves, grid, grain, weave) are drawn in the ink at
+  low opacity, hidden under Increase Contrast; an unknown key draws none.
+  A cover photo replaces colour and texture. The account form shows a live
+  preview of the card above the fields.
+- **Sliders have no `step:`.** On iOS 26 a stepped `Slider` draws a tick per
+  step (101 ticks read as a dotted line under «Затемнение», device
+  2026-11-28); bindings round to whole values instead. The composite
+  `Slider(…label:minimumValueLabel:maximumValueLabel:)` initializer crashed
+  the type checker inside the form — the icons sit next to a plain slider.
+- **Haptics go through `HapticManager`** (Settings → «Вибрация» switches
+  them all off): selection for value changes (segments via
+  `Binding.withHaptic()`, account swipe, colour / icon / texture, a detent
+  every quarter of «Насыщенность»), light for small toggles, medium for
+  deletes, success / error for saves.
 - **Quick entry keeps the keyboard up.** The window-wide tap-to-hide-keyboard
   gesture skips UIKit controls, never delays touch-ups, and is suspended
   while quick entry is on screen (`KeyboardTapDismiss`). The type control

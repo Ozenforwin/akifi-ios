@@ -22,6 +22,12 @@ struct AccountFormView: View {
     @State private var isDeleting = false
     /// The «Обложка» flow — one per form (see `AccountCoverFlow`).
     @State private var coverFlow = AccountCoverFlow()
+    /// «Насыщенность», 0…100 (whole numbers; 0 = the light wash).
+    @State private var cardTint: Double = 0
+    /// «Текстура»: a stored key, nil = none.
+    @State private var cardTexture: String?
+    /// What `prefill()` loaded — unchanged on save → not sent.
+    @State private var prefilledAppearance = AccountRepository.CardAppearance()
 
     private let accountRepo = AccountRepository()
 
@@ -38,6 +44,20 @@ struct AccountFormView: View {
     var body: some View {
         NavigationStack {
             Form {
+                // Live preview: the card as Home will show it, following
+                // every field below (Vladimir, 2026-11-28, after another
+                // app's account form).
+                Section {
+                    AccountCardView(account: draftAccount, balance: previewBalance)
+                        .allowsHitTesting(false)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(String(localized: "account.card.preview"))
+                        .accessibilityValue(Text(verbatim: draftAccount.name))
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .animation(.easeInOut(duration: 0.2), value: draftAccount.color)
+                }
+
                 Section(String(localized: "common.name")) {
                     TextField(String(localized: "account.namePlaceholder"), text: $name)
                 }
@@ -116,7 +136,10 @@ struct AccountFormView: View {
                                 .background(selectedIcon == icon ? Color(hex: selectedColor).opacity(0.3) : .clear)
                                 .clipShape(Circle())
                                 .overlay { Circle().stroke(selectedIcon == icon ? Color(hex: selectedColor) : .clear, lineWidth: 2) }
-                                .onTapGesture { selectedIcon = icon }
+                                .onTapGesture {
+                                    if selectedIcon != icon { HapticManager.selection() }
+                                    selectedIcon = icon
+                                }
                         }
                     }
                 }
@@ -134,10 +157,15 @@ struct AccountFormView: View {
                                             .foregroundStyle(.white)
                                     }
                                 }
-                                .onTapGesture { selectedColor = color }
+                                .onTapGesture {
+                                    if selectedColor != color { HapticManager.selection() }
+                                    selectedColor = color
+                                }
                         }
                     }
                 }
+
+                cardAppearanceSection
 
                 // Cover photo (1.6.0) — an existing account only (the object
                 // lives in the account's folder). Owner: pick / crop /
@@ -238,6 +266,127 @@ struct AccountFormView: View {
         }
     }
 
+    // MARK: - Card appearance
+
+    /// «Карта»: how strongly it is coloured and its texture. Saved with the
+    /// form, shared with every member like the colour.
+    private var cardAppearanceSection: some View {
+        Section {
+            tintRow
+            textureRow
+        } header: {
+            Text(String(localized: "account.card.section"))
+        } footer: {
+            Text(String(localized: String.LocalizationValue(cardFooterKey)))
+        }
+    }
+
+    private var cardFooterKey: String {
+        editingAccount?.coverPath != nil ? "account.card.footer.cover" : "account.card.footer"
+    }
+
+    /// Whole percent, a detent tick every quarter.
+    private var tintBinding: Binding<Double> {
+        Binding(
+            get: { cardTint },
+            set: { newValue in
+                let rounded = newValue.rounded()
+                if Int(rounded) / 25 != Int(cardTint) / 25 { HapticManager.selection() }
+                cardTint = rounded
+            }
+        )
+    }
+
+    private var tintRow: some View {
+        AccountCardTintRow(tint: tintBinding, accent: Color(hex: selectedColor))
+    }
+
+    private var textureRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(String(localized: "account.card.texture.title"))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    textureSwatch(nil)
+                    ForEach(AccountCardTexture.allCases) { texture in
+                        textureSwatch(texture)
+                    }
+                }
+                .padding(.vertical, 4)
+                .padding(.horizontal, 2)
+            }
+        }
+    }
+
+    /// One texture choice: the colour (at least clearly coloured, so the
+    /// pattern shows) with the texture, its name under it.
+    private func textureSwatch(_ texture: AccountCardTexture?) -> some View {
+        // A key from a newer app selects no swatch (and is kept on save).
+        let isSelected = cardTexture == texture?.rawValue
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let look = AccountCardLook(colorHex: selectedColor, tint: max(Int(cardTint), 70), texture: texture?.rawValue)
+        let title = String(localized: String.LocalizationValue(texture?.titleKey ?? "account.card.texture.none"))
+        return Button {
+            if !isSelected { HapticManager.selection() }
+            cardTexture = texture?.rawValue
+        } label: {
+            VStack(spacing: 4) {
+                AccountCardColorFill(look: look, shape: shape)
+                    .frame(width: 64, height: 42)
+                    .overlay {
+                        shape.strokeBorder(isSelected ? Color.accent : .clear, lineWidth: 2)
+                    }
+                Text(title)
+                    .font(.caption2)
+                    .foregroundStyle(isSelected ? .primary : .secondary)
+                    .lineLimit(1)
+            }
+            .frame(width: 70)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// 0 and nil look the same: nil, so an untouched default stays null.
+    private var currentAppearance: AccountRepository.CardAppearance {
+        let tint = Int(cardTint.rounded())
+        return AccountRepository.CardAppearance(tint: tint == 0 ? nil : tint, texture: cardTexture)
+    }
+
+    /// The account as the form would save it — what the preview shows.
+    private var draftAccount: Account {
+        var account = editingAccount ?? Account(
+            id: "draft", userId: appViewModel.dataStore.profile?.id ?? "",
+            name: "", icon: selectedIcon, color: selectedColor, initialBalance: 0
+        )
+        account.name = name.trimmingCharacters(in: .whitespaces).isEmpty
+            ? String(localized: "account.namePlaceholder")
+            : name
+        account.icon = selectedIcon
+        account.color = selectedColor
+        account.currency = selectedCurrency.code.lowercased()
+        account.cardTint = currentAppearance.tint
+        account.cardTexture = cardTexture
+        return account
+    }
+
+    /// The balance in the base currency, as the Home card shows it: the
+    /// stored one while the field is untouched, else the typed amount.
+    private var previewBalance: Int64 {
+        if let account = editingAccount, initialBalanceText == prefilledBalanceText {
+            return appViewModel.dataStore.balance(for: account)
+        }
+        guard let parsed = parsedBalance else { return 0 }
+        let cm = appViewModel.currencyManager
+        return NetWorthCalculator.convert(
+            amount: Int64((parsed * 100).rounded()),
+            from: selectedCurrency.code.uppercased(),
+            to: cm.dataCurrency.code.uppercased(),
+            rates: cm.rates.mapValues { Decimal($0) }
+        )
+    }
+
     // MARK: - Preview (base currency approx)
 
     /// Currency picker is locked in edit mode whenever the account has
@@ -305,6 +454,12 @@ struct AccountFormView: View {
         selectedIcon = account.icon
         selectedColor = account.color
         selectedCurrency = account.currencyCode
+        cardTint = Double(account.cardTint ?? 0)
+        cardTexture = account.cardTexture
+        prefilledAppearance = AccountRepository.CardAppearance(
+            tint: account.cardTint == 0 ? nil : account.cardTint,
+            texture: account.cardTexture
+        )
 
         // ADR-001 / M1: the field is in account.currency, so prefill it from
         // `nativeBalance(for:)`. `balance(for:)` is FX-normalised into the
@@ -358,7 +513,8 @@ struct AccountFormView: View {
                     icon: selectedIcon,
                     color: selectedColor,
                     currency: currencyToSave(for: account),
-                    initialBalance: newBalance
+                    initialBalance: newBalance,
+                    appearance: currentAppearance != prefilledAppearance ? currentAppearance : nil
                 )
             } else {
                 // New account: entered value IS the initial balance in
@@ -368,13 +524,17 @@ struct AccountFormView: View {
                     icon: selectedIcon,
                     color: selectedColor,
                     initialBalance: NativeBalance.initialBalance(forDesiredBalance: enteredKopecks, net: 0),
-                    currency: selectedCurrency.code.lowercased()
+                    currency: selectedCurrency.code.lowercased(),
+                    cardTint: currentAppearance.tint,
+                    cardTexture: currentAppearance.texture
                 )
                 AnalyticsService.logCreateAccount()
             }
+            HapticManager.success()
             await onSave()
             dismiss()
         } catch {
+            HapticManager.error()
             errorMessage = FormErrorMessage.text(for: error)
         }
         isSaving = false
@@ -417,11 +577,45 @@ struct AccountFormView: View {
                 await appViewModel.accountCovers.purgeObjects(of: live)
             }
             try await accountRepo.delete(id: account.id)
+            HapticManager.medium()
             await onSave()
             dismiss()
         } catch {
             errorMessage = FormErrorMessage.text(for: error)
         }
         isDeleting = false
+    }
+}
+
+/// «Насыщенность»: the slider with its value, pale … rich.
+private struct AccountCardTintRow: View {
+    @Binding var tint: Double
+    let accent: Color
+
+    private var percent: String { "\(Int(tint)) %" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(String(localized: "account.card.tint.title"))
+                Spacer(minLength: 8)
+                Text(verbatim: percent)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            HStack(spacing: 10) {
+                Image(systemName: "drop")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                // No `step:` — iOS 26 would draw 101 ticks as a dotted line.
+                Slider(value: $tint, in: 0...100)
+                    .tint(accent)
+                    .accessibilityLabel(String(localized: "account.card.tint.title"))
+                    .accessibilityValue(Text(verbatim: percent))
+                Image(systemName: "drop.fill")
+                    .foregroundStyle(accent)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 }

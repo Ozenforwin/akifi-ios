@@ -19,11 +19,16 @@ import UIKit
 /// `-AkifiUIHarnessCoverDim <0…100>` sets the owner's «Затемнение» on both
 /// cover accounts (default: «Авто»).
 ///
+/// Coloured cards without a cover (1.6.1): `cards` (Home) and `cardForm`
+/// (account settings: live preview + «Карта»), with
+/// `-AkifiUIHarnessCardTint <0…100>` (default 100) and
+/// `-AkifiUIHarnessCardTexture <key|none>` (default `dots`).
+///
 /// Covers are served by the harness network stub
 /// (`UIHarnessFixtures.reply` → `UIHarnessCovers.reply`) as generated
 /// JPEGs, through the app's real download path — no network, no assets.
 enum UIHarnessCoverScreen: String, CaseIterable {
-    case homeBright, homeDark, crop, ownerSection, memberSection, shared
+    case homeBright, homeDark, crop, ownerSection, memberSection, shared, cards, cardForm
 
     static var requested: UIHarnessCoverScreen? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -38,6 +43,23 @@ enum UIHarnessCoverScreen: String, CaseIterable {
         guard let index = arguments.firstIndex(of: "-AkifiUIHarnessCoverDim"),
               index + 1 < arguments.count else { return nil }
         return Int(arguments[index + 1]).map { min(max($0, 0), 100) }
+    }
+
+    static func argument(_ name: String) -> String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: name), index + 1 < arguments.count else { return nil }
+        return arguments[index + 1]
+    }
+
+    /// `-AkifiUIHarnessCardTint`: «Насыщенность» of the coloured cards.
+    static var cardTint: Int {
+        argument("-AkifiUIHarnessCardTint").flatMap(Int.init).map { min(max($0, 0), 100) } ?? 100
+    }
+
+    /// `-AkifiUIHarnessCardTexture`: a texture key, `none` for none.
+    static var cardTexture: String? {
+        let value = argument("-AkifiUIHarnessCardTexture") ?? "dots"
+        return value == "none" ? nil : value
     }
 }
 
@@ -62,8 +84,25 @@ enum UIHarnessCovers {
 
     /// The harness's account list for a cover screen: the cover accounts in
     /// front of the demo ones (installed by `UIHarness.makeAppViewModel`).
+    /// A card with no cover, coloured per the harness arguments.
+    static var coloredAccount: Account {
+        Account(id: "8b3f4e5d-6c7b-4a81-8c9d-1e2f3a4b5c6d", userId: "demo", name: "Тинькофф", icon: "💳",
+                color: UIHarnessCoverScreen.argument("-AkifiUIHarnessCardColor") ?? "#F472B6",
+                initialBalance: 412_350_00, isPrimary: true, currency: "rub",
+                cardTint: UIHarnessCoverScreen.cardTint, cardTexture: UIHarnessCoverScreen.cardTexture)
+    }
+
     static var accounts: [Account]? {
         guard let screen = UIHarnessCoverScreen.requested else { return nil }
+        if screen == .cards || screen == .cardForm {
+            return [coloredAccount] + DemoData.accounts.map { account in
+                var copy = account
+                copy.isPrimary = false
+                copy.cardTint = UIHarnessCoverScreen.cardTint
+                copy.cardTexture = UIHarnessCoverScreen.cardTexture
+                return copy
+            }
+        }
         let covered = screen == .homeDark ? [sharedAccount, brightAccount] : [brightAccount, sharedAccount]
         return covered + DemoData.accounts.map { account in
             var copy = account
@@ -197,8 +236,14 @@ struct UIHarnessCoverScreenView: View {
     @ViewBuilder
     private var content: some View {
         switch screen {
-        case .homeBright, .homeDark:
+        case .homeBright, .homeDark, .cards:
             MainTabView()
+        case .cardForm:
+            AccountFormView(editingAccount: UIHarnessCovers.coloredAccount) {}
+                .task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    UIHarness.scrollVisibleList(by: CGFloat(Double(UIHarnessCoverScreen.argument("-AkifiUIHarnessScroll") ?? "0") ?? 0))
+                }
         case .crop:
             if let data = UIHarnessCovers.photo(.beach, size: CGSize(width: 2400, height: 1800)),
                let cgImage = AccountCoverImageProcessor.decode(data) {

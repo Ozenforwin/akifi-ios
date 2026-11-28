@@ -26,6 +26,20 @@ struct Account: Codable, Identifiable, Sendable, Hashable {
     /// Shared like the cover. Optional on decode: servers before
     /// 20261128110000 don't send it.
     var coverDim: Int?
+    /// How strongly the card is coloured: nil / 0 = the light wash every
+    /// card had, 100 = filled with the colour (`AccountCardLook`). Shared
+    /// like the colour. Optional on decode: servers before 20261128120000
+    /// don't send it.
+    var cardTint: Int?
+    /// Texture key over the colour (`AccountCardTexture`); nil = none. Kept
+    /// as stored — a key this build doesn't know draws nothing but survives
+    /// a save.
+    var cardTexture: String?
+
+    /// The card's colour, strength and texture.
+    var cardLook: AccountCardLook {
+        AccountCardLook(colorHex: color, tint: cardTint, texture: cardTexture)
+    }
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -37,6 +51,8 @@ struct Account: Codable, Identifiable, Sendable, Hashable {
         case createdAt = "created_at"
         case coverPath = "cover_path"
         case coverDim = "cover_dim"
+        case cardTint = "card_tint"
+        case cardTexture = "card_texture"
     }
 
     init(from decoder: Decoder) throws {
@@ -58,6 +74,10 @@ struct Account: Codable, Identifiable, Sendable, Hashable {
         coverPath = (try? container.decodeIfPresent(String.self, forKey: .coverPath)) ?? nil
         coverDim = ((try? container.decodeIfPresent(Int.self, forKey: .coverDim)) ?? nil)
             .flatMap { (0...100).contains($0) ? $0 : nil }
+        cardTint = ((try? container.decodeIfPresent(Int.self, forKey: .cardTint)) ?? nil)
+            .flatMap { (0...100).contains($0) ? $0 : nil }
+        cardTexture = ((try? container.decodeIfPresent(String.self, forKey: .cardTexture)) ?? nil)
+            .flatMap { $0.isEmpty ? nil : $0 }
     }
 
     func encode(to encoder: Encoder) throws {
@@ -75,14 +95,18 @@ struct Account: Codable, Identifiable, Sendable, Hashable {
         try container.encodeIfPresent(createdAt, forKey: .createdAt)
         try container.encodeIfPresent(coverPath, forKey: .coverPath)
         try container.encodeIfPresent(coverDim, forKey: .coverDim)
+        try container.encodeIfPresent(cardTint, forKey: .cardTint)
+        try container.encodeIfPresent(cardTexture, forKey: .cardTexture)
     }
 
-    init(id: String, userId: String, name: String, icon: String, color: String, initialBalance: Int64, isPrimary: Bool = false, currency: String = "rub", accountType: AccountType = .checking, createdAt: String? = nil, coverPath: String? = nil, coverDim: Int? = nil) {
+    init(id: String, userId: String, name: String, icon: String, color: String, initialBalance: Int64, isPrimary: Bool = false, currency: String = "rub", accountType: AccountType = .checking, createdAt: String? = nil, coverPath: String? = nil, coverDim: Int? = nil, cardTint: Int? = nil, cardTexture: String? = nil) {
         self.id = id; self.userId = userId; self.name = name; self.icon = icon
         self.color = color; self.initialBalance = initialBalance; self.isPrimary = isPrimary
         self.currency = currency; self.accountType = accountType; self.createdAt = createdAt
         self.coverPath = coverPath
         self.coverDim = coverDim
+        self.cardTint = cardTint
+        self.cardTexture = cardTexture
     }
 
     var currencyCode: CurrencyCode {
