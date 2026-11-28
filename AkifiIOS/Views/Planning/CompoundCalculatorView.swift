@@ -84,7 +84,9 @@ struct CompoundCalculatorView: View {
                         .font(.subheadline.monospacedDigit())
                         .foregroundStyle(Color.accent)
                 }
-                Slider(value: $years, in: 1...40, step: 1)
+                // Whole years without `step:` (iOS 26 draws a tick per step —
+                // 40 of them read as a dotted line under the track).
+                Slider(value: Binding(get: { years }, set: { years = $0.rounded() }), in: 1...40)
             }
         }
         .akifiCard()

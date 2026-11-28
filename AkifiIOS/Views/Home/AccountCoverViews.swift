@@ -296,7 +296,10 @@ struct AccountCoverSection: View {
                     .accessibilityHint(String(localized: "account.cover.dim.auto.hint"))
                 }
             }
-            Slider(value: value, in: 0...100, step: 1) {
+            // No `step:` — on iOS 26 a stepped Slider draws a tick per step,
+            // 101 of them read as a dotted line under the track (device,
+            // 2026-11-28). The binding rounds to whole percent instead.
+            Slider(value: value, in: 0...100) {
                 Text(String(localized: "account.cover.dim.title"))
             } minimumValueLabel: {
                 Image(systemName: "sun.max")
