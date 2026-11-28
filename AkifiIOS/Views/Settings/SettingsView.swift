@@ -115,6 +115,10 @@ struct SettingsView: View {
                     SettingsRow(icon: "paintbrush.fill", color: .indigo, title: String(localized: "settings.theme"), value: appViewModel.themeManager.themeName)
                 }
 
+                AccountCardsStyleRow()
+
+                CategoryLayoutRow()
+
                 HapticToggleRow()
 
                 // Replays the tour now: back to Home (Settings is pushed on
@@ -573,6 +577,44 @@ struct BaseCurrencyPickerView: View {
         } message: {
             Text(String(localized: "settings.baseCurrency.confirmMessage"))
         }
+    }
+}
+
+/// «Карты счетов»: Home's account cards as a carousel or a deck.
+struct AccountCardsStyleRow: View {
+    @AppStorage(AccountCardsStyle.storageKey) private var style: AccountCardsStyle = .carousel
+
+    var body: some View {
+        Picker(selection: $style.withHaptic()) {
+            ForEach(AccountCardsStyle.allCases) { option in
+                Text(String(localized: String.LocalizationValue(option.titleKey))).tag(option)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                SettingsIconTile(systemName: "rectangle.stack.fill", color: .orange)
+                Text(String(localized: "settings.accountCards"))
+            }
+        }
+        .pickerStyle(.menu)
+    }
+}
+
+/// «Вид категорий»: grid or list in the category pickers.
+struct CategoryLayoutRow: View {
+    @AppStorage(CategoryLayout.storageKey) private var layout: CategoryLayout = .grid
+
+    var body: some View {
+        Picker(selection: $layout.withHaptic()) {
+            ForEach(CategoryLayout.allCases) { option in
+                Text(String(localized: String.LocalizationValue(option.titleKey))).tag(option)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                SettingsIconTile(systemName: "square.grid.2x2", color: .teal)
+                Text(String(localized: "settings.categoryLayout"))
+            }
+        }
+        .pickerStyle(.menu)
     }
 }
 

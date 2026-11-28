@@ -216,6 +216,19 @@ Fallback mapping (iOS 18–25), provided by `Glass.swift`:
   2026-11-28); bindings round to whole values instead. The composite
   `Slider(…label:minimumValueLabel:maximumValueLabel:)` initializer crashed
   the type checker inside the form — the icons sit next to a plain slider.
+- **Home's account cards: «Лента» or «Колода»** (Settings → «Карты счетов»,
+  `AccountCardsStyle`, this device only; default «Лента»). Лента: one card,
+  swiped; the leaving card shrinks and turns away like a page, the arriving
+  one turns in, the swipe lands on a spring (`AccountCarouselMotion`).
+  Колода: the next two cards peek out above the front one, each a 40 pt
+  strip with icon, name and balance, a little narrower per step back
+  (`AccountDeckLayout`); swipe the front card sideways to send it to the
+  back, tap a strip to bring that card forward, «Все счета» fans every
+  card out (76 pt each). Reduce Motion: plain slide / short ease, no turn.
+- **«Вид категорий» is back** (Settings, `CategoryLayout`, key
+  `categoryLayout`): «Сетка» / «Список» in the full form's «Категория»
+  and in the «Все» picker of quick entry. The «Кольцо» left with the old
+  «+» flow in 1.6.0; a stored «wheel» reads as the grid.
 - **Haptics go through `HapticManager`** (Settings → «Вибрация» switches
   them all off): selection for value changes (segments via
   `Binding.withHaptic()`, account swipe, colour / icon / texture, a detent

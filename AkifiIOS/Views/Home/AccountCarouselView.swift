@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - Hidden Balances Storage
 
-private enum HiddenBalancesStore {
+enum HiddenBalancesStore {
     private static let key = "akifi-hidden-balances"
 
     static func get() -> Set<String> {
@@ -44,6 +44,7 @@ struct AccountCarouselView: View {
     var onShareAccount: ((Account) -> Void)?
     var onSetPrimary: ((Account) -> Void)?
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hiddenBalances: Set<String> = HiddenBalancesStore.get()
     @State private var dragOffset: CGFloat = 0
     @State private var isAnimating = false
@@ -61,6 +62,9 @@ struct AccountCarouselView: View {
     /// Distance between the leading edges of neighbouring cards.
     private var pageStride: CGFloat { cardWidth + Self.cardSpacing }
 
+    /// How far the drag has gone, in cards (−1 … 1 while dragging).
+    private var progress: CGFloat { pageStride > 0 ? dragOffset / pageStride : 0 }
+
     var body: some View {
         VStack(spacing: 4) {
             ZStack(alignment: .top) {
@@ -68,14 +72,17 @@ struct AccountCarouselView: View {
                 // with the active card.
                 if accounts.count > 1 {
                     cardView(for: nextIndex)
+                        .carouselMotion(position: progress + 1, reduceMotion: reduceMotion)
                         .offset(x: dragOffset + pageStride)
                         .accessibilityHidden(true)
                     cardView(for: prevIndex)
+                        .carouselMotion(position: progress - 1, reduceMotion: reduceMotion)
                         .offset(x: dragOffset - pageStride)
                         .accessibilityHidden(true)
                 }
 
                 cardView(for: selectedIndex)
+                    .carouselMotion(position: progress, reduceMotion: reduceMotion)
                     .offset(x: dragOffset)
             }
             .frame(maxWidth: .infinity)
@@ -102,10 +109,9 @@ struct AccountCarouselView: View {
                             HapticManager.selection()
                             let newIndex = goNext ? nextIndex : prevIndex
                             let target: CGFloat = goNext ? -pageStride : pageStride
-                            withAnimation(.easeOut(duration: 0.25)) {
+                            withAnimation(AccountCarouselMotion.commit(reduceMotion: reduceMotion)) {
                                 dragOffset = target
-                            }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) {
+                            } completion: {
                                 // Update both atomically, with no animation:
                                 // the slots swap accounts here, and a card's
                                 // cover ⇄ tint animation would otherwise play
@@ -120,7 +126,7 @@ struct AccountCarouselView: View {
                                 isAnimating = false
                             }
                         } else {
-                            withAnimation(.easeOut(duration: 0.2)) {
+                            withAnimation(AccountCarouselMotion.settle(reduceMotion: reduceMotion)) {
                                 dragOffset = 0
                             }
                         }
@@ -130,22 +136,7 @@ struct AccountCarouselView: View {
 
             pageControl
         }
-        // Membership drives the "shared" badge (B7). Re-checked when the
-        // account list changes (new account, accepted invite); the store
-        // throttles to one round-trip per minute.
-        .task(id: accounts.map(\.id)) {
-            await appViewModel.dataStore.accountMembership.refresh(viewerId: appViewModel.dataStore.profile?.id)
-        }
-        // Cached covers nobody points at any more (replaced, account gone)
-        // leave the device. The user's real accounts, not the demo ones.
-        .task(id: liveCoverPaths) {
-            guard !appViewModel.dataStore.accounts.isEmpty else { return }
-            await appViewModel.accountCovers.prune(keeping: liveCoverPaths)
-        }
-    }
-
-    private var liveCoverPaths: Set<String> {
-        Set(appViewModel.dataStore.accounts.compactMap(\.coverPath))
+        .homeAccountsUpkeep(accounts)
     }
 
     // MARK: - Page control
@@ -196,28 +187,130 @@ struct AccountCarouselView: View {
 
     private func cardView(for index: Int) -> some View {
         let account = accounts[index]
-        return AccountCardView(
+        return HomeAccountCard(
             account: account,
             balance: balanceFor(account),
-            isBalanceHidden: hiddenBalances.contains(account.id),
-            onToggleHidden: {
-                HapticManager.light()
-                hiddenBalances = HiddenBalancesStore.toggle(account.id)
-            },
-            onTogglePrimary: {
-                onSetPrimary?(account)
-            },
-            onShare: {
-                onShareAccount?(account)
-            },
-            onEdit: {
-                onEditAccount?(account)
-            }
+            hiddenBalances: $hiddenBalances,
+            onEditAccount: onEditAccount,
+            onShareAccount: onShareAccount,
+            onSetPrimary: onSetPrimary
         )
         // One view per ACCOUNT, not per slot: after a swipe the slot shows
         // another account as a fresh card (its cover already in memory),
         // instead of the old card animating into the new one.
         .id(account.id)
+    }
+}
+
+// MARK: - Carousel motion
+
+/// How a carousel card moves with the drag (1.6.1, Vladimir: «крутые
+/// анимации переключения между счетами»): the leaving card shrinks a
+/// little and turns away like a page, the arriving one turns in to face
+/// the user; the swipe lands on a spring. Reduce Motion keeps the plain
+/// slide. Pure, unit-tested.
+enum AccountCarouselMotion {
+    /// Scale at one card away.
+    static let farScale: CGFloat = 0.9
+    /// Turn (°) at one card away.
+    static let farAngle: Double = 18
+    static let farOpacity: Double = 0.55
+
+    /// `position`: 0 = in place, ±1 = one card to the right / left.
+    static func transform(position: CGFloat, reduceMotion: Bool) -> (scale: CGFloat, angle: Double, opacity: Double) {
+        guard !reduceMotion, position.isFinite else { return (1, 0, 1) }
+        let clamped = min(max(position, -1), 1)
+        let distance = abs(clamped)
+        return (
+            1 - (1 - farScale) * distance,
+            -Double(clamped) * farAngle,
+            1 - (1 - farOpacity) * Double(distance)
+        )
+    }
+
+    static func commit(reduceMotion: Bool) -> Animation {
+        reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.38, dampingFraction: 0.82)
+    }
+
+    static func settle(reduceMotion: Bool) -> Animation {
+        reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.3, dampingFraction: 0.75)
+    }
+}
+
+extension View {
+    func carouselMotion(position: CGFloat, reduceMotion: Bool) -> some View {
+        let t = AccountCarouselMotion.transform(position: position, reduceMotion: reduceMotion)
+        return self
+            .scaleEffect(t.scale)
+            .rotation3DEffect(
+                .degrees(t.angle),
+                axis: (x: 0, y: 1, z: 0),
+                anchor: position > 0 ? .leading : .trailing,
+                perspective: 0.5
+            )
+            .opacity(t.opacity)
+    }
+}
+
+// MARK: - Shared by the carousel and the deck
+
+/// An account card on Home with its actions wired.
+struct HomeAccountCard: View {
+    let account: Account
+    let balance: Int64
+    @Binding var hiddenBalances: Set<String>
+    var onEditAccount: ((Account) -> Void)?
+    var onShareAccount: ((Account) -> Void)?
+    var onSetPrimary: ((Account) -> Void)?
+    /// Behind the front card of the deck: only the top strip shows.
+    var peeking = false
+
+    var body: some View {
+        AccountCardView(
+            account: account,
+            balance: balance,
+            isBalanceHidden: hiddenBalances.contains(account.id),
+            onToggleHidden: {
+                HapticManager.light()
+                hiddenBalances = HiddenBalancesStore.toggle(account.id)
+            },
+            onTogglePrimary: { onSetPrimary?(account) },
+            onShare: { onShareAccount?(account) },
+            onEdit: { onEditAccount?(account) },
+            peeking: peeking
+        )
+    }
+}
+
+/// Upkeep of Home's account cards, whichever way they are shown.
+struct HomeAccountsUpkeep: ViewModifier {
+    @Environment(AppViewModel.self) private var appViewModel
+    let accounts: [Account]
+
+    func body(content: Content) -> some View {
+        content
+            // Membership drives the "shared" badge (B7). Re-checked when the
+            // account list changes (new account, accepted invite); the store
+            // throttles to one round-trip per minute.
+            .task(id: accounts.map(\.id)) {
+                await appViewModel.dataStore.accountMembership.refresh(viewerId: appViewModel.dataStore.profile?.id)
+            }
+            // Cached covers nobody points at any more (replaced, account gone)
+            // leave the device. The user's real accounts, not the demo ones.
+            .task(id: liveCoverPaths) {
+                guard !appViewModel.dataStore.accounts.isEmpty else { return }
+                await appViewModel.accountCovers.prune(keeping: liveCoverPaths)
+            }
+    }
+
+    private var liveCoverPaths: Set<String> {
+        Set(appViewModel.dataStore.accounts.compactMap(\.coverPath))
+    }
+}
+
+extension View {
+    func homeAccountsUpkeep(_ accounts: [Account]) -> some View {
+        modifier(HomeAccountsUpkeep(accounts: accounts))
     }
 }
 
@@ -236,6 +329,11 @@ struct AccountCardView: View {
     var onTogglePrimary: (() -> Void)?
     var onShare: (() -> Void)?
     var onEdit: (() -> Void)?
+    /// Behind the deck's front card (`AccountDeckView`): the content gives
+    /// way to one line — icon, name, balance — that fits the visible strip.
+    /// The same view throughout, so a card coming forward keeps its colour
+    /// and the content fades in as it lands.
+    var peeking = false
 
     @ScaledMetric(relativeTo: .title3) private var iconTileSize: CGFloat = 40
     /// Floor for the content when the card is narrow; the card's height
@@ -268,6 +366,10 @@ struct AccountCardView: View {
             }
         }
         .frame(minHeight: contentMinHeight, alignment: .topLeading)
+        .opacity(peeking ? 0 : 1)
+        .overlay(alignment: .topLeading) {
+            if peeking { peekStrip }
+        }
 
         // A bank card's proportions (Wallet): at least width ÷ 1.586 tall,
         // taller only when Dynamic Type needs it.
@@ -291,6 +393,27 @@ struct AccountCardView: View {
     }
 
     // MARK: - Subviews
+
+    /// The one line a card behind the deck's front card shows.
+    private var peekStrip: some View {
+        HStack(spacing: 8) {
+            Text(account.icon)
+                .font(.subheadline)
+            Text(account.name)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(palette.primary)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Text(verbatim: isBalanceHidden ? "•••" : fmt.formatAmount(balance.displayAmount))
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(palette.secondary)
+                .lineLimit(1)
+        }
+        .padding(.top, -6)
+        .transition(.opacity)
+        .accessibilityHidden(true)
+    }
 
     private var header: some View {
         HStack(spacing: 12) {

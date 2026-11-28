@@ -34,6 +34,7 @@ struct TransactionFormView: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var showCategoryPicker = false
+    @AppStorage(CategoryLayout.storageKey) private var categoryLayout: CategoryLayout = .grid
     @State private var showCalculator = true
     /// Entry currency + "the user picked it" (M4). Programmatic sync goes
     /// through `follow` / `load`; only the picker's setter calls
@@ -409,6 +410,14 @@ struct TransactionFormView: View {
                                     .foregroundStyle(.tertiary)
                             }
                         }
+                    } else if categoryLayout == .list {
+                        // Settings → «Вид категорий» → «Список».
+                        ForEach(filteredCategories) { category in
+                            CategoryListRow(category: category, isSelected: selectedCategoryId == category.id) {
+                                if selectedCategoryId != category.id { HapticManager.selection() }
+                                selectedCategoryId = category.id
+                            }
+                        }
                     } else {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 70))], spacing: 12) {
                             ForEach(filteredCategories) { category in
@@ -416,6 +425,7 @@ struct TransactionFormView: View {
                                     category: category,
                                     isSelected: selectedCategoryId == category.id
                                 ) {
+                                    if selectedCategoryId != category.id { HapticManager.selection() }
                                     selectedCategoryId = category.id
                                 }
                             }
@@ -1487,6 +1497,7 @@ struct CategoryChip: View {
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(category.name), \(isSelected ? "выбрано" : "")")
+        .accessibilityLabel(category.name)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
