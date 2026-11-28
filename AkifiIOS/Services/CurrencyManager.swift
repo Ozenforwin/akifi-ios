@@ -90,6 +90,31 @@ final class CurrencyManager {
 
     /// `wholeUnits: true` drops the fractional part — budgets read as
     /// «319 $ из 478 $», where cents are noise against a monthly limit.
+    /// Whether a formatted amount shows anything but zeros («0 ₽» and
+    /// «0,00 $» don't).
+    nonisolated static func showsNonZero(_ formatted: String) -> Bool {
+        formatted.contains { $0.isNumber && $0 != "0" }
+    }
+
+    /// `prefix` + `formatted` — without the sign when the amount shows as
+    /// zero: never «-0 ₽» / «+0 ₽» (device 2026-11-29: a −0,13 ₽ balance on
+    /// a rouble card, whose whole-rouble `initial_balance` can't absorb
+    /// the kopecks; and an empty month's «−0 ₽» expenses).
+    nonisolated static func signed(_ formatted: String, prefix: String) -> String {
+        showsNonZero(formatted) ? prefix + formatted : formatted
+    }
+
+    /// A balance: «-1 234 ₽» when negative, nothing in front of zero.
+    func formatBalance(_ amount: Decimal) -> String {
+        let text = formatAmount(amount)
+        return amount < 0 ? Self.signed(text, prefix: "-") : text
+    }
+
+    /// The balance reads as negative (and is coloured so).
+    func showsNegative(_ amount: Decimal) -> Bool {
+        amount < 0 && Self.showsNonZero(formatAmount(amount))
+    }
+
     func formatAmount(_ amount: Decimal, wholeUnits: Bool = false) -> String {
         let absAmount = abs(amount)
         let converted = convert(absAmount)

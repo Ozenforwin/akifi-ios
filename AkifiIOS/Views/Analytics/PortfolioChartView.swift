@@ -264,7 +264,7 @@ struct PortfolioChartView: View {
     private func formattedBalance(_ balance: Decimal) -> String {
         let cm = appViewModel.currencyManager
         if balance < 0 {
-            return "-\(cm.formatAmount(abs(balance)))"
+            return CurrencyManager.signed(cm.formatAmount(abs(balance)), prefix: "-")
         }
         return cm.formatAmount(balance)
     }

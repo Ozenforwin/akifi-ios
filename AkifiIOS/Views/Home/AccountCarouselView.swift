@@ -431,7 +431,7 @@ struct AccountCardView: View {
                 .foregroundStyle(palette.primary)
                 .lineLimit(1)
             Spacer(minLength: 8)
-            Text(verbatim: isBalanceHidden ? "•••" : fmt.formatAmount(balance.displayAmount))
+            Text(verbatim: isBalanceHidden ? "•••" : fmt.formatBalance(balance.displayAmount))
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(palette.secondary)
@@ -519,12 +519,10 @@ struct AccountCardView: View {
 
     private var balanceRow: some View {
         HStack(spacing: 4) {
-            Text(verbatim: balance < 0
-                 ? "-\(fmt.formatAmount(balance.displayAmount))"
-                 : fmt.formatAmount(balance.displayAmount))
+            Text(verbatim: fmt.formatBalance(balance.displayAmount))
                 .font(.largeTitle.weight(.semibold))
                 .monospacedDigit()
-                .foregroundStyle(balance < 0 ? palette.expense : palette.primary)
+                .foregroundStyle(fmt.showsNegative(balance.displayAmount) ? palette.expense : palette.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .blur(radius: isBalanceHidden ? 10 : 0)
@@ -566,7 +564,7 @@ struct AccountCardView: View {
 
     private var incomeLabel: some View {
         flowLabel(
-            text: "+\(fmt.formatAmount(monthlyIncome.displayAmount))",
+            text: CurrencyManager.signed(fmt.formatAmount(monthlyIncome.displayAmount), prefix: "+"),
             systemImage: "arrow.up.right",
             color: palette.income,
             accessibilityTitle: String(localized: "summary.monthlyIncome")
@@ -575,7 +573,7 @@ struct AccountCardView: View {
 
     private var expenseLabel: some View {
         flowLabel(
-            text: "-\(fmt.formatAmount(monthlyExpense.displayAmount))",
+            text: CurrencyManager.signed(fmt.formatAmount(monthlyExpense.displayAmount), prefix: "-"),
             systemImage: "arrow.down.left",
             color: palette.expense,
             accessibilityTitle: String(localized: "summary.monthlyExpense")

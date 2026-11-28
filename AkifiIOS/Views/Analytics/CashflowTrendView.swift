@@ -161,12 +161,12 @@ struct CashflowTrendView: View {
 
             // Points are already in display currency — format without a
             // second conversion (`formatAmount` would convert again).
-            Text("+\(appViewModel.currencyManager.formatInCurrency(point.income, currency: appViewModel.currencyManager.selectedCurrency))")
+            Text(CurrencyManager.signed(appViewModel.currencyManager.formatInCurrency(point.income, currency: appViewModel.currencyManager.selectedCurrency), prefix: "+"))
                 .font(.caption.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(Color.income)
 
-            Text("-\(appViewModel.currencyManager.formatInCurrency(point.expense, currency: appViewModel.currencyManager.selectedCurrency))")
+            Text(CurrencyManager.signed(appViewModel.currencyManager.formatInCurrency(point.expense, currency: appViewModel.currencyManager.selectedCurrency), prefix: "-"))
                 .font(.caption.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(Color.expense)

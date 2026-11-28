@@ -255,3 +255,47 @@ final class AccountCardLookTests: XCTestCase {
         XCTAssertTrue(HapticManager.isEnabled(in: defaults))
     }
 }
+
+/// Never «-0 ₽» (device 2026-11-29: «если я на счёте ставлю 0, он пишет
+/// -0»). `initial_balance` is whole roubles, so «set the balance to 0»
+/// after a 23 500,13 ₽ expense leaves −0,13 ₽ — which a rouble card shows
+/// as zero, and zero has no sign.
+final class SignedAmountTests: XCTestCase {
+    func testZeroShowsNoSign() {
+        XCTAssertFalse(CurrencyManager.showsNonZero("0 ₽"))
+        XCTAssertFalse(CurrencyManager.showsNonZero("0,00 $"))
+        XCTAssertTrue(CurrencyManager.showsNonZero("0,13 $"))
+        XCTAssertTrue(CurrencyManager.showsNonZero("1 200 ₽"))
+        XCTAssertEqual(CurrencyManager.signed("0 ₽", prefix: "-"), "0 ₽")
+        XCTAssertEqual(CurrencyManager.signed("0 ₽", prefix: "+"), "0 ₽")
+        XCTAssertEqual(CurrencyManager.signed("1 200 ₽", prefix: "-"), "-1 200 ₽")
+    }
+
+    @MainActor
+    func testARoubleCardWithAFewKopecksBelowZeroShowsZero() {
+        let fmt = CurrencyManager()
+        let remainder = Decimal(-13) / 100   // −0,13
+        if fmt.formatAmount(remainder) == fmt.formatAmount(0) {
+            // Whole-unit display (roubles): zero, not negative.
+            XCTAssertEqual(fmt.formatBalance(remainder), fmt.formatAmount(0))
+            XCTAssertFalse(fmt.showsNegative(remainder))
+        } else {
+            // A currency with cents shows the cents, with the minus.
+            XCTAssertTrue(fmt.formatBalance(remainder).hasPrefix("-"))
+            XCTAssertTrue(fmt.showsNegative(remainder))
+        }
+        XCTAssertTrue(fmt.formatBalance(-1_000).hasPrefix("-"))
+        XCTAssertTrue(fmt.showsNegative(-1_000))
+        XCTAssertFalse(fmt.formatBalance(1_000).hasPrefix("-"))
+    }
+
+    func testWidgetsShowNoSignOnZero() {
+        let ru = Locale(identifier: "ru_RU")
+        XCTAssertFalse(WidgetMoney.format(-13, symbol: "₽", decimals: 0, locale: ru).hasPrefix("−"), "−0,13 ₽ shows as 0 ₽")
+        XCTAssertTrue(WidgetMoney.format(-13, symbol: "$", decimals: 2, locale: ru).hasPrefix("−"), "−0,13 $ keeps its cents and sign")
+        XCTAssertTrue(WidgetMoney.format(-150, symbol: "₽", decimals: 0, locale: ru).hasPrefix("−"))
+        XCTAssertFalse(WidgetMoney.format(0, symbol: "₽", decimals: 0, sign: .minus, locale: ru).hasPrefix("−"))
+        XCTAssertFalse(WidgetMoney.format(40, symbol: "₽", decimals: 0, sign: .plus, locale: ru).hasPrefix("+"), "+0,40 ₽ shows as 0 ₽")
+        XCTAssertTrue(WidgetMoney.format(100, symbol: "₽", decimals: 0, sign: .plus, locale: ru).hasPrefix("+"))
+    }
+}

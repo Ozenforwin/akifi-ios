@@ -214,11 +214,9 @@ struct SharedAccountDetailView: View {
                     Text(account.name)
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(cover == nil && !colored ? AnyShapeStyle(.primary.opacity(0.7)) : AnyShapeStyle(palette.primary))
-                    Text(balance < 0
-                         ? "-\(cm.formatAmount(balance.displayAmount))"
-                         : cm.formatAmount(balance.displayAmount))
+                    Text(cm.formatBalance(balance.displayAmount))
                         .font(.system(size: 32, weight: .bold, design: .rounded))
-                        .foregroundStyle(balance < 0 ? palette.expense : palette.primary)
+                        .foregroundStyle(cm.showsNegative(balance.displayAmount) ? palette.expense : palette.primary)
                         .monospacedDigit()
                         .minimumScaleFactor(0.7)
                         .lineLimit(1)

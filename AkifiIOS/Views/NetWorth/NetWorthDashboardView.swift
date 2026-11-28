@@ -197,7 +197,7 @@ struct NetWorthDashboardView: View {
 
             Spacer()
 
-            Text(signed ? "-\(cm.formatAmount(amount.displayAmount))" : cm.formatAmount(amount.displayAmount))
+            Text(signed ? CurrencyManager.signed(cm.formatAmount(amount.displayAmount), prefix: "-") : cm.formatAmount(amount.displayAmount))
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(signed ? Color(hex: "#DC2626") : .primary)
@@ -523,7 +523,7 @@ struct NetWorthDashboardView: View {
 
             Spacer()
 
-            Text(negative ? "-\(cm.formatAmount(total.displayAmount))" : cm.formatAmount(total.displayAmount))
+            Text(negative ? CurrencyManager.signed(cm.formatAmount(total.displayAmount), prefix: "-") : cm.formatAmount(total.displayAmount))
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(negative ? Color(hex: "#DC2626") : .primary)
@@ -578,7 +578,7 @@ struct NetWorthDashboardView: View {
     private func formatHeroAmount(_ amount: Int64) -> String {
         let absAmount = abs(amount)
         let formatted = cm.formatAmount(absAmount.displayAmount)
-        return amount < 0 ? "-\(formatted)" : formatted
+        return amount < 0 ? CurrencyManager.signed(formatted, prefix: "-") : formatted
     }
 
     /// Literal composition of the net-worth number. Example RU:

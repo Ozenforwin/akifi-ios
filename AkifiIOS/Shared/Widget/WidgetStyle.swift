@@ -53,11 +53,14 @@ enum WidgetMoney {
         formatter.maximumFractionDigits = max(0, decimals)
         formatter.roundingMode = .halfUp
         let body = formatter.string(from: magnitude as NSDecimalNumber) ?? "0"
+        // No sign in front of an amount that shows as zero — a −0,13 ₽
+        // balance on a rouble card is «0 ₽», not «−0 ₽».
+        let showsZero = !body.contains { $0.isNumber && $0 != "0" }
         let prefix: String
         switch sign {
-        case .negativeOnly: prefix = value < 0 ? "−" : ""
-        case .plus: prefix = value == 0 ? "" : "+"
-        case .minus: prefix = value == 0 ? "" : "−"
+        case .negativeOnly: prefix = value < 0 && !showsZero ? "−" : ""
+        case .plus: prefix = showsZero ? "" : "+"
+        case .minus: prefix = showsZero ? "" : "−"
         }
         return symbol.isEmpty ? "\(prefix)\(body)" : "\(prefix)\(body) \(symbol)"
     }

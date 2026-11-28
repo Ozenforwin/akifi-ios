@@ -170,7 +170,7 @@ final class AccountCoverFlow {
     static func balanceText(for account: Account, app: AppViewModel) -> String {
         let balance = app.dataStore.balance(for: account)
         let fmt = app.currencyManager
-        return balance < 0 ? "-\(fmt.formatAmount(balance.displayAmount))" : fmt.formatAmount(balance.displayAmount)
+        return fmt.formatBalance(balance.displayAmount)
     }
 }
 
