@@ -31,6 +31,9 @@ enum UIHarnessSweepScreen: String, CaseIterable {
     case filterChips, filterEmpty, deleteToast, transactionForm, transferForm
     // Assistant states and AI settings (UIHarnessAssistant.swift)
     case assistantStates, assistantBudgets, assistantPending, assistantHistory, aiSettings
+    // Receipt scanner (UIHarnessReceipt.swift, stream S8)
+    case receiptStage2, receiptStage5, receiptResult, receiptMismatch, receiptSplit, receiptFallback
+    case receiptDetails, receiptLive, receiptLiveOffline
 
     static var requested: UIHarnessSweepScreen? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -223,6 +226,9 @@ struct UIHarnessSweepScreenView: View {
             UIHarnessAssistantHost(prepare: { vm in vm.showConversations = true })
         case .aiSettings:
             UIHarnessAISettings()
+        case .receiptStage2, .receiptStage5, .receiptResult, .receiptMismatch, .receiptSplit,
+             .receiptFallback, .receiptDetails, .receiptLive, .receiptLiveOffline:
+            UIHarnessReceiptScreen(screen: screen)
         }
     }
 }

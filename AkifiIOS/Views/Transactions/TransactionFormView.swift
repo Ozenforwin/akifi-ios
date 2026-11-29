@@ -500,6 +500,11 @@ struct TransactionFormView: View {
                     DatePicker(String(localized: "transaction.dateTime"), selection: $date, displayedComponents: [.date, .hourAndMinute])
                 }
 
+                // «Чек · N позиций» when the expense came from a receipt.
+                if let tx = editingTransaction, tx.type == .expense, !tx.isTransfer {
+                    ReceiptItemsSection(transactionId: tx.id, fallbackCurrency: tx.foreignCurrency.flatMap { Currency(code: $0) } ?? selectedCurrency)
+                }
+
                 if let errorMessage {
                     Section {
                         Text(errorMessage)
