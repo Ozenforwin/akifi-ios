@@ -26,8 +26,12 @@ struct ReceiptScannerView: View {
     @State private var isFinalizing = false
 
     @State private var showCamera = false
+    @State private var showDiscardConfirm = false
 
     private var dataStore: DataStore { appViewModel.dataStore }
+
+    /// A parsed receipt is work the user would lose: closing asks first.
+    private var hasParsedReceipt: Bool { analysisResult != nil }
 
     var body: some View {
         NavigationStack {
@@ -44,10 +48,22 @@ struct ReceiptScannerView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "common.cancel")) { dismiss() }
+                    Button(String(localized: "common.cancel")) {
+                        if hasParsedReceipt { showDiscardConfirm = true } else { dismiss() }
+                    }
+                    .confirmationDialog(
+                        String(localized: "form.discard.title"),
+                        isPresented: $showDiscardConfirm,
+                        titleVisibility: .visible
+                    ) {
+                        Button(String(localized: "form.discard.confirm"), role: .destructive) { dismiss() }
+                        Button(String(localized: "form.discard.keepEditing"), role: .cancel) {}
+                    }
                 }
             }
         }
+        // A swipe down no longer throws away a recognised receipt.
+        .interactiveDismissDisabled(hasParsedReceipt)
         .onChange(of: selectedPhoto) {
             Task { await loadSelectedPhoto() }
         }
@@ -157,6 +173,11 @@ struct ReceiptScannerView: View {
                         .keyboardType(.decimalPad)
                         .font(.title2.weight(.semibold))
                         .monospacedDigit()
+                        // «412350» → «412 350» as it is typed.
+                        .onChange(of: editAmount) { _, typed in
+                            let grouped = CalculatorDisplay.grouped(typed)
+                            if grouped != typed { editAmount = grouped }
+                        }
                     ActiveCurrencyPicker(selection: $editCurrency)
                     if let conf = result.confidence {
                         Text("\(Int(conf * 100))%")
@@ -276,7 +297,7 @@ struct ReceiptScannerView: View {
 
             // Pre-fill editable fields
             editMerchant = result.merchantName ?? ""
-            editAmount = result.totalAmount > 0 ? String(format: "%.2f", result.totalAmount) : ""
+            editAmount = result.totalAmount > 0 ? CalculatorDisplay.fieldText(result.totalAmount) : ""
             editDescription = result.summary ?? ""
             if let cur = result.currency, let code = Currency(code: cur) {
                 editCurrency = code
@@ -350,7 +371,7 @@ struct ReceiptScannerView: View {
     }
 
     private func finalizeReceipt(_ result: ReceiptAnalysis) async {
-        guard let amount = Double(editAmount.replacingOccurrences(of: ",", with: ".")), amount > 0 else {
+        guard let amount = CalculatorDisplay.parseAmount(editAmount), amount > 0 else {
             error = String(localized: "receipt.enterAmount")
             return
         }
@@ -397,8 +418,10 @@ struct ReceiptScannerView: View {
             let originalSuffix = editCurrency != accountCode
                 ? " · \(editAmount) \(editCurrency.code)"
                 : ""
+            // «Чек: Пятёрочка» in the app's language (it was Russian for
+            // every language).
             let description = [
-                editMerchant.isEmpty ? nil : "Чек: \(editMerchant)",
+                editMerchant.isEmpty ? nil : String(format: String(localized: "receipt.description.merchant"), editMerchant),
                 editDescription.isEmpty ? nil : editDescription,
             ]
                 .compactMap { $0 }
@@ -406,7 +429,7 @@ struct ReceiptScannerView: View {
 
             let txRepo = TransactionRepository()
             let userId = try await txRepo.currentUserId()
-            _ = try await txRepo.create(CreateTransactionInput(
+            let created = try await txRepo.create(CreateTransactionInput(
                 user_id: userId,
                 account_id: selectedAccountId,
                 amount: amountInAccountCurrency,
@@ -422,9 +445,20 @@ struct ReceiptScannerView: View {
                 merchant_name: editMerchant.isEmpty ? nil : editMerchant
             ))
 
+            HapticManager.success()
             await onComplete()
+            // The same «Записано · Отменить» as every other way of adding.
+            UndoToastCenter.shared.showSaved(
+                label: UndoToastSchedule.label(
+                    title: editMerchant.isEmpty ? String(localized: "receipt.title") : editMerchant,
+                    amount: TransactionFormView.formatRawAmount(Decimal(amount), currency: editCurrency)
+                ),
+                transactionIds: [created.id],
+                dataStore: dataStore
+            )
             dismiss()
         } catch {
+            HapticManager.error()
             self.error = error.localizedDescription
         }
 

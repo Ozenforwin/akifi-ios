@@ -3,7 +3,8 @@ import SwiftUI
 enum SheetDestination: Identifiable {
     /// The full form, prefilled — quick entry's «Подробнее».
     case transactionForm(TransactionFormPrefill)
-    case transfer
+    /// The transfer form; quick entry's «Перевод» hands over what was typed.
+    case transfer(TransferFormPrefill?)
     case receipt
     /// «Дал в долг» / «Взял в долг» from the «+» menu.
     case debt(DebtAction)
@@ -366,8 +367,8 @@ struct MainTabView: View {
                     ) {
                         await appViewModel.dataStore.loadAll()
                     }
-                case .transfer:
-                    TransferFormView(accounts: appViewModel.dataStore.accounts) {
+                case .transfer(let prefill):
+                    TransferFormView(accounts: appViewModel.dataStore.accounts, prefill: prefill) {
                         await appViewModel.dataStore.loadAll()
                     }
                 case .receipt:
@@ -385,8 +386,8 @@ struct MainTabView: View {
         .sheet(item: $quickEntry.presented, onDismiss: {
             if let prefill = quickEntry.takePendingDetails() {
                 activeSheet = .transactionForm(prefill)
-            } else if quickEntry.takePendingTransfer() {
-                activeSheet = .transfer
+            } else if let transfer = quickEntry.takePendingTransfer() {
+                activeSheet = .transfer(transfer)
             } else {
                 presentInboxRequestIfAny()
             }
@@ -487,19 +488,14 @@ struct MainTabView: View {
         let isOffline = !NetworkMonitor.shared.isConnected
         let dataIssue = appViewModel.dataStore.issue
         let match = appViewModel.dataStore.pendingAutoMatch
-        let saved = quickEntry.toast
+        // «Записано / Удалено · Отменить» — every save and swipe-delete
+        // (nil while a sheet that shows it itself is in front).
+        let saved = UndoToastCenter.shared.toast(for: nil)
         if isOffline || dataIssue != nil || match != nil || saved != nil {
             VStack(spacing: 8) {
                 if let saved {
-                    QuickEntrySavedToast(
-                        saved: saved,
-                        onUndo: {
-                            let dataStore = appViewModel.dataStore
-                            Task { await quickEntry.undo(saved, dataStore: dataStore) }
-                        },
-                        onDismiss: { quickEntry.dismissToast(id: saved.id) }
-                    )
-                    .id(saved.id)
+                    UndoToastView(toast: saved) { UndoToastCenter.shared.undo(saved.id) }
+                        .id(saved.id)
                 }
                 if isOffline {
                     OfflineBanner(pendingCount: appViewModel.dataStore.offlineQueue.pendingCount)
@@ -607,8 +603,8 @@ struct MainTabView: View {
         switch route {
         case .quickEntry(let mode, let categoryId, let accountId):
             presentQuickEntry(QuickEntryRequest(mode: mode, source: .addButton, categoryId: categoryId, accountId: accountId))
-        case .transfer:
-            activeSheet = .transfer
+        case .transfer(let fromAccountId):
+            activeSheet = .transfer(TransferFormPrefill(fromAccountId: fromAccountId))
         case .receipt:
             activeSheet = .receipt
         case .debt(let debtAction):

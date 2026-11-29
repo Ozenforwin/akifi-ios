@@ -2,16 +2,12 @@ import SwiftUI
 
 struct TransactionsTabView: View {
     @Environment(AppViewModel.self) private var appViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var viewModel = TransactionsViewModel()
-    @State private var showAddTransaction = false
-    @State private var showTransfer = false
     @State private var editingTransaction: Transaction?
     @State private var showFilters = false
-    @State private var filterAccountIds: Set<String> = []
-    @State private var filterDateFrom: Date?
-    @State private var filterDateTo: Date?
-    @State private var filterType: TransactionTypeFilter = .all
-    @State private var filterCategoryIds: Set<String> = []
+    /// Type, period, accounts, categories — applied as they change.
+    @State private var filters = Self.initialFilters
     @State private var showReports = false
     /// `.searchable` text (1.6: the system search field replaced the
     /// search sheet). Narrows the list on top of the filters.
@@ -23,6 +19,13 @@ struct TransactionsTabView: View {
 
     private static var isoDF: DateFormatter { AppDateFormatters.isoDate }
 
+    private static var initialFilters: TransactionFilterState {
+        #if DEBUG
+        if let seeded = UIHarnessSweepScreen.seededTransactionFilters { return seeded }
+        #endif
+        return TransactionFilterState()
+    }
+
     private var isSearching: Bool { !searchQuery.isEmpty }
 
     private var displayedTransactions: [Transaction] {
@@ -30,21 +33,27 @@ struct TransactionsTabView: View {
         let query = searchQuery
         let df = Self.isoDF
         let cal = Calendar.current
-        let fromDate = filterDateFrom.map { cal.startOfDay(for: $0) }
-        let toDate = filterDateTo.map { cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: $0))! }
+        let range = filters.dateRange(calendar: cal)
+        let fromDate = range.from.map { cal.startOfDay(for: $0) }
+        let toDate = range.to.map { cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: $0))! }
+        let filterAccountIds = filters.accountIds
+        // A swiped-away row is gone at once; its delete waits for the
+        // «Удалено · Отменить» toast.
+        let hidden = UndoToastCenter.shared.hiddenTransactionIds
         // B6: chips are `displayCategories` (one per name + type), so a chip
         // must match every member's same-named category, not just the id it
         // happens to carry — otherwise each member of a shared account got
         // a different list and different totals for «Продукты».
         let categoryFilter = TransactionCategoryFilter(
-            selectedIds: filterCategoryIds,
+            selectedIds: filters.categoryIds,
             categories: dataStore.categories
         )
 
         // Single-pass filter for all criteria
         let matched = base.filter { tx in
+            if hidden.contains(tx.id) { return false }
             // Type
-            switch filterType {
+            switch filters.type {
             case .all: break
             case .expense: guard tx.type == .expense && !tx.isTransfer else { return false }
             case .income: guard tx.type == .income && !tx.isTransfer else { return false }
@@ -79,12 +88,10 @@ struct TransactionsTabView: View {
     /// Exactly one account filtered: rows don't repeat its name, and the
     /// day totals are that account's.
     private var singleFilteredAccountId: String? {
-        filterAccountIds.count == 1 ? filterAccountIds.first : nil
+        filters.accountIds.count == 1 ? filters.accountIds.first : nil
     }
 
-    private var hasActiveFilters: Bool {
-        !filterAccountIds.isEmpty || !filterCategoryIds.isEmpty || filterDateFrom != nil || filterDateTo != nil || filterType != .all
-    }
+    private var hasActiveFilters: Bool { filters.isActive }
 
     /// M7: the filtered list spans accounts in different currencies, so
     /// every row is FX-normalised into base before summing — `$50 + 3 000 ₽`
@@ -134,23 +141,18 @@ struct TransactionsTabView: View {
                 }
 
                 if hasActiveFilters {
-                    // Filter indicator + reset
-                    HStack {
-                        Label(String(localized: "transactions.filtersActive"), systemImage: "line.3.horizontal.decrease.circle.fill")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Button(String(localized: "transactions.reset")) {
-                            filterAccountIds = []
-                            filterCategoryIds = []
-                            filterDateFrom = nil
-                            filterDateTo = nil
-                            filterType = .all
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .buttonStyle(.borderless)
-                    }
+                    // The active filters, each removable on its own.
+                    TransactionFilterChipsRow(
+                        chips: filters.chips(
+                            categoryOrder: dataStore.displayCategories.map(\.id),
+                            accountOrder: dataStore.accounts.map(\.id)
+                        ),
+                        label: chipLabel,
+                        onRemove: { chip in withAnimation(chipAnimation) { filters.remove(chip) } },
+                        onReset: { withAnimation(chipAnimation) { filters.reset() } }
+                    )
                     .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                     .listRowBackground(Color.clear)
 
                     // Summary cells: income / expense / transfer
@@ -160,24 +162,24 @@ struct TransactionsTabView: View {
                             amount: summaryTotals.income,
                             color: Color.income,
                             icon: "arrow.up.right",
-                            isActive: filterType == .income
-                        ) { filterType = filterType == .income ? .all : .income }
+                            isActive: filters.type == .income
+                        ) { filters.type = filters.type == .income ? .all : .income }
 
                         summaryCellView(
                             label: String(localized: "common.expense"),
                             amount: summaryTotals.expense,
                             color: Color.expense,
                             icon: "arrow.down.left",
-                            isActive: filterType == .expense
-                        ) { filterType = filterType == .expense ? .all : .expense }
+                            isActive: filters.type == .expense
+                        ) { filters.type = filters.type == .expense ? .all : .expense }
 
                         summaryCellView(
                             label: String(localized: "common.transfer"),
                             amount: summaryTotals.transfer,
                             color: Color.transfer,
                             icon: "arrow.left.arrow.right",
-                            isActive: filterType == .transfer
-                        ) { filterType = filterType == .transfer ? .all : .transfer }
+                            isActive: filters.type == .transfer
+                        ) { filters.type = filters.type == .transfer ? .all : .transfer }
                     }
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
@@ -189,14 +191,30 @@ struct TransactionsTabView: View {
                         ContentUnavailableView.search(text: searchQuery)
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
-                    } else if !hasActiveFilters {
+                    } else if hasActiveFilters {
+                        // The filters match nothing — say so, one tap back.
+                        ContentUnavailableView {
+                            Label(String(localized: "transactions.filters.noResults.title"), systemImage: "line.3.horizontal.decrease.circle")
+                        } description: {
+                            Text(String(localized: "transactions.filters.noResults.body"))
+                        } actions: {
+                            Button(String(localized: "transactions.filters.reset")) {
+                                withAnimation(chipAnimation) { filters.reset() }
+                            }
+                            .buttonStyle(.akifiSecondary)
+                        }
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                    } else {
                         EmptyStateView(
                             title: String(localized: "transactions.empty.title"),
                             systemImage: "tray.fill",
                             description: String(localized: "transactions.empty.description"),
                             actionTitle: String(localized: "welcome.addTransaction")
                         ) {
-                            showAddTransaction = true
+                            // Quick entry, like «+» — on the primary account,
+                            // not the full form on «Без счёта».
+                            QuickEntryInbox.shared.submit(QuickEntryRequest(mode: .expense, source: .addButton))
                         }
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color.clear)
@@ -221,8 +239,14 @@ struct TransactionsTabView: View {
                                 // An auto-transfer the other member paid from
                                 // their card can only be deleted by them
                                 // (server 42501).
+                                // Gone at once, «Удалено · Отменить»; the
+                                // delete is sent when the toast goes.
                                 onDelete: dataStore.canModifyAutoTransfer(transaction)
-                                    ? { Task { await dataStore.deleteTransaction(transaction) } }
+                                    ? {
+                                        UndoToastCenter.shared.deleteRow(
+                                            transaction, dataStore: dataStore, currencyManager: appViewModel.currencyManager
+                                        )
+                                    }
                                     : nil
                             )
                         }
@@ -291,17 +315,6 @@ struct TransactionsTabView: View {
             .navigationDestination(isPresented: $showReports) {
                 ReportsView()
             }
-            .sheet(isPresented: $showAddTransaction) {
-                TransactionFormView(
-                    categories: dataStore.displayCategories,
-                    accounts: dataStore.accounts
-                ) {
-                    // loadAll (not just rebuildCaches) — matches every other
-                    // form completion: picks up server-side effects like
-                    // auto-transfer triplets and subscription auto-match.
-                    await dataStore.loadAll()
-                }
-            }
             .sheet(item: $editingTransaction) { tx in
                 // M2: an auto-transfer leg is edited through its main
                 // expense (TransferFormView would re-price two of the three
@@ -333,23 +346,38 @@ struct TransactionsTabView: View {
                     }
                 }
             }
-            .sheet(isPresented: $showTransfer) {
-                TransferFormView(accounts: dataStore.accounts) {
-                    dataStore.rebuildCaches()
-                }
-            }
             .sheet(isPresented: $showFilters) {
                 TransactionFilterSheet(
                     accounts: dataStore.accounts,
                     categories: dataStore.displayCategories,
-                    selectedAccountIds: $filterAccountIds,
-                    selectedCategoryIds: $filterCategoryIds,
-                    dateFrom: $filterDateFrom,
-                    dateTo: $filterDateTo,
-                    selectedType: $filterType
+                    filters: $filters
                 )
                 .presentationDetents([.fraction(0.75), .large])
             }
+        }
+    }
+
+    private var chipAnimation: Animation? {
+        reduceMotion ? nil : .snappy(duration: 0.25)
+    }
+
+    /// «Расходы», «Неделя», «1 нояб. – 29 нояб.», «☕ Кафе», «💳 Тинькофф».
+    private func chipLabel(_ chip: TransactionFilterState.Chip) -> String {
+        switch chip {
+        case .type(let type):
+            return type.label
+        case .period(let period):
+            guard period == .custom else { return period.label }
+            let format = AppDateFormatters.dayMonth
+            return "\(format.string(from: filters.customFrom)) – \(format.string(from: filters.customTo))"
+        case .category(let id):
+            guard let category = dataStore.displayCategories.first(where: { $0.id == id }) ?? dataStore.categories.first(where: { $0.id == id }) else {
+                return String(localized: "common.category")
+            }
+            return "\(category.icon) \(category.name)"
+        case .account(let id):
+            guard let account = dataStore.account(withId: id) else { return String(localized: "common.account") }
+            return "\(account.icon) \(account.name)"
         }
     }
 
@@ -468,58 +496,25 @@ enum TransactionTypeFilter: CaseIterable {
 
 // MARK: - Filter Sheet
 
+/// The Transactions filter. Everything applies the moment it is tapped —
+/// type, period, categories, accounts alike — and the list behind follows;
+/// one «Готово» closes the sheet (there used to be «Применить» for the
+/// period only, and «Закрыть» kept some changes and dropped others).
 struct TransactionFilterSheet: View {
     @Environment(\.dismiss) private var dismiss
     let accounts: [Account]
     let categories: [Category]
-    @Binding var selectedAccountIds: Set<String>
-    @Binding var selectedCategoryIds: Set<String>
-    @Binding var dateFrom: Date?
-    @Binding var dateTo: Date?
-    @Binding var selectedType: TransactionTypeFilter
+    @Binding var filters: TransactionFilterState
 
-    @State private var selectedPeriod: FilterPeriod = .all
-    @State private var calendarFrom = Calendar.current.date(byAdding: .month, value: -1, to: Date())!
-    @State private var calendarTo = Date()
-
-    /// Period presets; `custom` is the from–to calendar range.
-    enum FilterPeriod: CaseIterable {
-        case all, today, week, month, custom
-
-        var label: String {
-            switch self {
-            case .all: String(localized: "common.all")
-            case .today: String(localized: "filter.today")
-            case .week: String(localized: "filter.week")
-            case .month: String(localized: "filter.month")
-            case .custom: String(localized: "period.customRange")
-            }
-        }
-
-        /// The `dateFrom` / `dateTo` the period applies (`nil` = open end).
-        /// Presets end now; `custom` takes the calendar pickers' values.
-        func dateRange(
-            now: Date = Date(),
-            calendar: Calendar = .current,
-            customFrom: Date,
-            customTo: Date
-        ) -> (from: Date?, to: Date?) {
-            switch self {
-            case .all: (nil, nil)
-            case .today: (calendar.startOfDay(for: now), now)
-            case .week: (calendar.date(byAdding: .day, value: -7, to: now), now)
-            case .month: (calendar.date(byAdding: .month, value: -1, to: now), now)
-            case .custom: (customFrom, customTo)
-            }
-        }
-    }
+    /// Kept for callers of the period presets.
+    typealias FilterPeriod = TransactionFilterPeriod
 
     var body: some View {
         NavigationStack {
             Form {
                 // Type filter
                 Section(String(localized: "transactions.filterType")) {
-                    Picker(String(localized: "transactions.filterType"), selection: $selectedType.withHaptic()) {
+                    Picker(String(localized: "transactions.filterType"), selection: $filters.type.withHaptic()) {
                         ForEach(TransactionTypeFilter.allCases, id: \.self) { type in
                             Text(type.label).tag(type)
                         }
@@ -528,9 +523,10 @@ struct TransactionFilterSheet: View {
                     .labelsHidden()
                 }
 
-                // Period filter
+                // Period filter — the preset itself is kept, so «Неделя»
+                // reopens as «Неделя».
                 Section(String(localized: "transactions.filterPeriod")) {
-                    Picker(String(localized: "transactions.filterPeriod"), selection: $selectedPeriod.withHaptic()) {
+                    Picker(String(localized: "transactions.filterPeriod"), selection: $filters.period.withHaptic()) {
                         ForEach(FilterPeriod.allCases, id: \.self) { period in
                             if period == .custom {
                                 Label(period.label, systemImage: "calendar")
@@ -544,9 +540,9 @@ struct TransactionFilterSheet: View {
                     .pickerStyle(.segmented)
                     .labelsHidden()
 
-                    if selectedPeriod == .custom {
-                        DatePicker(String(localized: "filter.from"), selection: $calendarFrom, displayedComponents: .date)
-                        DatePicker(String(localized: "filter.to"), selection: $calendarTo, displayedComponents: .date)
+                    if filters.period == .custom {
+                        DatePicker(String(localized: "filter.from"), selection: $filters.customFrom, displayedComponents: .date)
+                        DatePicker(String(localized: "filter.to"), selection: $filters.customTo, displayedComponents: .date)
                     }
                 }
 
@@ -555,21 +551,21 @@ struct TransactionFilterSheet: View {
                     chipRow {
                         TransactionFilterChip(
                             label: String(localized: "common.all"),
-                            isSelected: selectedCategoryIds.isEmpty
+                            isSelected: filters.categoryIds.isEmpty
                         ) {
-                            selectedCategoryIds.removeAll()
+                            filters.categoryIds.removeAll()
                         }
 
                         ForEach(categories) { cat in
                             TransactionFilterChip(
                                 icon: cat.icon,
                                 label: cat.name,
-                                isSelected: selectedCategoryIds.contains(cat.id)
+                                isSelected: filters.categoryIds.contains(cat.id)
                             ) {
-                                if selectedCategoryIds.contains(cat.id) {
-                                    selectedCategoryIds.remove(cat.id)
+                                if filters.categoryIds.contains(cat.id) {
+                                    filters.categoryIds.remove(cat.id)
                                 } else {
-                                    selectedCategoryIds.insert(cat.id)
+                                    filters.categoryIds.insert(cat.id)
                                 }
                             }
                         }
@@ -581,21 +577,21 @@ struct TransactionFilterSheet: View {
                     chipRow {
                         TransactionFilterChip(
                             label: String(localized: "budget.allAccounts"),
-                            isSelected: selectedAccountIds.isEmpty
+                            isSelected: filters.accountIds.isEmpty
                         ) {
-                            selectedAccountIds.removeAll()
+                            filters.accountIds.removeAll()
                         }
 
                         ForEach(accounts) { account in
                             TransactionFilterChip(
                                 icon: account.icon,
                                 label: account.name,
-                                isSelected: selectedAccountIds.contains(account.id)
+                                isSelected: filters.accountIds.contains(account.id)
                             ) {
-                                if selectedAccountIds.contains(account.id) {
-                                    selectedAccountIds.remove(account.id)
+                                if filters.accountIds.contains(account.id) {
+                                    filters.accountIds.remove(account.id)
                                 } else {
-                                    selectedAccountIds.insert(account.id)
+                                    filters.accountIds.insert(account.id)
                                 }
                             }
                         }
@@ -605,24 +601,16 @@ struct TransactionFilterSheet: View {
             .navigationTitle(String(localized: "transactions.filters"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                // Type, category and account apply as they're tapped (as
-                // before); the period applies with «Применить».
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "common.close")) { dismiss() }
+                    Button(String(localized: "transactions.reset")) {
+                        HapticManager.light()
+                        filters.reset()
+                    }
+                    .disabled(!filters.isActive)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "common.apply")) {
-                        applyFilters()
-                        dismiss()
-                    }
+                    Button(String(localized: "common.done")) { dismiss() }
                 }
-            }
-        }
-        .onAppear {
-            if dateFrom != nil {
-                selectedPeriod = .custom
-                calendarFrom = dateFrom ?? Date()
-                calendarTo = dateTo ?? Date()
             }
         }
     }
@@ -638,11 +626,52 @@ struct TransactionFilterSheet: View {
         }
         .listRowInsets(EdgeInsets())
     }
+}
 
-    private func applyFilters() {
-        let range = selectedPeriod.dateRange(customFrom: calendarFrom, customTo: calendarTo)
-        dateFrom = range.from
-        dateTo = range.to
+/// The active filters above the list: one chip per filter with ✕ (a tap
+/// removes that filter), then «Сбросить».
+struct TransactionFilterChipsRow: View {
+    let chips: [TransactionFilterState.Chip]
+    let label: (TransactionFilterState.Chip) -> String
+    let onRemove: (TransactionFilterState.Chip) -> Void
+    let onReset: () -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(chips) { chip in
+                    let text = label(chip)
+                    Button {
+                        HapticManager.selection()
+                        onRemove(chip)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(text)
+                                .lineLimit(1)
+                            Image(systemName: "xmark")
+                                .font(.caption2.weight(.bold))
+                                .accessibilityHidden(true)
+                        }
+                        .font(.subheadline.weight(.medium))
+                        .frame(minHeight: 30)
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(Color.accent)
+                    .accessibilityLabel(text)
+                    .accessibilityHint(String(localized: "transactions.filters.chip.removeHint"))
+                }
+                Button(String(localized: "transactions.reset")) {
+                    HapticManager.light()
+                    onReset()
+                }
+                .font(.subheadline.weight(.semibold))
+                .buttonStyle(.borderless)
+                .frame(minHeight: 44)
+            }
+            .padding(.horizontal, 4)
+        }
+        .scrollClipDisabled()
     }
 }
 

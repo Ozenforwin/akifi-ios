@@ -47,12 +47,89 @@ struct TransferFormView: View {
         return tx
     }
 
-    init(accounts: [Account], editingTransaction: Transaction? = nil, onSave: @escaping () async -> Void) {
+    /// The keypad; «OK» folds it into the amount row.
+    @State private var showCalculator = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The values the form opened with — closing asks first once they
+    /// changed.
+    @State private var openingValues: FormSnapshot?
+    @State private var showDiscardConfirm = false
+    /// Entry currency from a prefill (quick entry said «€20»).
+    private var prefillCurrency: CurrencyCode?
+
+    private struct FormSnapshot: Equatable {
+        var amount: Decimal?
+        var currency: CurrencyCode
+        var fromAccountId: String?
+        var toAccountId: String?
+        var date: Date
+        var description: String
+    }
+
+    /// - `prefill`: a NEW transfer's opening values (quick entry's
+    ///   «Перевод», the «+» menu over an account). Without one «откуда» is
+    ///   the primary account.
+    init(accounts: [Account], editingTransaction: Transaction? = nil, prefill: TransferFormPrefill? = nil, onSave: @escaping () async -> Void) {
         // Money accounts only (contract §A7): a debt movement is edited in
         // its own sheet (see `body`).
-        self.accounts = accounts.moneyAccounts
+        let moneyAccounts = accounts.moneyAccounts
+        self.accounts = moneyAccounts
         self.editingTransaction = editingTransaction
         self.onSave = onSave
+        guard editingTransaction == nil else { return }
+        // A new transfer never opens with nothing chosen.
+        let ends = FormAccountDefaults.transferEnds(fromRequested: prefill?.fromAccountId, accounts: moneyAccounts)
+        _fromAccountId = State(initialValue: ends.from)
+        _toAccountId = State(initialValue: ends.to)
+        if let amount = prefill?.amount, amount > 0 {
+            let calculator = CalculatorState()
+            calculator.setValue(amount)
+            _calculatorState = State(initialValue: calculator)
+        }
+        if let date = prefill?.date { _date = State(initialValue: date) }
+        if let note = prefill?.description { _description = State(initialValue: note) }
+        prefillCurrency = prefill?.currencyCode.flatMap(CurrencyCode.init(code:))
+    }
+
+    private var snapshot: FormSnapshot {
+        FormSnapshot(
+            amount: calculatorState.getResult(),
+            currency: selectedCurrency,
+            fromAccountId: fromAccountId,
+            toAccountId: toAccountId,
+            date: date,
+            description: description
+        )
+    }
+
+    private var isDirty: Bool {
+        FormDiscardGuard.isDirty(baseline: openingValues, current: snapshot)
+    }
+
+    /// Picking the other end's account swaps the two — a transfer to
+    /// itself is never selectable.
+    private var fromSelection: Binding<String?> {
+        Binding(
+            get: { fromAccountId },
+            set: { newId in
+                if newId != nil, newId == toAccountId { toAccountId = fromAccountId }
+                fromAccountId = newId
+            }
+        )
+    }
+
+    private var toSelection: Binding<String?> {
+        Binding(
+            get: { toAccountId },
+            set: { newId in
+                if newId != nil, newId == fromAccountId { fromAccountId = toAccountId }
+                toAccountId = newId
+            }
+        )
+    }
+
+    private func setKeypadShown(_ shown: Bool) {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { showCalculator = shown }
     }
 
     private var isValid: Bool {
@@ -133,57 +210,28 @@ struct TransferFormView: View {
         NavigationStack {
             Form {
                 Section(String(localized: "transfer.amount")) {
-                    CalculatorKeyboardView(state: calculatorState)
-                }
-
-                if legacyRow.map({ $0.movesMoneyOut }) ?? true {
-                    Section(String(localized: "transfer.from")) {
-                        ForEach(accounts) { account in
-                            Button {
-                                fromAccountId = account.id
-                            } label: {
-                                HStack {
-                                    Text(account.icon)
-                                        .font(.title3)
-                                    Text(account.name)
-                                        .foregroundStyle(.primary)
-                                    Spacer()
-                                    Text(appViewModel.currencyManager.formatAmount(
-                                        appViewModel.dataStore.balance(for: account).displayAmount
-                                    ))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    if fromAccountId == account.id {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .foregroundStyle(.green)
-                                    }
-                                }
-                            }
-                            .disabled(toAccountId == account.id)
-                        }
+                    if showCalculator {
+                        CalculatorKeyboardView(state: calculatorState) { _ in setKeypadShown(false) }
+                    } else {
+                        FoldedAmountRow(text: calculatorState.displayValue) { setKeypadShown(true) }
                     }
                 }
 
-                if legacyRow.map({ !$0.movesMoneyOut }) ?? true {
-                    Section(String(localized: "transfer.to")) {
-                        ForEach(accounts) { account in
-                            Button {
-                                toAccountId = account.id
-                            } label: {
-                                HStack {
-                                    Text(account.icon)
-                                        .font(.title3)
-                                    Text(account.name)
-                                        .foregroundStyle(.primary)
-                                    Spacer()
-                                    if toAccountId == account.id {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .foregroundStyle(.green)
-                                    }
-                                }
-                            }
-                            .disabled(fromAccountId == account.id)
-                        }
+                // Two menus instead of every account listed twice.
+                Section {
+                    if legacyRow.map({ $0.movesMoneyOut }) ?? true {
+                        accountPicker(String(localized: "transfer.from"), selection: fromSelection)
+                    }
+                    if legacyRow.map({ !$0.movesMoneyOut }) ?? true {
+                        accountPicker(String(localized: "transfer.to"), selection: toSelection)
+                    }
+                } footer: {
+                    if let from = fromAccountId.flatMap({ id in accounts.first(where: { $0.id == id }) }) {
+                        Text(String(
+                            format: String(localized: "transfer.fromBalance"),
+                            from.name,
+                            appViewModel.currencyManager.formatAmount(appViewModel.dataStore.balance(for: from).displayAmount)
+                        ))
                     }
                 }
 
@@ -210,8 +258,12 @@ struct TransferFormView: View {
             .navigationTitle(isEditing ? String(localized: "common.editing") : String(localized: "transaction.transfer"))
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
+                guard openingValues == nil else { return }
                 prefillIfEditing()
+                openingValues = snapshot
             }
+            // A swipe down no longer throws away what was typed.
+            .interactiveDismissDisabled(isDirty)
             .onChange(of: fromAccountId) { _, newId in
                 // New transfer: the amount is in the source account's
                 // currency until the user picks another (M4).
@@ -222,10 +274,21 @@ struct TransferFormView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "common.cancel")) { dismiss() }
+                    Button(String(localized: "common.cancel")) {
+                        if isDirty { showDiscardConfirm = true } else { dismiss() }
+                    }
+                    .confirmationDialog(
+                        String(localized: "form.discard.title"),
+                        isPresented: $showDiscardConfirm,
+                        titleVisibility: .visible
+                    ) {
+                        Button(String(localized: "form.discard.confirm"), role: .destructive) { dismiss() }
+                        Button(String(localized: "form.discard.keepEditing"), role: .cancel) {}
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isEditing ? String(localized: "common.update") : String(localized: "transfer.submit")) {
+                    // «Сохранить» for an edit — «Обновить» read as "refresh".
+                    Button(isEditing ? String(localized: "common.save") : String(localized: "transfer.submit")) {
                         Task { await save() }
                     }
                     .disabled(!isValid || isLoading)
@@ -234,8 +297,26 @@ struct TransferFormView: View {
         }
     }
 
+    /// «Откуда» / «Куда»: the money accounts in a menu.
+    private func accountPicker(_ title: String, selection: Binding<String?>) -> some View {
+        Picker(title, selection: selection) {
+            Text(String(localized: "common.notSelected")).tag(nil as String?)
+            ForEach(accounts) { account in
+                // One Text per row: menu rows drop a second one.
+                Text(verbatim: "\(account.icon) \(account.name)").tag(account.id as String?)
+            }
+        }
+        .pickerStyle(.menu)
+    }
+
     private func prefillIfEditing() {
         guard let tx = editingTransaction else {
+            // Quick entry named another currency («€20»): kept as if picked
+            // by hand (it then survives a change of the source account).
+            if let prefillCurrency {
+                entryCurrency.userSelected(prefillCurrency)
+                return
+            }
             // M4: the source account's currency, not the display currency.
             let source = fromAccountId.flatMap { id in accounts.first(where: { $0.id == id }) }
             entryCurrency.load(source?.currencyCode ?? appViewModel.currencyManager.selectedCurrency)
@@ -391,6 +472,8 @@ struct TransferFormView: View {
             // `dataStore.profile?.id` can be stale right after sign-in or
             // token refresh, and mismatch → RLS violation on INSERT.
             let userId = try await SupabaseManager.shared.currentUserId()
+            // The new legs — «Записано · Отменить» deletes the pair.
+            var created: [String] = []
 
             if let tx = editingTransaction, tx.transferGroupId != nil {
                 // Editing: update both sides of the transfer
@@ -428,7 +511,7 @@ struct TransferFormView: View {
                 // Creating new transfer
                 let groupId = UUID().uuidString
 
-                _ = try await dataStore.addTransaction(CreateTransactionInput(
+                let outLeg = try await dataStore.addTransaction(CreateTransactionInput(
                     user_id: userId,
                     account_id: fromId,
                     amount: fromLeg.amountInAccount,
@@ -444,7 +527,8 @@ struct TransferFormView: View {
                     merchant_name: nil,
                     transfer_group_id: groupId
                 ))
-                _ = try await dataStore.addTransaction(CreateTransactionInput(
+                created.append(outLeg.id)
+                let inLeg = try await dataStore.addTransaction(CreateTransactionInput(
                     user_id: userId,
                     account_id: toId,
                     amount: toLeg.amountInAccount,
@@ -460,9 +544,11 @@ struct TransferFormView: View {
                     merchant_name: nil,
                     transfer_group_id: groupId
                 ))
+                created.append(inLeg.id)
             }
             await onSave()
             HapticManager.success()
+            showSavedToast(created: created, amount: amountValue, from: fromAccount, to: toAccount)
             dismiss()
         } catch {
             HapticManager.error()
@@ -470,6 +556,24 @@ struct TransferFormView: View {
         }
 
         isLoading = false
+    }
+
+    /// «Записано: Тинькофф → Наличные 5 000 ₽ · Отменить» for a new
+    /// transfer, «Изменения сохранены» for an edit.
+    private func showSavedToast(created: [String], amount: Decimal, from: Account?, to: Account?) {
+        guard !created.isEmpty else {
+            UndoToastCenter.shared.showChangesSaved()
+            return
+        }
+        let title = [from?.name, to?.name].compactMap { $0 }.joined(separator: " → ")
+        UndoToastCenter.shared.showSaved(
+            label: UndoToastSchedule.label(
+                title: title.isEmpty ? String(localized: "transaction.transfer") : title,
+                amount: TransactionFormView.formatRawAmount(amount, currency: selectedCurrency)
+            ),
+            transactionIds: created,
+            dataStore: appViewModel.dataStore
+        )
     }
 
     /// Per-leg amount + foreign-currency fields, derived from the user's
@@ -569,6 +673,7 @@ struct TransferFormView: View {
             try await appViewModel.dataStore.updateTransaction(id: stored.id, input)
             await onSave()
             HapticManager.success()
+            UndoToastCenter.shared.showChangesSaved()
             dismiss()
         } catch {
             HapticManager.error()

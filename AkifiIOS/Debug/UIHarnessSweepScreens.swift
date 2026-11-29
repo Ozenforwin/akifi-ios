@@ -23,12 +23,36 @@ enum UIHarnessSweepScreen: String, CaseIterable {
     case transactionDetail, homeSearch, feedback
     // Assistant with a fixture conversation (and its sheets)
     case assistantChat, chatEnd, actionPreview, aiConsent
+    // Operations and forms (UX audit S2a): the active-filter chips, filters
+    // that match nothing, the «Удалено · Отменить» toast, the new-entry
+    // forms (`transferForm`: quick entry's hand-over, 5 000 typed).
+    case filterChips, filterEmpty, deleteToast, transactionForm, transferForm
 
     static var requested: UIHarnessSweepScreen? {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-AkifiUIHarnessSweep"),
               index + 1 < arguments.count else { return nil }
         return UIHarnessSweepScreen(rawValue: arguments[index + 1])
+    }
+
+    /// The filters the Transactions tab opens with on `filterChips` /
+    /// `filterEmpty`.
+    static var seededTransactionFilters: TransactionFilterState? {
+        guard UIHarness.isEnabled else { return nil }
+        var filters = TransactionFilterState()
+        switch requested {
+        case .filterChips:
+            filters.type = .expense
+            filters.period = .month
+            filters.categoryIds = ["demo-cat-3", "demo-cat-1"]
+            filters.accountIds = ["demo-acc-1"]
+        case .filterEmpty:
+            filters.type = .income
+            filters.categoryIds = ["demo-cat-3"]
+        default:
+            return nil
+        }
+        return filters
     }
 }
 
@@ -42,11 +66,13 @@ struct UIHarnessSweepScreenView: View {
     @State private var toast: String? = String(localized: "auth.error.network")
 
     // Filter sheet bindings
-    @State private var filterAccountIds: Set<String> = []
-    @State private var filterCategoryIds: Set<String> = ["demo-cat-3"]
-    @State private var filterDateFrom: Date?
-    @State private var filterDateTo: Date?
-    @State private var filterType: TransactionTypeFilter = .expense
+    @State private var filters: TransactionFilterState = {
+        var filters = TransactionFilterState()
+        filters.categoryIds = ["demo-cat-3"]
+        filters.type = .expense
+        filters.period = .week
+        return filters
+    }()
     @State private var categoryId: String? = "demo-cat-1"
     @State private var feedbackReason: FeedbackReason = .wrongData
     @State private var feedbackText = ""
@@ -75,8 +101,28 @@ struct UIHarnessSweepScreenView: View {
     @ViewBuilder
     private var content: some View {
         switch screen {
-        case .tabTransactions, .tabAssistant:
+        case .tabTransactions, .tabAssistant, .filterChips, .filterEmpty:
             tabs
+        case .deleteToast:
+            tabs.task {
+                // The toast stays up and nothing is sent: no timer.
+                UndoToastCenter.shared.runsTimer = false
+                try? await Task.sleep(for: .seconds(1.2))
+                if let tx = app.dataStore.transactions.first(where: { $0.type == .expense && !$0.isTransfer }) {
+                    UndoToastCenter.shared.deleteRow(tx, dataStore: app.dataStore, currencyManager: app.currencyManager)
+                }
+            }
+        case .transactionForm:
+            tabs.sheet(isPresented: $sheetShown) {
+                TransactionFormView(categories: app.dataStore.displayCategories, accounts: app.dataStore.accounts) {}
+            }
+        case .transferForm:
+            tabs.sheet(isPresented: $sheetShown) {
+                TransferFormView(
+                    accounts: app.dataStore.accounts,
+                    prefill: TransferFormPrefill(amount: 5000, fromAccountId: app.dataStore.accounts.last?.id)
+                ) {}
+            }
         case .onboardingCurrency:
             OnboardingStepReplica(step: 1)
         case .onboardingAccount:
@@ -128,11 +174,7 @@ struct UIHarnessSweepScreenView: View {
                 TransactionFilterSheet(
                     accounts: app.dataStore.accounts,
                     categories: app.dataStore.displayCategories,
-                    selectedAccountIds: $filterAccountIds,
-                    selectedCategoryIds: $filterCategoryIds,
-                    dateFrom: $filterDateFrom,
-                    dateTo: $filterDateTo,
-                    selectedType: $filterType
+                    filters: $filters
                 )
                 .presentationDetents([.fraction(0.75), .large])
             }

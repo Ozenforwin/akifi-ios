@@ -442,44 +442,96 @@ extension View {
     /// fights the scroll and closes on any touch. (A hand-made swipe did
     /// both wrong, 2026-11-29.) No custom row background: the lift only
     /// happens to the system's own.
+    ///
+    /// A tappable row is a `Button`, so the system highlights it while it
+    /// is pressed (it used to be a tap gesture with no feedback). The row
+    /// sets its own colours, so the button's tint never shows.
+    ///
+    /// A full swipe deletes, as in Mail — `onDelete` must make the row go
+    /// at once and offer the undo (`UndoToastCenter.delete`).
     func transactionSectionRow(
         onTap: (() -> Void)? = nil,
         onEdit: (() -> Void)? = nil,
         onDelete: (() -> Void)? = nil
     ) -> some View {
-        self
-            .contentShape(Rectangle())
-            .onTapGesture { onTap?() }
-            .accessibilityAddTraits(onTap == nil ? [] : .isButton)
-            .listRowInsets(EdgeInsets())
-            .alignmentGuide(.listRowSeparatorLeading) { _ in TransactionGroupBackground.dividerInset }
-            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                if let onDelete {
-                    Button(role: .destructive) {
-                        HapticManager.medium()
-                        onDelete()
-                    } label: {
-                        Label(String(localized: "common.delete"), systemImage: "trash.fill")
-                    }
-                    .tint(.red)
+        Group {
+            if let onTap {
+                Button(action: onTap) {
+                    self.contentShape(Rectangle())
                 }
+                .foregroundStyle(.primary)
+            } else {
+                self.contentShape(Rectangle())
             }
-            .swipeActions(edge: .leading) {
-                if let onEdit {
-                    Button {
-                        HapticManager.light()
-                        onEdit()
-                    } label: {
-                        Label(String(localized: "common.edit"), systemImage: "pencil")
-                    }
-                    .tint(Color.accent)
+        }
+        .listRowInsets(EdgeInsets())
+        .alignmentGuide(.listRowSeparatorLeading) { _ in TransactionGroupBackground.dividerInset }
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            if let onDelete {
+                Button(role: .destructive) {
+                    HapticManager.medium()
+                    onDelete()
+                } label: {
+                    Label(String(localized: "common.delete"), systemImage: "trash.fill")
                 }
+                .tint(.red)
             }
+        }
+        .swipeActions(edge: .leading) {
+            if let onEdit {
+                Button {
+                    HapticManager.light()
+                    onEdit()
+                } label: {
+                    Label(String(localized: "common.edit"), systemImage: "pencil")
+                }
+                .tint(Color.accent)
+            }
+        }
     }
 
     /// A day heading as the header of its `Section`.
     func transactionSectionHeader() -> some View {
         self.listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 6, trailing: 4))
+    }
+}
+
+// MARK: - Delete with undo
+
+extension TransactionRowView {
+    /// «Кафе 300 ₽» — the row in the «Удалено · Отменить» toast: its note,
+    /// else its category (a transfer: «Перевод»), and the amount as the
+    /// list shows it.
+    @MainActor
+    static func undoLabel(for tx: Transaction, category: Category?, dataStore: DataStore, currencyManager cm: CurrencyManager) -> String {
+        let note = tx.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let title: String
+        if tx.isTransfer {
+            title = String(localized: "transaction.transfer")
+        } else if !note.isEmpty {
+            title = note
+        } else {
+            title = category?.name ?? String(localized: "transaction.noCategory")
+        }
+        let amount = cm.formatInCurrency(displayValue(of: tx, dataStore: dataStore, currencyManager: cm), currency: cm.selectedCurrency)
+        return UndoToastSchedule.label(title: title, amount: amount)
+    }
+}
+
+extension UndoToastCenter {
+    /// A list's swipe-delete: the row goes at once, «Удалено · Отменить»
+    /// shows, the server delete follows when the toast is gone.
+    func deleteRow(_ transaction: Transaction, dataStore: DataStore, currencyManager: CurrencyManager) {
+        delete(
+            transaction,
+            label: TransactionRowView.undoLabel(
+                for: transaction,
+                category: dataStore.category(for: transaction),
+                dataStore: dataStore,
+                currencyManager: currencyManager
+            ),
+            dataStore: dataStore
+        )
     }
 }
 

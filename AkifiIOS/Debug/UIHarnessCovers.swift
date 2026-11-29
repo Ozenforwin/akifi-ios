@@ -252,6 +252,14 @@ struct UIHarnessCoverScreenView: View {
         case .payments:
             NavigationStack { PendingPaymentsView(showsClose: true) }
                 .onAppear { Self.seedPayments() }
+                .task {
+                    // `-AkifiUIHarnessToast`: the saved toast over the inbox,
+                    // as after «Записать» (no session here to really save).
+                    guard ProcessInfo.processInfo.arguments.contains("-AkifiUIHarnessToast") else { return }
+                    UndoToastCenter.shared.runsTimer = false
+                    try? await Task.sleep(for: .seconds(1))
+                    UndoToastCenter.shared.showSaved(label: "Coffee 300 ₽", transactionIds: ["harness"], dataStore: app.dataStore)
+                }
         case .paymentsHome:
             MainTabView()
                 .onAppear { Self.seedPayments() }

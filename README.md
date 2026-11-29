@@ -148,6 +148,12 @@ AkifiIOS/
 │   ├── DateFormatters.swift          # Кэш статических DateFormatter (перестраиваются при смене языка)
 │   ├── AppLanguage.swift             # Язык приложения без перезапуска: bootstrap, apply, String(localized:) через bundle языка
 │   ├── TransactionDayGrouping.swift  # Операции по дням: группы, «Сегодня / Вчера / ср, 25 нояб.», итог дня, скрытие ног автоперевода
+│   ├── UndoToastSchedule.swift       # Правила тоста «Записано / Удалено · Отменить»: удаление откладывается до ухода тоста (как в Почте), отмена — без пересоздания (тесты UndoToastTests)
+│   ├── UndoToastCenter.swift         # Один тост на всё приложение: сохранения форм, быстрого ввода, чека, Apple Pay и свайп-удаления; фон → отложенные удаления уходят сразу
+│   ├── TransactionFilterState.swift  # Фильтры «Операций» (применяются сразу, пресет периода хранится как пресет, чипы с ✕)
+│   ├── TransferFormPrefill.swift     # «Перевод» из быстрого ввода: сумма и счёт; FormAccountDefaults — новая форма открывается на основном счёте
+│   ├── CalculatorDisplay.swift       # Разряды в сумме клавиатуры и полей («412 350»)
+│   ├── FormDiscardGuard.swift        # Когда закрытие формы спрашивает «Отменить изменения?»
 │   ├── NetworkMonitor.swift          # Мониторинг подключения к сети
 │   ├── OfflineQueue.swift            # Очередь операций при отсутствии сети
 │   ├── PersistenceManager.swift      # Локальное хранение (JSON encode/decode)
@@ -311,15 +317,15 @@ AkifiIOS/
 │   ├── QuickEntry/                    # 1.6.0 быстрый ввод — шторка поверх «+» (тесты QuickEntrySheetTests)
 │   │   ├── QuickEntrySheet.swift      # Поле «сумма + слова», чипы категорий/счёта/даты, «Повторить», голос, «Сохранить»
 │   │   ├── QuickEntrySheetModel.swift # Состояние шторки: фраза + overrides → QuickEntryEngine.draft, сохранение через QuickEntrySubmitter
-│   │   ├── QuickEntryCoordinator.swift # Роутинг «+», QuickEntryInbox, тост «Записано · Отменить», «Подробнее» → форма
-│   │   └── QuickEntrySavedToast.swift # Стеклянный тост с отменой
+│   │   └── QuickEntryCoordinator.swift # Роутинг «+», QuickEntryInbox, тост «Записано · Отменить» (UndoToastCenter), «Подробнее» → форма, «Перевод» → форма перевода с суммой
 │   ├── Shared/
 │   │   ├── FABView.swift              # «+»: тап — быстрый ввод, удержание — меню (доход, расход, перевод, чек, долги)
 │   │   ├── FilterHeaderView.swift     # Переиспользуемые filter chips
 │   │   ├── SwipeableRow.swift         # Swipe-to-action строки
 │   │   ├── CachedAsyncImage.swift     # Image cache (NSCache + disk, 50 MB)
 │   │   ├── CurrencyText.swift         # Форматированный текст суммы
-│   │   ├── CalculatorKeyboardView.swift
+│   │   ├── CalculatorKeyboardView.swift # Клавиатура суммы: «OK» фиксирует выражение и сворачивает клавиатуру (FoldedAmountRow)
+│   │   ├── UndoToastView.swift        # Стеклянный тост «Записано / Удалено · Отменить»; undoToastHost() — для шторки, которая остаётся открытой
 │   │   ├── HorizontalSwipeGesture.swift # UIKit pan gesture для swipe
 │   │   ├── SubscriptionMatchBanner.swift # Баннер авто-привязки подписки
 │   │   ├── AppHeaderView.swift

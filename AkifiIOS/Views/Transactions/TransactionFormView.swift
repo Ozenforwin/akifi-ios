@@ -24,6 +24,9 @@ struct TransactionFormView: View {
     let accounts: [Account]
     let editingTransaction: Transaction?
     let onSave: () async -> Void
+    /// Extra work when «Отменить» in the saved toast takes the new row back
+    /// (an Apple Pay payment returns to its inbox) — see `onUndoSave`.
+    private var onUndo: (@MainActor () -> Void)?
 
     @State private var calculatorState = CalculatorState()
     @State private var description = ""
@@ -35,7 +38,13 @@ struct TransactionFormView: View {
     @State private var errorMessage: String?
     @State private var showCategoryPicker = false
     @AppStorage(CategoryLayout.storageKey) private var categoryLayout: CategoryLayout = .grid
+    /// The keypad; «OK» folds it into the amount row, a tap there opens it.
     @State private var showCalculator = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The values the form opened with (prefill / the edited row) — closing
+    /// asks first once they changed.
+    @State private var baseline: FormSnapshot?
+    @State private var showDiscardConfirm = false
     /// Entry currency + "the user picked it" (M4). Programmatic sync goes
     /// through `follow` / `load`; only the picker's setter calls
     /// `userSelected`.
@@ -130,14 +139,65 @@ struct TransactionFormView: View {
         // its own `accountId`, prefilled in `prefillIfEditing()`.
         // The matching currency is picked up automatically via the same
         // `prefillIfEditing()` path on `.onAppear`.
-        if let defaultAccountId, editingTransaction == nil,
-           accounts.contains(where: { $0.id == defaultAccountId }) {
-            _selectedAccountId = State(initialValue: defaultAccountId)
+        // Without one — the empty states, an Apple Pay payment with no
+        // known card — the primary account, never «Без счёта» (a new
+        // user's first operation used to land on no account at all).
+        if editingTransaction == nil {
+            _selectedAccountId = State(initialValue: FormAccountDefaults.accountId(
+                requested: defaultAccountId,
+                accounts: accounts.moneyAccounts
+            ))
         }
     }
 
     private var filteredCategories: [Category] {
         categories.filter { $0.type.rawValue == selectedType.rawValue || selectedType == .transfer }
+    }
+
+    /// `action` runs when the saved toast's «Отменить» deletes the new row.
+    func onUndoSave(_ action: @escaping @MainActor () -> Void) -> TransactionFormView {
+        var form = self
+        form.onUndo = action
+        return form
+    }
+
+    // MARK: - Unsaved changes
+
+    /// What the user can change in the form.
+    private struct FormSnapshot: Equatable {
+        var amount: Decimal?
+        var currency: CurrencyCode
+        var type: TransactionType
+        var categoryId: String?
+        var accountId: String?
+        var paymentSourceId: String?
+        var description: String
+        var date: Date
+        var personalDebtOn: Bool
+        var personalDebtMemberId: String?
+    }
+
+    private var snapshot: FormSnapshot {
+        FormSnapshot(
+            amount: calculatorState.getResult(),
+            currency: selectedCurrency,
+            type: selectedType,
+            categoryId: selectedCategoryId,
+            accountId: selectedAccountId,
+            paymentSourceId: selectedPaymentSourceId,
+            description: description,
+            date: date,
+            personalDebtOn: personalDebtOn,
+            personalDebtMemberId: personalDebtMemberId
+        )
+    }
+
+    private var isDirty: Bool {
+        FormDiscardGuard.isDirty(baseline: baseline, current: snapshot)
+    }
+
+    private func setKeypadShown(_ shown: Bool) {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { showCalculator = shown }
     }
 
     // MARK: - Payment-source helpers
@@ -452,16 +512,36 @@ struct TransactionFormView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "common.cancel")) { dismiss() }
+                    Button(String(localized: "common.cancel")) {
+                        if isDirty { showDiscardConfirm = true } else { dismiss() }
+                    }
+                    .confirmationDialog(
+                        String(localized: "form.discard.title"),
+                        isPresented: $showDiscardConfirm,
+                        titleVisibility: .visible
+                    ) {
+                        Button(String(localized: "form.discard.confirm"), role: .destructive) { dismiss() }
+                        Button(String(localized: "form.discard.keepEditing"), role: .cancel) {}
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isEditing ? String(localized: "common.update") : String(localized: "common.save")) {
+                    // «Сохранить» for an edit too — «Обновить» read as
+                    // "refresh the data".
+                    Button(String(localized: "common.save")) {
                         Task { await save() }
                     }
                     .disabled(calculatorState.getResult() == nil || isLoading || isLockedToPayer)
                 }
             }
-            .onAppear { prefillIfEditing() }
+            // A swipe down no longer throws away what was typed.
+            .interactiveDismissDisabled(isDirty)
+            .onAppear {
+                // Once: a sheet re-appearing (category picker closed) must
+                // not reset the opening values.
+                guard baseline == nil else { return }
+                prefillIfEditing()
+                baseline = snapshot
+            }
             .onChange(of: selectedPaymentSourceId) { _, newValue in
                 // First time the user explicitly picks a source counts as
                 // "onboarded" — no need to keep nagging. `nil` = "this account"
@@ -475,7 +555,8 @@ struct TransactionFormView: View {
                 isPresented: $showLargeExpenseAlert,
                 presenting: largeExpenseDecision
             ) { _ in
-                Button(String(localized: "transaction.confirmLargeExpense.confirm"), role: .destructive) {
+                // Not `.destructive`: a red «Сохранить» read as «Удалить».
+                Button(String(localized: "transaction.confirmLargeExpense.confirm")) {
                     Task { await performSave() }
                 }
                 Button(String(localized: "transaction.confirmLargeExpense.cancel"), role: .cancel) {
@@ -544,11 +625,14 @@ struct TransactionFormView: View {
                     dismissOnboarding()
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.caption2.weight(.bold))
                         .foregroundStyle(.secondary)
                         .padding(6)
                         .background(Color(.tertiarySystemGroupedBackground))
                         .clipShape(Circle())
+                        // The small circle stays; the tap area is 44 pt.
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(String(localized: "tx.paymentSource.onboarding.dismiss"))
@@ -628,7 +712,11 @@ struct TransactionFormView: View {
     @ViewBuilder
     private var amountSectionContent: some View {
         VStack(spacing: 12) {
-            CalculatorKeyboardView(state: calculatorState)
+            if showCalculator {
+                CalculatorKeyboardView(state: calculatorState) { _ in setKeypadShown(false) }
+            } else {
+                FoldedAmountRow(text: calculatorState.displayValue) { setKeypadShown(true) }
+            }
 
             HStack(spacing: 8) {
                 Spacer()
@@ -1012,6 +1100,8 @@ struct TransactionFormView: View {
             // `dataStore.profile?.id` can be stale right after sign-in or
             // token refresh, and mismatch → RLS violation on INSERT.
             let userId = try await SupabaseManager.shared.currentUserId()
+            // The new row — «Записано · Отменить» deletes it.
+            var created: Transaction?
             if let tx = editingTransaction {
                 // Determine whether the payment source has changed relative
                 // to what the DB row currently stores. The picker emits nil
@@ -1174,7 +1264,7 @@ struct TransactionFormView: View {
                     source_currency: source.currency,
                     personal_debt_user_id: resolvedPersonalMark
                 )
-                _ = try await appViewModel.dataStore.addTransaction(input)
+                created = try await appViewModel.dataStore.addTransaction(input)
                 // No auto-upsert of payment-source defaults — managed
                 // explicitly via Settings → Payment defaults to avoid
                 // the "removed it in Settings but it keeps coming back"
@@ -1182,6 +1272,21 @@ struct TransactionFormView: View {
             }
             HapticManager.success()
             await onSave()
+            // The same feedback as quick entry: «Записано · Отменить» for a
+            // new row, «Изменения сохранены» for an edit.
+            if let created {
+                UndoToastCenter.shared.showSaved(
+                    label: UndoToastSchedule.label(
+                        title: savedTitle,
+                        amount: Self.formatRawAmount(amountValue, currency: selectedCurrency)
+                    ),
+                    transactionIds: [created.id],
+                    dataStore: appViewModel.dataStore,
+                    onUndo: onUndo
+                )
+            } else {
+                UndoToastCenter.shared.showChangesSaved()
+            }
             dismiss()
         } catch {
             HapticManager.error()
@@ -1189,6 +1294,15 @@ struct TransactionFormView: View {
         }
 
         isLoading = false
+    }
+
+    /// The toast's name for the saved row, as quick entry names it: the
+    /// description, else the category, else the type.
+    private var savedTitle: String {
+        let note = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !note.isEmpty { return note }
+        if let id = selectedCategoryId, let category = categories.first(where: { $0.id == id }) { return category.name }
+        return selectedType == .income ? String(localized: "common.income") : String(localized: "common.expense")
     }
 
     /// The payment source to record, or nil for a plain expense: only what
