@@ -574,7 +574,7 @@ struct MainTabView: View {
             // Отменить» toast of the first entry (and any sheet) is gone —
             // it used to cover the undo a second after the save.
             while !TourIntroTiming.canPresent(
-                toastVisible: quickEntry.toast != nil,
+                toastVisible: UndoToastCenter.shared.current != nil,
                 sheetPresented: quickEntry.presented != nil || activeSheet != nil
             ) {
                 try? await Task.sleep(for: .milliseconds(400))
