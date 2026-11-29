@@ -86,6 +86,10 @@ enum UIHarness {
                 QuickEntryInbox.shared.submit(request)
             }
         }
+        // Receipt scanner states (UIHarnessReceipt.swift).
+        if UIHarnessReceipt.isRequested {
+            store.allAccounts = UIHarnessReceipt.accounts
+        }
         if UIHarnessWidgets.isEnabled {
             UIHarnessWidgets.install(in: store, currencyManager: app.currencyManager)
         }
