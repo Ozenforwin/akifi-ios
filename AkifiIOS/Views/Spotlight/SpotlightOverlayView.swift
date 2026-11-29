@@ -8,51 +8,66 @@ struct SpotlightOverlayView: View {
 
     var body: some View {
         if manager.isActive, let step = manager.currentStep {
-            ZStack {
-                // Dimmed background with cutout
-                dimOverlay(step: step)
+            // The overlay's own size, not `UIScreen.main.bounds` (wrong in
+            // split view / Stage Manager, deprecated). It ignores the safe
+            // area, so its space is the window's — the targets report
+            // global frames.
+            GeometryReader { proxy in
+                ZStack {
+                    // Dimmed background with cutout
+                    dimOverlay(step: step)
 
-                // A ring in the app's colour around what the step is about.
-                if let frame = manager.currentFrame {
-                    RoundedRectangle(cornerRadius: step.cornerRadius + 3, style: .continuous)
-                        .strokeBorder(Color.accent, lineWidth: 3)
-                        .frame(width: frame.width + step.padding * 2 + 6, height: frame.height + step.padding * 2 + 6)
-                        .position(x: frame.midX, y: frame.midY)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
+                    // A ring in the app's colour around what the step is about.
+                    if let frame = manager.currentFrame {
+                        RoundedRectangle(cornerRadius: step.cornerRadius + 3, style: .continuous)
+                            .strokeBorder(Color.accent, lineWidth: 3)
+                            .frame(width: frame.width + step.padding * 2 + 6, height: frame.height + step.padding * 2 + 6)
+                            .position(x: frame.midX, y: frame.midY)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
 
-                // Tooltip
-                if let frame = manager.currentFrame {
-                    tooltipView(step: step, frame: frame)
-                        .transition(.opacity)
+                    // Tooltip
+                    if let frame = manager.currentFrame {
+                        tooltipView(step: step, frame: frame, screen: proxy.size)
+                            .transition(.opacity)
+                    }
                 }
             }
             .ignoresSafeArea()
+            // VoiceOver stays inside the tour (its card) instead of
+            // wandering into the dimmed app behind it.
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isModal)
             .animation(.easeInOut(duration: 0.35), value: manager.currentStepIndex)
         }
     }
 
     // MARK: - Dim + Cutout
 
+    /// Blocks the app behind the tour. A tap moves on only when it lands on
+    /// the highlighted element — a stray tap anywhere used to skip a step
+    /// before it was read. The card's buttons move on, too.
     @ViewBuilder
     private func dimOverlay(step: SpotlightStep) -> some View {
         if let frame = manager.currentFrame {
+            let cutout = frame.insetBy(dx: -step.padding, dy: -step.padding)
             Color.black.opacity(0.65)
                 .reverseMask {
                     RoundedRectangle(cornerRadius: step.cornerRadius, style: .continuous)
-                        .frame(
-                            width: frame.width + step.padding * 2,
-                            height: frame.height + step.padding * 2
-                        )
-                        .position(x: frame.midX, y: frame.midY)
+                        .frame(width: cutout.width, height: cutout.height)
+                        .position(x: cutout.midX, y: cutout.midY)
                 }
-                .allowsHitTesting(true)
-                .onTapGesture { advance() }
+                .contentShape(Rectangle())
+                .onTapGesture(coordinateSpace: .global) { location in
+                    if cutout.contains(location) { advance() }
+                }
+                .accessibilityHidden(true)
         } else {
             Color.black.opacity(0.65)
-                .allowsHitTesting(true)
-                .onTapGesture { advance() }
+                .contentShape(Rectangle())
+                .onTapGesture {}
+                .accessibilityHidden(true)
         }
     }
 
@@ -64,8 +79,7 @@ struct SpotlightOverlayView: View {
 
     // MARK: - Tooltip
 
-    private func tooltipView(step: SpotlightStep, frame: CGRect) -> some View {
-        let screen = UIScreen.main.bounds
+    private func tooltipView(step: SpotlightStep, frame: CGRect, screen: CGSize) -> some View {
         let width = min(screen.width - 32, SpotlightTooltipLayout.maxWidth)
         let isLast = manager.currentStepIndex == manager.totalSteps - 1
 

@@ -1,18 +1,27 @@
 import SwiftUI
 import UIKit
 
+/// «Забыли пароль?» (2026-11-29 redesign): Аки thinking over the welcome
+/// backdrop, the address the user already typed on the sign-in form, then
+/// «check your inbox» with Аки happy and an envelope bobbing.
 struct ForgotPasswordView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @Environment(\.dismiss) private var dismiss
 
-    @State private var email = ""
+    @State private var email: String
     @State private var emailError: String?
     @State private var hasInteracted = false
     @State private var isLoading = false
     @State private var isSent = false
     @State private var errorMessage: String?
     @State private var resendCountdown = 0
-    @ScaledMetric(relativeTo: .largeTitle) private var iconSize: CGFloat = 50
+    @FocusState private var focus: AuthField?
+
+    /// `initialEmail`: what the sign-in form holds — retyping it was the
+    /// first thing everyone had to do here.
+    init(initialEmail: String = "") {
+        _email = State(initialValue: initialEmail.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
 
     private var isEmailValid: Bool {
         EmailValidator.isValid(email)
@@ -21,18 +30,19 @@ struct ForgotPasswordView: View {
     var body: some View {
         @Bindable var auth = appViewModel.authManager
         NavigationStack {
-            VStack(spacing: 24) {
-                if isSent {
-                    sentView
-                } else {
-                    inputView
+            ScrollView {
+                VStack(spacing: 24) {
+                    if isSent {
+                        sentView
+                    } else {
+                        inputView
+                    }
                 }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 8)
             }
-            .padding(24)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            // The field is a content card on the grouped background (1.6).
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle(String(localized: "auth.resetPassword"))
+            .scrollDismissesKeyboard(.interactively)
+            .authSheetBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -49,23 +59,12 @@ struct ForgotPasswordView: View {
 
     private var inputView: some View {
         VStack(spacing: 24) {
-            Spacer()
-
-            VStack(spacing: 12) {
-                Image(systemName: "lock.rotation")
-                    .font(.system(size: iconSize))
-                    .foregroundStyle(Color.accent)
-                    .accessibilityHidden(true)
-
-                Text(String(localized: "auth.resetPassword.title"))
-                    .font(.title2.bold())
-                    .multilineTextAlignment(.center)
-                    .accessibilityAddTraits(.isHeader)
-
-                Text(String(localized: "auth.resetPassword.subtitle"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+            AuthScreenHeader(
+                mood: .calm,
+                title: String(localized: "auth.resetPassword.title"),
+                subtitle: String(localized: "auth.resetPassword.subtitle")
+            ) {
+                AkiBadge(systemImage: "questionmark")
             }
 
             AuthTextField(
@@ -75,7 +74,11 @@ struct ForgotPasswordView: View {
                 keyboardType: .emailAddress,
                 textContentType: .emailAddress,
                 errorMessage: hasInteracted ? emailError : nil,
-                isValid: hasInteracted && emailError == nil && !email.isEmpty ? true : nil
+                isValid: hasInteracted && emailError == nil && !email.isEmpty ? true : nil,
+                submitLabel: .send,
+                onSubmit: { Task { await sendResetLink() } },
+                focus: $focus,
+                field: .email
             )
             .onChange(of: email) {
                 hasInteracted = true
@@ -95,8 +98,7 @@ struct ForgotPasswordView: View {
             ) {
                 Task { await sendResetLink() }
             }
-
-            Spacer()
+            .buttonBorderShape(.capsule)
         }
     }
 
@@ -104,45 +106,24 @@ struct ForgotPasswordView: View {
 
     private var sentView: some View {
         VStack(spacing: 20) {
-            Spacer()
-
-            VStack(spacing: 12) {
-                Image(systemName: "envelope.badge.shield.half.filled")
-                    .font(.system(size: iconSize))
-                    .foregroundStyle(Color.accent)
-                    .accessibilityHidden(true)
-
-                Text(String(localized: "auth.checkInbox"))
-                    .font(.title2.bold())
-                    .accessibilityAddTraits(.isHeader)
-
-                Text(String(localized: "auth.resetPassword.sentTo.\(email)"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-
-                // The link opens the app's new-password screen (A1) — only
-                // on the device that asked for it (PKCE).
-                Text(String(localized: "auth.resetPassword.sameDeviceHint"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+            AuthScreenHeader(
+                mood: .happy,
+                title: String(localized: "auth.checkInbox"),
+                subtitle: String(localized: "auth.resetPassword.sentTo.\(email)")
+            ) {
+                AkiBadge(systemImage: "envelope.fill", bobs: true)
             }
 
+            // The link opens the app's new-password screen (A1) — only
+            // on the device that asked for it (PKCE).
+            Text(String(localized: "auth.resetPassword.sameDeviceHint"))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
             VStack(spacing: 12) {
-                // Open email app
-                if let mailURL = URL(string: "message://"), UIApplication.shared.canOpenURL(mailURL) {
-                    Button {
-                        UIApplication.shared.open(mailURL)
-                    } label: {
-                        Label(String(localized: "auth.openEmailApp"), systemImage: "envelope.open")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.akifiPrimary)
-                    .controlSize(.large)
-                }
+                OpenMailButton()
 
                 // Resend button
                 Button {
@@ -154,7 +135,7 @@ struct ForgotPasswordView: View {
                             .foregroundStyle(.secondary)
                     } else {
                         Text(String(localized: "auth.resend"))
-                            .font(.subheadline)
+                            .font(.subheadline.weight(.medium))
                             .foregroundStyle(Color.accent)
                     }
                 }
@@ -171,8 +152,6 @@ struct ForgotPasswordView: View {
                 .foregroundStyle(.secondary)
                 .frame(minHeight: 44)
             }
-
-            Spacer()
         }
     }
 
@@ -180,14 +159,15 @@ struct ForgotPasswordView: View {
 
     private func sendResetLink() async {
         hasInteracted = true
-        guard isEmailValid else { return }
+        guard isEmailValid, !isLoading else { return }
 
         isLoading = true
         errorMessage = nil
 
         do {
             try await appViewModel.authManager.resetPassword(email: email)
-            withAnimation { isSent = true }
+            HapticManager.success()
+            withAnimation(WelcomeMotion.spring) { isSent = true }
             startCountdown()
         } catch {
             errorMessage = AuthErrorMapper.message(for: error)
@@ -204,5 +184,25 @@ struct ForgotPasswordView: View {
                 resendCountdown -= 1
             }
         }
+    }
+}
+
+/// «Открыть почту» — opens the Mail app. No `canOpenURL` check: without
+/// the scheme in `LSApplicationQueriesSchemes` it always answered «no»,
+/// so the button never appeared; opening the URL needs no declaration.
+struct OpenMailButton: View {
+    static let mailURL = URL(string: "message://")!
+
+    var body: some View {
+        Button {
+            UIApplication.shared.open(Self.mailURL)
+        } label: {
+            Label(String(localized: "auth.openEmailApp"), systemImage: "envelope.open")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.akifiPrimary)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
     }
 }

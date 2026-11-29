@@ -15,7 +15,9 @@ enum UIHarnessSweepScreen: String, CaseIterable {
     // Auth / onboarding (signed-out roots and their sheets)
     case login, emailAuth, emailPending, forgotPassword, migration, newPassword
     case errorToast, onboarding, splash
-    case onboardingCurrency, onboardingAccount, onboardingFeatures, onboardingNotifications, onboardingDone
+    // The onboarding's steps (UIHarnessOnboarding.swift)
+    case onboardingWaiting, onboardingCurrency, onboardingAccount, onboardingAccountTyping, onboardingAccountCreated
+    case onboardingExpense, onboardingExpenseTyping, onboardingExpenseTyped, onboardingCelebrate
     // Tab roots
     case tabTransactions, tabAssistant
     // Sheets over the signed-in tabs
@@ -125,16 +127,9 @@ struct UIHarnessSweepScreenView: View {
                     prefill: TransferFormPrefill(amount: 5000, fromAccountId: app.dataStore.accounts.last?.id)
                 ) {}
             }
-        case .onboardingCurrency:
-            OnboardingStepReplica(step: 1)
-        case .onboardingAccount:
-            OnboardingStepReplica(step: 2)
-        case .onboardingFeatures:
-            OnboardingStepReplica(step: 3)
-        case .onboardingNotifications:
-            OnboardingStepReplica(step: 4)
-        case .onboardingDone:
-            OnboardingStepReplica(step: 5)
+        case .onboarding, .onboardingWaiting, .onboardingCurrency, .onboardingAccount, .onboardingAccountTyping, .onboardingAccountCreated,
+             .onboardingExpense, .onboardingExpenseTyping, .onboardingExpenseTyped, .onboardingCelebrate:
+            UIHarnessOnboardingScreen(screen: screen)
         case .chatEnd:
             UIHarnessAssistantHost(prepare: { _ in })
                 .task {
@@ -155,8 +150,6 @@ struct UIHarnessSweepScreenView: View {
             NewPasswordView()
         case .errorToast:
             LoginView().errorToast($toast)
-        case .onboarding:
-            OnboardingView()
         case .splash:
             SplashView()
         case .invite:
@@ -231,39 +224,6 @@ struct UIHarnessSweepScreenView: View {
         case .aiSettings:
             UIHarnessAISettings()
         }
-    }
-}
-
-/// One onboarding step inside the same chrome as `OnboardingView` (its
-/// page index is private state; the steps themselves are the real views).
-private struct OnboardingStepReplica: View {
-    let step: Int
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                ForEach(0..<6) { index in
-                    Circle()
-                        .fill(index <= step ? Color.accent : Color(.systemFill))
-                        .frame(width: 8, height: 8)
-                }
-            }
-            .padding(.top, 20)
-
-            Group {
-                switch step {
-                case 1: CurrencyStepView {}
-                case 2: AccountStepView {}
-                case 3: FeaturesStepView {}
-                case 4: NotificationsStepView {}
-                default: CompletionStepView {}
-                }
-            }
-            .fitsOrScrolls()
-            .frame(maxHeight: .infinity)
-        }
-        .background(Color(.systemGroupedBackground).ignoresSafeArea())
-        .tint(Color.accent)
     }
 }
 
@@ -374,8 +334,7 @@ private struct EmailPendingReplica: View {
                 )
                 .padding(24)
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle(String(localized: "auth.signUp"))
+            .authSheetBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

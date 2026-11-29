@@ -26,13 +26,23 @@ final class CurrencyManager {
         decimalFormatter = NumberFormatter()
         wholeFormatter = NumberFormatter()
 
+        // Nothing saved yet: the region's currency for a new install,
+        // roubles for one that has been used (`DefaultCurrency.initial`).
+        let fallback = DefaultCurrency.initial(
+            completedOnboardingBefore: UserDefaults.standard.bool(forKey: "onboarding_completed"),
+            locale: .current
+        )
         if let saved = UserDefaults.standard.string(forKey: "selected_currency"),
            let code = Currency(code: saved) {
             selectedCurrency = code
+        } else {
+            selectedCurrency = fallback
         }
         if let savedData = UserDefaults.standard.string(forKey: "data_currency"),
            let code = Currency(code: savedData) {
             dataCurrency = code
+        } else {
+            dataCurrency = fallback
         }
         resetFormatters()
     }

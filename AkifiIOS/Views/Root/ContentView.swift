@@ -59,8 +59,11 @@ struct ContentView: View {
             // `initialize()` returns as soon as the disk cache is on screen
             // (P3) — the network refresh continues behind the UI. Without a
             // cache (first launch) it waits for the network.
+            // No fixed minimum: with the cache on disk the UI is ready in
+            // milliseconds, and holding a 1.5 s splash on every cold start
+            // only made the app feel slow. The splash's logo fades in from
+            // nothing, so a fast start never flashes it.
             let initTask = Task { await appViewModel.initialize() }
-            try? await Task.sleep(for: .seconds(1.5))
             // The splash must never be held hostage by the network: if
             // init is still running after 12 s (offline cold start with an
             // expired token stacks SDK retries), show the UI — cached data
@@ -75,7 +78,7 @@ struct ContentView: View {
                     await appViewModel.loadAfterAuth()
                 }
             }
-            withAnimation(.easeOut(duration: 0.4)) {
+            withAnimation(.easeOut(duration: 0.3)) {
                 showSplash = false
             }
             // Once the background refresh has fresh subscriptions, reconcile
@@ -567,6 +570,16 @@ struct MainTabView: View {
     private func startSpotlight(after delay: Duration) {
         Task { @MainActor in
             try? await Task.sleep(for: delay)
+            // The invitation dims the screen: it waits until the «Записано ·
+            // Отменить» toast of the first entry (and any sheet) is gone —
+            // it used to cover the undo a second after the save.
+            while !TourIntroTiming.canPresent(
+                toastVisible: quickEntry.toast != nil,
+                sheetPresented: quickEntry.presented != nil || activeSheet != nil
+            ) {
+                try? await Task.sleep(for: .milliseconds(400))
+                if Task.isCancelled { return }
+            }
             guard selectedTab != .assistant else {
                 spotlightStartPending = true
                 return
