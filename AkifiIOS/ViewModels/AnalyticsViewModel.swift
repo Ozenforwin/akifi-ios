@@ -113,10 +113,14 @@ final class AnalyticsViewModel {
 
     /// Buckets non-transfer income / expense by `period` (see
     /// `AnalyticsPeriod.init(_: WidgetPeriod)`), oldest bucket first.
+    ///
+    /// `role` says how a row counts (Settings → «Итоги»); by default a plain
+    /// income / expense counts and a transfer leg doesn't.
     static func cashflowData(
         from transactions: [Transaction],
         period: AnalyticsPeriod,
-        dataStore: DataStore
+        dataStore: DataStore,
+        role: (Transaction) -> TotalsRole? = { $0.isTransfer ? nil : ($0.type == .income ? .income : .expense) }
     ) -> [CashflowPoint] {
         let calendar = Calendar.current
         let dateFormatter = AppDateFormatters.isoDate
@@ -133,7 +137,7 @@ final class AnalyticsViewModel {
             : dayLabelFormatter
 
         for tx in transactions {
-            guard !tx.isTransfer else { continue }
+            guard let counted = role(tx) else { continue }
             let bucket: Date?
             if let cached = bucketByDay[tx.date] {
                 bucket = cached
@@ -153,11 +157,11 @@ final class AnalyticsViewModel {
             guard let bucket else { continue }
 
             var entry = grouped[bucket, default: (income: .zero, expense: .zero)]
-            let amount = dataStore.amountInBaseDisplay(tx)
-            if tx.type == .income {
-                entry.income += amount
-            } else if tx.type == .expense {
-                entry.expense += amount
+            // A legacy one-row transfer carries its direction in the sign.
+            let amount = abs(dataStore.amountInBaseDisplay(tx))
+            switch counted.direction {
+            case .income: entry.income += amount
+            case .expense: entry.expense += amount
             }
             grouped[bucket] = entry
         }

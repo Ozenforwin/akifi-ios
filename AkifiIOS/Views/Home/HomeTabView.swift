@@ -59,6 +59,8 @@ struct HomeTabView: View {
         (dataStore.profile?.id ?? "") + "|" + dataStore.accounts.map(\.id).sorted().joined(separator: ",")
     }
 
+    @State private var showsPinnedAccount = false
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -69,18 +71,10 @@ struct HomeTabView: View {
                     // 1. Account Carousel
                     accountSection
 
-                    // 1b. Shared account detail shortcut (surfaces settlement card)
-                    if !isNewUser, let acc = selectedAccount, isSharedAccount(acc) {
-                        NavigationLink(destination: SharedAccountDetailView(account: acc)) {
-                            SharedAccountShortcutCard(account: acc)
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    // 1c. «Долги» — people, never part of the account totals.
+                    // 1b. Shortcuts: the shared account's overview, «Долги»,
+                    //     new Apple Pay payments — pills, not cards.
                     if !isNewUser {
-                        DebtsHomeEntry()
-                            .spotlight(.debtsCard)
+                        HomeQuickActions(sharedAccount: selectedAccount.flatMap { isSharedAccount($0) ? $0 : nil })
                     }
 
                     // 2. Streak
@@ -125,6 +119,26 @@ struct HomeTabView: View {
             // The system insets content for the tab bar; this is only the
             // room the floating «+» needs so the last row can scroll clear.
             .contentMargins(.bottom, AkifiChrome.floatingButtonClearance, for: .scrollContent)
+            // Once the account card has scrolled away, its name and balance
+            // stay pinned under the title (Vladimir, 2026-11-29). An overlay,
+            // not a safe-area inset: the content must not jump when it shows.
+            .scrollIndicators(.hidden)
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                HomePinnedAccountBar.isPinned(offset: geometry.contentOffset.y + geometry.contentInsets.top)
+            } action: { _, pinned in
+                withAnimation(.snappy(duration: 0.3)) { showsPinnedAccount = pinned }
+            }
+            .overlay(alignment: .top) {
+                if showsPinnedAccount, !isNewUser, let account = selectedAccount {
+                    HomePinnedAccountBar(account: account) {
+                        HapticManager.light()
+                        HomeScrollToTop.run()
+                    }
+                    .padding(.horizontal)
+                    .padding(.top, 6)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
             .background(Color(.systemGroupedBackground))
             .refreshable {
                 await dataStore.loadAll()
@@ -367,6 +381,7 @@ struct HomeTabView: View {
             RecentTransactionsView(
                 transactions: recentTransactionsForAccount,
                 categories: dataStore.categories,
+                scopeAccountId: selectedAccount?.id,
                 onEdit: { tx in editingTransaction = tx },
                 onDelete: { tx in
                     Task { await dataStore.deleteTransaction(tx) }

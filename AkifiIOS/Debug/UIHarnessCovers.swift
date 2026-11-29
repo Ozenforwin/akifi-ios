@@ -33,6 +33,11 @@ enum UIHarnessCoverScreen: String, CaseIterable {
     case tutorial, tourIntro
     /// Операции → «Обзор расходов».
     case reports
+    /// «Новые оплаты» with three sample Apple Pay payments; `paymentsHome`
+    /// shows Home with its card.
+    case payments, paymentsHome, applePaySetup
+    /// The iOS 27 steps on any simulator.
+    case applePaySetup27
 
     static var requested: UIHarnessCoverScreen? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -244,6 +249,23 @@ struct UIHarnessCoverScreenView: View {
             MainTabView()
         case .reports:
             NavigationStack { ReportsView() }
+        case .payments:
+            NavigationStack { PendingPaymentsView(showsClose: true) }
+                .onAppear { Self.seedPayments() }
+        case .paymentsHome:
+            MainTabView()
+                .onAppear { Self.seedPayments() }
+        case .applePaySetup, .applePaySetup27:
+            NavigationStack { ApplePaySetupView(guide: screen == .applePaySetup27 ? .triggerInShortcut : .automationTab) }
+                .task {
+                    // A List grows its content size as it lays out: scroll in steps.
+                    let offset = CGFloat(Double(UIHarnessCoverScreen.argument("-AkifiUIHarnessScroll") ?? "0") ?? 0)
+                    guard offset > 0 else { return }
+                    for _ in 0..<4 {
+                        try? await Task.sleep(for: .seconds(1))
+                        UIHarness.scrollVisibleList(by: offset)
+                    }
+                }
         case .tutorial:
             NavigationStack { TutorialView() }
                 .environment(Self.tutorialManager)
@@ -282,7 +304,64 @@ struct UIHarnessCoverScreenView: View {
             NavigationStack {
                 SharedAccountDetailView(account: UIHarnessCovers.sharedAccount)
             }
+            .onAppear { Self.seedSharedRows(app.dataStore) }
         }
+    }
+
+    /// The shared account's list: my rows and the partner's, an expense paid
+    /// from my card (its legs on both accounts), one typed in dong, one
+    /// waiting for the network — every kind of row at once.
+    private static func seedSharedRows(_ store: DataStore) {
+        guard !store.transactions.contains(where: { $0.id.hasPrefix("shared-") }) else { return }
+        let shared = UIHarnessCovers.sharedAccountId
+        let card = "demo-acc-1"
+        let cal = AppDateFormatters.localCalendar
+        func day(_ ago: Int) -> String {
+            AppDateFormatters.isoDate.string(from: cal.date(byAdding: .day, value: -ago, to: Date())!)
+        }
+        func at(_ ago: Int, _ hour: Int, _ minute: Int) -> String {
+            let d = cal.date(bySettingHour: hour, minute: minute, second: 0, of: cal.date(byAdding: .day, value: -ago, to: Date())!)!
+            return AppDateFormatters.utcTimestamp.string(from: d)
+        }
+        func row(_ id: String, user: String, account: String, cat: String?, note: String?, amount: Int64, type: TransactionType = .expense,
+                 ago: Int, h: Int, m: Int, group: String? = nil, source: String? = nil, auto: String? = nil,
+                 foreign: Decimal? = nil, ccy: String? = nil, status: String? = nil) -> Transaction {
+            Transaction(id: "shared-\(id)", userId: user, accountId: account, amount: amount, amountNative: amount, currency: "RUB",
+                        foreignAmount: foreign, foreignCurrency: ccy, description: note, categoryId: cat, type: type,
+                        date: day(ago), merchantName: nil, merchantFuzzy: nil, transferGroupId: group,
+                        paymentSourceAccountId: source, autoTransferGroupId: auto, status: status,
+                        createdAt: at(ago, h, m), updatedAt: nil)
+        }
+        store.profilesMap["partner"] = Profile(
+            id: "partner", email: nil, fullName: "Катя", avatarUrl: nil, defaultCurrency: "RUB",
+            telegramUserId: nil, telegramChatId: nil, telegramLinkedAt: nil, updatedAt: nil
+        )
+        store.transactions = [
+            row("1", user: "demo", account: shared, cat: "demo-cat-1", note: "Ужин", amount: 1_716_00, ago: 1, h: 21, m: 4,
+                source: card, auto: "auto-1", foreign: 485_000, ccy: "VND"),
+            row("1a", user: "demo", account: card, cat: nil, note: nil, amount: 1_716_00, ago: 1, h: 21, m: 4, group: "g-1", auto: "auto-1"),
+            row("1b", user: "demo", account: shared, cat: nil, note: nil, amount: 1_716_00, type: .income, ago: 1, h: 21, m: 4, group: "g-1", auto: "auto-1"),
+            row("2", user: "partner", account: shared, cat: "demo-cat-1", note: "Продукты на неделю", amount: 922_00, ago: 1, h: 15, m: 55, source: "partner-card"),
+            row("3", user: "partner", account: shared, cat: "demo-cat-3", note: nil, amount: 257_00, ago: 1, h: 15, m: 55, source: "partner-card"),
+            row("4", user: "demo", account: shared, cat: "demo-cat-2", note: "Такси из аэропорта", amount: 477_00, ago: 2, h: 15, m: 4, source: card),
+            row("5", user: "demo", account: shared, cat: "demo-cat-3", note: "Кофе", amount: 250_00, ago: 0, h: 8, m: 12, source: card, status: "pending"),
+            row("6", user: "partner", account: shared, cat: "demo-cat-4", note: "Кино", amount: 1_388_00, ago: 9, h: 18, m: 52, source: "partner-card"),
+        ] + store.transactions
+        store.currencyManager?.rates["VND"] = 26_000
+        store.rebuildCaches()
+    }
+
+    /// Three Apple Pay payments to file.
+    private static func seedPayments() {
+        let store = PendingPaymentsStore.shared
+        store.removeAll()
+        let now = Date()
+        store.add(PendingPayment(amount: 300, currencyCode: "RUB", merchant: "Coffee", card: "Visa Freedom",
+                                 date: now.addingTimeInterval(-3_600 * 5), rawAmount: "300 ₽"))
+        store.add(PendingPayment(amount: 12.5, currencyCode: "USD", merchant: "Uber", card: "Visa Freedom",
+                                 date: now.addingTimeInterval(-3_600 * 2), rawAmount: "$12.50"))
+        store.add(PendingPayment(amount: 81_000, currencyCode: "VND", merchant: "Highlands Coffee", card: "Mastercard",
+                                 date: now.addingTimeInterval(-600), rawAmount: "₫81,000"))
     }
 
     /// A tour manager with three lessons gone through (its own defaults).

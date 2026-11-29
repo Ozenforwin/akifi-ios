@@ -264,6 +264,8 @@ final class AppViewModel {
         pendingDeepLink = nil
         pendingHomeAccountId = nil
         QuickEntryInbox.shared.reset()
+        // Apple Pay payments waiting to be filed belong to this user.
+        PendingPaymentsStore.shared.removeAll()
         // In-flight work of the previous user finishes on its own; the data
         // store discards its results (session epoch). The next sign-in
         // starts fresh instead of joining it.

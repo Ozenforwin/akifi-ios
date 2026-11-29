@@ -318,8 +318,10 @@ final class DerivedDataCache {
         var out: [Transaction] = []
         out.reserveCapacity(limit)
         var seenGroups: Set<String> = []
-        for tx in transactions {
-            if let accountId, tx.accountId != accountId { continue }
+        // «Доставка · из IBT BANK» says it: the legs of an expense that is
+        // in this list are not rows of their own.
+        let scoped = accountId == nil ? transactions : transactions.filter { $0.accountId == accountId }
+        for tx in TransactionDayGrouping.hidingCoveredAutoTransferLegs(scoped) {
             if let groupId = tx.transferGroupId {
                 if seenGroups.contains(groupId) { continue }
                 seenGroups.insert(groupId)

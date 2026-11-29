@@ -191,6 +191,9 @@ enum AppDateFormatters {
     /// "LLL yyyy" — short month + year, device locale.
     static let shortMonthYear: DateFormatter = display { $0.dateFormat = "LLL yyyy" }
 
+    /// "LLLL" — the month's name on its own («ноябрь»).
+    static let monthName: DateFormatter = display { $0.dateFormat = "LLLL" }
+
     /// "LLL" — short month name.
     static let shortMonth: DateFormatter = display { $0.dateFormat = "LLL" }
 
@@ -203,12 +206,34 @@ enum AppDateFormatters {
     /// "d MMM yyyy" localized from a template.
     static let dayMonthYear: DateFormatter = display { $0.setLocalizedDateFormatFromTemplate("d MMM yyyy") }
 
+    /// «пятница, 27 ноября» — a day heading of the operation lists.
+    static let weekdayDayMonth: DateFormatter = display { $0.setLocalizedDateFormatFromTemplate("EEEE d MMMM") }
+
+    /// «пятница, 27 ноября 2025 г.» — the same for another year.
+    static let weekdayDayMonthYear: DateFormatter = display { $0.setLocalizedDateFormatFromTemplate("EEEE d MMMM yyyy") }
+
+    /// Every display formatter with its recipe: the app's language can
+    /// change while it runs (`AppLanguage`), and a template («d MMM») means
+    /// a different pattern in another language. Main thread only, like the
+    /// formatters themselves.
+    nonisolated(unsafe) private static var displayFormatters: [(DateFormatter, (DateFormatter) -> Void)] = []
+
+    /// Re-points the display formatters at the app's new language.
+    static func languageDidChange() {
+        let locale = AppLanguage.locale
+        for (formatter, configure) in displayFormatters {
+            formatter.locale = locale
+            configure(formatter)
+        }
+    }
+
     /// A locale-following display formatter. Never use it for stored strings.
-    static func display(_ configure: (DateFormatter) -> Void) -> DateFormatter {
+    static func display(_ configure: @escaping (DateFormatter) -> Void) -> DateFormatter {
         let df = DateFormatter()
-        df.locale = .autoupdatingCurrent
+        df.locale = AppLanguage.locale
         df.timeZone = .autoupdatingCurrent
         configure(df)
+        displayFormatters.append((df, configure))
         return df
     }
 }

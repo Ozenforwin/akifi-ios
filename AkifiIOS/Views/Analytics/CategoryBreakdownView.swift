@@ -127,9 +127,15 @@ struct CategoryBreakdownView: View {
         }
     }
 
+    /// The rows behind a slice — a category's, or the counted transfers /
+    /// loans of Settings → «Итоги» — exactly as `categorySpending` put them
+    /// there.
     private func transactions(of category: CategorySpending, in breakdown: CategoryBreakdown) -> [Transaction] {
-        breakdown.filtered
-            .filter { !$0.isTransfer && $0.categoryId == category.id }
+        let store = appViewModel.dataStore
+        let scope = state.selectedAccountId
+        let wanted: TotalsRole.Direction = selectedType == .income ? .income : .expense
+        return breakdown.filtered
+            .filter { TotalsSlice.id(of: $0, role: store.totalsRole(of: $0, scopeAccountId: scope), wanted: wanted) == category.id }
             .sorted { $0.rawDateTime > $1.rawDateTime }
     }
 
@@ -149,7 +155,7 @@ struct CategoryBreakdownView: View {
             .cornerRadius(isSelected ? 6 : 4)
             .opacity(filter == nil || isSelected ? 1.0 : 0.3)
             .accessibilityLabel(Text(verbatim: item.name))
-            .accessibilityValue(Text(verbatim: "\(Int(item.percentage))%, \(appViewModel.currencyManager.formatAmount(item.amount))"))
+            .accessibilityValue(Text(verbatim: "\(Int(item.percentage))%, \(appViewModel.currencyManager.formatTotal(item.amount))"))
         }
         .chartLegend(.hidden)
         .frame(height: 220)
@@ -188,13 +194,13 @@ struct CategoryBreakdownView: View {
                     .font(.title2.weight(.semibold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
-                Text(appViewModel.currencyManager.formatAmount(filter.amount))
+                Text(appViewModel.currencyManager.formatTotal(filter.amount))
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText())
             } else {
-                Text(appViewModel.currencyManager.formatAmount(total))
+                Text(appViewModel.currencyManager.formatTotal(total))
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
@@ -315,7 +321,7 @@ struct CategoryBreakdownView: View {
                             .font(.subheadline)
                             .foregroundStyle(.primary)
                         Spacer()
-                        Text(appViewModel.currencyManager.formatAmount(item.amount))
+                        Text(appViewModel.currencyManager.formatTotal(item.amount))
                             .font(.subheadline.weight(.medium))
                             .monospacedDigit()
                             .foregroundStyle(.primary)
@@ -396,7 +402,7 @@ struct CategoryTransactionsSheet: View {
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer(minLength: 8)
-                                Text(appViewModel.currencyManager.formatAmount(category.amount))
+                                Text(appViewModel.currencyManager.formatTotal(category.amount))
                                     .font(.title3.weight(.semibold))
                                     .monospacedDigit()
                                     .foregroundStyle(isIncome ? Color.income : Color.expense)

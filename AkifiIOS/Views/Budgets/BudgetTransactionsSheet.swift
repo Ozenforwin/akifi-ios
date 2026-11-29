@@ -86,10 +86,10 @@ struct BudgetTransactionsSheet: View {
     private func memberName(_ userId: String) -> String {
         let profile = dataStore.profilesMap[userId] ?? dataStore.profilesMap[userId.lowercased()]
         if userId.lowercased() == dataStore.profile?.id.lowercased() {
-            return String(localized: "budget.history.member.you", defaultValue: "Вы")
+            return String(localized: "budget.history.member.you")
         }
         return profile?.fullName ?? profile?.email
-            ?? String(localized: "budget.history.member.unknown", defaultValue: "Участник")
+            ?? String(localized: "budget.history.member.unknown")
     }
 
     /// Mirrors `BudgetCardView.budgetFmt` — budget-local currency, no cents.
@@ -126,15 +126,17 @@ struct BudgetTransactionsSheet: View {
                             .padding(.top, 24)
                         }
                     } else {
-                        ForEach(transactions) { tx in
-                            TransactionRowView(
-                                transaction: tx,
-                                category: tx.categoryId.flatMap { categoryIndex[$0] },
-                                account: tx.accountId.flatMap { dataStore.currencyContext.accountsById[$0] }
-                            )
-                            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
+                        ForEach(TransactionDayGrouping.groups(transactions)) { group in
+                            TransactionDayHeader(title: TransactionDayGrouping.title(for: group.day), total: nil)
+                                .transactionDayHeaderRow()
+                            ForEach(Array(group.transactions.enumerated()), id: \.element.id) { index, tx in
+                                TransactionRowView(
+                                    transaction: tx,
+                                    category: tx.categoryId.flatMap { categoryIndex[$0] },
+                                    account: tx.accountId.flatMap { dataStore.currencyContext.accountsById[$0] }
+                                )
+                                .transactionListRow(.at(index, of: group.transactions.count))
+                            }
                         }
                     }
 
@@ -206,7 +208,7 @@ struct BudgetTransactionsSheet: View {
 
     private var memberSplitCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(String(localized: "budget.history.byMember", defaultValue: "Кто сколько потратил"))
+            Text(String(localized: "budget.history.byMember"))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
             ForEach(memberSplit, id: \.userId) { member in

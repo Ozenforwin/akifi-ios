@@ -121,18 +121,22 @@ enum SharedSnapshotWriter {
         let todayStr = SharedSnapshot.dayKey(for: now)
         var todayIncome: Int64 = 0
         var todayExpense: Int64 = 0
-        for tx in dataStore.transactions where tx.date == todayStr && !tx.isTransfer {
+        // Settings → «Итоги»: all accounts together — a counted loan is in,
+        // a transfer between them never.
+        for tx in dataStore.transactions where tx.date == todayStr {
+            guard let counted = dataStore.totalsRole(of: tx, scopeAccountId: nil) else { continue }
             let accountCcy = tx.accountId.flatMap { accountCurrencyById[$0] }?.uppercased() ?? baseCode
-            let normalized = NetWorthCalculator.convert(
+            let converted = NetWorthCalculator.convert(
                 amount: tx.amountNative,
                 from: accountCcy,
                 to: baseCode,
                 rates: fxRates
             )
-            switch tx.type {
+            // A legacy one-row transfer carries its direction in the sign.
+            let normalized = tx.isTransfer ? abs(converted) : converted
+            switch counted.direction {
             case .income: todayIncome += normalized
             case .expense: todayExpense += normalized
-            case .transfer: break
             }
         }
         let todayNet = todayIncome - todayExpense
@@ -230,7 +234,9 @@ enum SharedSnapshotWriter {
         monthKey: String,
         hiddenIds: Set<String>
     ) -> [SharedSnapshot.AccountItem] {
-        let flows = NativeBalance.monthFlows(monthKey: monthKey, transactions: dataStore.transactions)
+        let flows = NativeBalance.monthFlows(monthKey: monthKey, transactions: dataStore.transactions) {
+            dataStore.totalsRole(of: $0, scopeAccountId: $0.accountId)
+        }
         let userId = dataStore.profile?.id
         var seen: Set<String> = []
         var items: [SharedSnapshot.AccountItem] = []

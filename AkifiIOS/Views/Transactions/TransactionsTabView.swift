@@ -42,13 +42,7 @@ struct TransactionsTabView: View {
         )
 
         // Single-pass filter for all criteria
-        var seenTransferGroups: Set<String> = []
-        return base.filter { tx in
-            // Deduplicate transfers: show only one per transfer_group_id
-            if let groupId = tx.transferGroupId {
-                if seenTransferGroups.contains(groupId) { return false }
-                seenTransferGroups.insert(groupId)
-            }
+        let matched = base.filter { tx in
             // Type
             switch filterType {
             case .all: break
@@ -71,6 +65,21 @@ struct TransactionsTabView: View {
             }
             return true
         }
+        // One row per transfer — AFTER the account filter: deduplicating
+        // first dropped a transfer whose first leg was on another account.
+        var seenTransferGroups: Set<String> = []
+        let deduped = matched.filter { tx in
+            guard let groupId = tx.transferGroupId else { return true }
+            return seenTransferGroups.insert(groupId).inserted
+        }
+        // «Доставка · из IBT BANK» says it all: its transfer legs go.
+        return TransactionDayGrouping.hidingCoveredAutoTransferLegs(deduped)
+    }
+
+    /// Exactly one account filtered: rows don't repeat its name, and the
+    /// day totals are that account's.
+    private var singleFilteredAccountId: String? {
+        filterAccountIds.count == 1 ? filterAccountIds.first : nil
     }
 
     private var hasActiveFilters: Bool {
@@ -121,7 +130,7 @@ struct TransactionsTabView: View {
                     .spotlight(.transactionsList)
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
                 }
 
                 if hasActiveFilters {
@@ -171,7 +180,7 @@ struct TransactionsTabView: View {
                         ) { filterType = filterType == .transfer ? .all : .transfer }
                     }
                     .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                     .listRowBackground(Color.clear)
                 }
 
@@ -194,45 +203,43 @@ struct TransactionsTabView: View {
                     }
                 }
 
-                ForEach(displayedTransactions) { transaction in
-                    TransactionRowView(
-                        transaction: transaction,
-                        category: dataStore.category(for: transaction)
-                    )
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                    .listRowBackground(Color.clear)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        // Opening a result is a search worth remembering.
-                        if isSearching { rememberSearch(searchQuery) }
-                        editingTransaction = transaction
-                    }
-                    .accessibilityAddTraits(.isButton)
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        // An auto-transfer the other member paid from their
-                        // card can only be deleted by them (server 42501);
-                        // the delete would fail silently, so don't offer it.
-                        if dataStore.canModifyAutoTransfer(transaction) {
-                            Button(role: .destructive) {
-                                HapticManager.medium()
-                                Task { await dataStore.deleteTransaction(transaction) }
-                            } label: {
-                                Label(String(localized: "common.delete"), systemImage: "trash.fill")
-                            }
+                ForEach(TransactionDayGrouping.groups(displayedTransactions)) { group in
+                    Section {
+                        ForEach(group.transactions) { transaction in
+                            TransactionRowView(
+                                transaction: transaction,
+                                category: dataStore.category(for: transaction),
+                                showsAccount: singleFilteredAccountId == nil
+                            )
+                            .transactionSectionRow(
+                                onTap: {
+                                    // Opening a result is a search worth remembering.
+                                    if isSearching { rememberSearch(searchQuery) }
+                                    editingTransaction = transaction
+                                },
+                                onEdit: { editingTransaction = transaction },
+                                // An auto-transfer the other member paid from
+                                // their card can only be deleted by them
+                                // (server 42501).
+                                onDelete: dataStore.canModifyAutoTransfer(transaction)
+                                    ? { Task { await dataStore.deleteTransaction(transaction) } }
+                                    : nil
+                            )
                         }
-                    }
-                    .swipeActions(edge: .leading) {
-                        Button {
-                            editingTransaction = transaction
-                        } label: {
-                            Label(String(localized: "common.edit"), systemImage: "pencil")
-                        }
-                        .tint(Color.accent)
+                    } header: {
+                        TransactionDayHeader(
+                            title: TransactionDayGrouping.title(for: group.day),
+                            total: dataStore.dayTotalText(group.transactions, scopeAccountId: singleFilteredAccountId, currencyManager: appViewModel.currencyManager)
+                        )
+                        .transactionSectionHeader()
                     }
                 }
             }
-            .listStyle(.plain)
+            // Day sections as system cards (inset grouped): the swipe is
+            // the system's, as in Mail.
+            .listStyle(.insetGrouped)
+            .listSectionSpacing(.compact)
+            .contentMargins(.horizontal, 16, for: .scrollContent)
             .scrollContentBackground(.hidden)
             .background(Color(.systemGroupedBackground))
             // The system insets the list for the tab bar; this keeps the

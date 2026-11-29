@@ -50,14 +50,23 @@ enum NativeBalance {
     /// rows and every leg of a transfer group (moves between own accounts,
     /// debt movements, auto-transfer legs) are not cashflow, and the month
     /// is the one of `tx.date` (the user's local day).
-    static func monthFlows(monthKey: String, transactions: [Transaction]) -> [String: (income: Int64, expense: Int64)] {
+    ///
+    /// `role` says how a row counts for its own account (Settings →
+    /// «Итоги»); by default a plain income / expense counts and a transfer
+    /// leg doesn't.
+    static func monthFlows(
+        monthKey: String,
+        transactions: [Transaction],
+        role: (Transaction) -> TotalsRole? = { $0.isTransfer ? nil : ($0.type == .income ? .income : .expense) }
+    ) -> [String: (income: Int64, expense: Int64)] {
         var perAccount: [String: (income: Int64, expense: Int64)] = [:]
-        for tx in transactions where tx.type != .transfer && tx.transferGroupId == nil && tx.date.prefix(7) == monthKey {
-            guard let accountId = tx.accountId else { continue }
-            switch tx.type {
-            case .income: perAccount[accountId, default: (0, 0)].income += tx.amountNative
-            case .expense: perAccount[accountId, default: (0, 0)].expense += tx.amountNative
-            case .transfer: break
+        for tx in transactions where tx.date.prefix(7) == monthKey {
+            guard let accountId = tx.accountId, let counted = role(tx) else { continue }
+            // A legacy one-row transfer carries its direction in the sign.
+            let amount = tx.isTransfer ? abs(tx.amountNative) : tx.amountNative
+            switch counted.direction {
+            case .income: perAccount[accountId, default: (0, 0)].income += amount
+            case .expense: perAccount[accountId, default: (0, 0)].expense += amount
             }
         }
         return perAccount

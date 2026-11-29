@@ -1,161 +1,237 @@
 import SwiftUI
 
+/// One operation in a list (1.6.1 redesign, Vladimir: «переработай
+/// карточки транзакций… локаничными, понятными»). Two lines, the same for
+/// every kind of row:
+///
+///     [tile]  Доставка                    −1 716 ₽
+///             Ужин · из IBT BANK · 21:04   81 000 ₫
+///
+/// - The day is the group's heading (`TransactionDayGrouping`), so the row
+///   carries only the time.
+/// - An expense reads in the primary colour, an income green with «+», a
+///   transfer grey without a sign — red stays the colour of overspending.
+/// - The account is named only when the list mixes accounts
+///   (`showsAccount`); the partner's avatar only on someone else's row.
+/// - Status (waiting for the network, not saved, the shared account's
+///   settlement) is an icon at the start of the second line, never a pill
+///   laid over the row.
+///
+/// The row draws no card: the list puts the day's rows on one
+/// (`TransactionGroupPosition`, `transactionListRow`).
 struct TransactionRowView: View {
     @Environment(AppViewModel.self) private var appViewModel
     let transaction: Transaction
     let category: Category?
     var account: Account?
-    var onEdit: (() -> Void)?
-    var onDelete: (() -> Void)?
+    /// The list mixes accounts: name the row's account on its second line.
+    var showsAccount: Bool = true
+    /// A status the list knows about (the shared account's settlement).
+    var mark: TransactionRowMark?
 
-    /// Category tile and creator badge grow with Dynamic Type.
-    @ScaledMetric(relativeTo: .title3) private var scaledIconSize: CGFloat = 44
-    @ScaledMetric(relativeTo: .caption2) private var badgeSize: CGFloat = 18
+    @ScaledMetric(relativeTo: .body) private var scaledIconSize: CGFloat = 40
+    @ScaledMetric(relativeTo: .caption2) private var badgeSize: CGFloat = 16
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// Accessibility text sizes stack the row's lines (title over amount,
-    /// date over account) instead of squeezing them side by side.
+    /// Accessibility text sizes stack the amount under the title.
     private var stacksLines: Bool { dynamicTypeSize.isAccessibilitySize }
+    private var iconSize: CGFloat { stacksLines ? min(scaledIconSize, 52) : scaledIconSize }
 
-    /// The tile stops growing at accessibility sizes, leaving the width to
-    /// the text.
-    private var iconSize: CGFloat { stacksLines ? min(scaledIconSize, 56) : scaledIconSize }
-
-    private var lineLayout: AnyLayout {
-        stacksLines
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
-    }
-
-    private var isTransfer: Bool { transaction.type == .transfer || transaction.transferGroupId != nil }
+    private var isTransfer: Bool { transaction.isTransfer }
     private var dataStore: DataStore { appViewModel.dataStore }
+    private var cm: CurrencyManager { appViewModel.currencyManager }
 
     var body: some View {
         HStack(alignment: stacksLines ? .top : .center, spacing: 12) {
-            // Category icon with creator badge
-            ZStack(alignment: .bottomTrailing) {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(iconBackground)
-                    .frame(width: iconSize, height: iconSize)
-                    .overlay {
-                        Text(iconEmoji)
-                            .font(.title3)
-                    }
-
-                // Creator avatar badge (for shared accounts — show for all users including self)
-                if isOnSharedAccount,
-                   let creator = appViewModel.dataStore.profilesMap[transaction.userId] {
-                    creatorBadge(creator)
-                        .offset(x: 4, y: 4)
+            tile
+            if stacksLines {
+                VStack(alignment: .leading, spacing: 3) {
+                    title.lineLimit(3)
+                    amount
+                    subtitle.lineLimit(3)
+                    if let original = originalAmountText { originalAmount(original) }
                 }
-            }
-
-            // Content
-            VStack(alignment: .leading, spacing: 3) {
-                // Row 1: Category name + amount
-                lineLayout {
-                    Text(titleText)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(stacksLines ? 3 : 1)
-
-                    if !stacksLines {
-                        Spacer()
+            } else {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        title.lineLimit(1)
+                        Spacer(minLength: 4)
+                        amount
                     }
-
-                    Text(formattedAmount)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(amountColor)
-                        .monospacedDigit()
-                }
-
-                // Row 2: Date + account badge
-                lineLayout {
-                    Text(formattedDate)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
-                    if let acc = resolvedAccount {
-                        accountBadge(acc)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        subtitle.lineLimit(1)
+                        Spacer(minLength: 4)
+                        if let original = originalAmountText { originalAmount(original) }
                     }
-
-                    // Queued offline, waiting for sync
-                    if transaction.status == "pending" {
-                        Image(systemName: "clock.arrow.circlepath")
-                            .font(.caption2)
-                            .foregroundStyle(.orange)
-                            .accessibilityLabel(String(localized: "tx.pendingSync"))
-                    } else if transaction.isUnsynced {
-                        // The server refused it (Y6): retry or discard in
-                        // Settings.
-                        Label(String(localized: "tx.unsynced"), systemImage: "exclamationmark.icloud.fill")
-                            .labelStyle(.titleAndIcon)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.red)
-                    }
-                }
-
-                // Row 3: Description or transfer direction
-                if isTransfer {
-                    if let desc = transaction.description, !desc.isEmpty {
-                        Text(desc)
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
-                            .lineLimit(1)
-                    }
-                    // Show "Account A → Account B" for transfers
-                    if let directionText = transferDirectionText {
-                        Text(directionText)
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-                            .lineLimit(1)
-                    }
-                } else if let desc = transaction.description, !desc.isEmpty {
-                    Text(desc)
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
-                }
-
-                // Row 4: "From {source}" badge for auto-transferred expenses
-                if let sourceName = paymentSourceName {
-                    Label(String(format: String(localized: "tx.autoTransfer.badge"), sourceName), systemImage: "arrow.forward.circle.fill")
-                        .labelStyle(.titleAndIcon)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Color.accent)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(Color.accent.opacity(0.12), in: Capsule())
                 }
             }
         }
-        // Content row (1.6): a compact card — no shadow, no border.
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .akifiCard(.compact, padding: 0)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
-    // MARK: - Computed
+    // MARK: - Parts
 
-    private var iconEmoji: String {
-        isTransfer ? "↔️" : (category?.icon ?? "📦")
-    }
+    private var tile: some View {
+        ZStack(alignment: .bottomTrailing) {
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(tileColor.opacity(isTransfer ? 0.14 : 0.12))
+                .frame(width: iconSize, height: iconSize)
+                .overlay {
+                    if isTransfer {
+                        Image(systemName: "arrow.left.arrow.right")
+                            .font(.system(size: iconSize * 0.4, weight: .semibold))
+                            .foregroundStyle(Color.transfer)
+                    } else {
+                        Text(category?.icon ?? "📦")
+                            .font(.system(size: iconSize * 0.5))
+                    }
+                }
+                .accessibilityHidden(true)
 
-    private var iconBackground: Color {
-        if isTransfer {
-            return Color.transfer.opacity(0.08)
+            if let partner {
+                partnerBadge(partner)
+                    .offset(x: 3, y: 3)
+            }
         }
-        return Color(hex: category?.color ?? "#888888").opacity(0.08)
+    }
+
+    private var title: some View {
+        Text(titleText)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.primary)
+    }
+
+    private var amount: some View {
+        Text(formattedAmount)
+            .font(.subheadline.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(amountColor)
+            .lineLimit(1)
+            .layoutPriority(1)
+    }
+
+    private var subtitle: some View {
+        HStack(spacing: 4) {
+            if let status {
+                Image(systemName: status.icon)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(status.tint)
+                    .accessibilityLabel(status.label)
+                if let text = status.visibleText {
+                    Text(text)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(status.tint)
+                        .layoutPriority(1)
+                    if !subtitleParts.isEmpty {
+                        Text(verbatim: "·").font(.caption).foregroundStyle(.tertiary)
+                    }
+                }
+            }
+            Text(subtitleParts.joined(separator: " · "))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func originalAmount(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .layoutPriority(1)
+    }
+
+    private func partnerBadge(_ creator: Profile) -> some View {
+        ZStack {
+            if let avatarUrl = creator.avatarUrl, let url = URL(string: avatarUrl) {
+                CachedAsyncImage(url: url) {
+                    initialsCircle(creator)
+                }
+                .frame(width: badgeSize, height: badgeSize)
+                .clipShape(Circle())
+            } else {
+                initialsCircle(creator)
+            }
+        }
+        .overlay(Circle().stroke(Color(.secondarySystemGroupedBackground), lineWidth: 1.5))
+        .accessibilityLabel(String(format: String(localized: "tx.row.by"), creator.fullName ?? ""))
+    }
+
+    private func initialsCircle(_ creator: Profile) -> some View {
+        Circle()
+            .fill(Color(.systemGray3))
+            .frame(width: badgeSize, height: badgeSize)
+            .overlay {
+                Text(String((creator.fullName ?? "?").prefix(1)).uppercased())
+                    .font(.system(size: badgeSize * 0.5, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+    }
+
+    // MARK: - Content
+
+    private var tileColor: Color {
+        isTransfer ? Color.transfer : Color(hex: category?.color ?? "#94A3B8")
     }
 
     private var titleText: String {
-        isTransfer ? String(localized: "transaction.transfer") : (category?.name ?? String(localized: "transaction.noCategory"))
+        if isTransfer { return transferDirectionText ?? String(localized: "transaction.transfer") }
+        return category?.name ?? String(localized: "transaction.noCategory")
     }
 
-    /// True if this transaction sits on a shared account: more than one
-    /// member in `account_members` (B7). Until membership is known (offline
-    /// before the first load) fall back to the old signal — another user
-    /// has rows on the account — from the memoized index; it used to be a
-    /// scan of every transaction for every row (P6).
+    /// Note · «из IBT BANK» · account · time — whatever applies.
+    private var subtitleParts: [String] {
+        var parts: [String] = []
+        if let note = noteText { parts.append(note) }
+        if let source = paymentSourceName {
+            parts.append(String(format: String(localized: "tx.row.from"), source))
+        }
+        if showsAccount, !isTransfer, let name = resolvedAccount?.name { parts.append(name) }
+        if let time = timeText { parts.append(time) }
+        return parts
+    }
+
+    /// The description, unless it only repeats the title.
+    private var noteText: String? {
+        guard let note = transaction.description?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !note.isEmpty,
+              note.caseInsensitiveCompare(titleText) != .orderedSame else { return nil }
+        return note
+    }
+
+    private var timeText: String? {
+        guard let createdAt = transaction.createdAt,
+              let date = AppDateFormatters.parseTimestamp(createdAt) else { return nil }
+        return AppDateFormatters.shortTime.string(from: date)
+    }
+
+    private var status: TransactionRowMark? {
+        if transaction.status == "pending" {
+            return TransactionRowMark(icon: "clock.arrow.circlepath", tint: .orange,
+                                      label: String(localized: "tx.pendingSync"),
+                                      visibleText: String(localized: "tx.row.waitingNetwork"))
+        }
+        if transaction.isUnsynced {
+            return TransactionRowMark(icon: "exclamationmark.icloud.fill", tint: .red,
+                                      label: String(localized: "tx.unsynced"),
+                                      visibleText: String(localized: "tx.unsynced"))
+        }
+        return mark
+    }
+
+    /// Someone else's row on a shared account: their avatar on the tile.
+    private var partner: Profile? {
+        guard transaction.userId != dataStore.profile?.id, isOnSharedAccount else { return nil }
+        return dataStore.profilesMap[transaction.userId]
+    }
+
+    /// More than one member in `account_members` (B7); until membership is
+    /// known, the legacy signal — another user has rows on the account.
     private var isOnSharedAccount: Bool {
         guard let accId = transaction.accountId else { return false }
         let viewerId = dataStore.profile?.id
@@ -171,82 +247,60 @@ struct TransactionRowView: View {
         return dataStore.account(withId: transaction.accountId)
     }
 
-    /// Name of the personal source account for auto-transferred expenses,
-    /// or `nil` for ordinary rows. Only surfaces on the main expense-leg
-    /// (payment_source_account_id is set exclusively there).
+    /// The personal account that paid a shared expense («Оплачено с»); only
+    /// on the expense itself (its legs are hidden next to it).
     private var paymentSourceName: String? {
         guard let sourceId = transaction.paymentSourceAccountId,
               sourceId != transaction.accountId,
-              let source = dataStore.account(withId: sourceId) else {
-            return nil
-        }
+              let source = dataStore.account(withId: sourceId) else { return nil }
         return source.name
     }
 
     private var amountColor: Color {
-        if isTransfer {
-            return Color.transfer
-        }
-        switch transaction.type {
-        case .income: return Color.income
-        case .expense: return Color.expense
-        case .transfer: return Color.transfer
-        }
+        if isTransfer { return .secondary }
+        return transaction.type == .income ? Color.income : .primary
     }
 
-    /// Build "Account A → Account B" direction text for transfers.
-    /// Works even when the pair transaction is not accessible (e.g. on another user's private account).
+    /// «IBT BANK → Семейный»; a half when the other leg isn't visible.
     private var transferDirectionText: String? {
-        guard transaction.transferGroupId != nil || transaction.isTransfer else { return nil }
         let currentName = resolvedAccount?.name ?? "?"
-
-        // Pair lookup through the memoized transfer-group index (it was a
-        // linear search of every transaction per row).
         if let pair = dataStore.derivedCache.transactionIndex(for: dataStore).transferPartner(of: transaction),
-           let pairAccountId = pair.accountId,
-           let pairAccount = dataStore.account(withId: pairAccountId) {
-            // Both sides available. Direction comes from the row's type —
-            // legs are stored positive as expense/income; only a legacy
-            // `.transfer` row carries it in the sign (M9).
+           let pairAccount = dataStore.account(withId: pair.accountId) {
+            // Legs are stored positive as expense / income; only a legacy
+            // `.transfer` row carries the direction in its sign (M9).
             let outgoing = transaction.movesMoneyOut
-            let fromName = outgoing ? currentName : pairAccount.name
-            let toName = outgoing ? pairAccount.name : currentName
-            return "\(fromName) → \(toName)"
+            return outgoing ? "\(currentName) → \(pairAccount.name)" : "\(pairAccount.name) → \(currentName)"
         }
-
-        // Pair not accessible — show partial direction
-        if transaction.movesMoneyOut {
-            return "\(currentName) →"
-        } else {
-            return "→ \(currentName)"
-        }
+        return transaction.movesMoneyOut ? "\(currentName) →" : "→ \(currentName)"
     }
 
-    /// Display rule (multi-currency aware): every row is shown in the user's
-    /// selected display currency.
-    ///
-    ///   1. `foreignAmount` + `foreignCurrency` — what the user typed —
-    ///      converted into the display currency.
-    ///   2. Otherwise `amountNative`, which ADR-001 guarantees is in the
-    ///      account's currency, normalized to base exactly like the detail
-    ///      screen (`dataStore.amountInBaseDisplay`) and converted for
-    ///      display. The legacy `currency` label is NOT used: on 17 prod
-    ///      rows it disagrees with the account, and the list showed
-    ///      «−$5 000» for a 5 000 ₽ expense the detail showed in roubles (M8).
+    /// Every row in the display currency (multi-currency aware — see
+    /// `displayValue`), «−» for an expense, «+» for an income, no sign for
+    /// a transfer; none either for an amount that reads as zero.
     private var formattedAmount: String {
-        let cm = appViewModel.currencyManager
-        let sign: String
-        switch transaction.type {
-        case .income:   sign = isTransfer ? "" : "+"
-        case .expense:  sign = isTransfer ? "" : "-"
-        case .transfer: sign = ""
-        }
-
-        let value = Self.displayValue(of: transaction, dataStore: dataStore, currencyManager: cm)
-        return "\(sign)\(cm.formatInCurrency(value, currency: cm.selectedCurrency))"
+        let text = cm.formatInCurrency(Self.displayValue(of: transaction, dataStore: dataStore, currencyManager: cm), currency: cm.selectedCurrency)
+        if isTransfer { return text }
+        return CurrencyManager.signed(text, prefix: transaction.type == .income ? "+" : "-")
     }
 
-    /// Absolute amount of `tx` in the display currency (see `formattedAmount`).
+    /// What was actually paid, when it isn't the display currency: the
+    /// amount typed in another currency, else the account's own.
+    private var originalAmountText: String? {
+        let display = cm.selectedCurrency.code
+        if let typed = transaction.foreignAmount,
+           let code = transaction.foreignCurrency.flatMap({ Currency(code: $0) }) {
+            return code.code == display ? nil : cm.formatInCurrency(abs(typed), currency: code)
+        }
+        guard let code = resolvedAccount.flatMap({ Currency(code: $0.currency) }), code.code != display else { return nil }
+        return cm.formatInCurrency(abs(transaction.amountNative.displayAmount), currency: code)
+    }
+
+    /// Absolute amount of `tx` in the display currency:
+    ///   1. `foreignAmount` + `foreignCurrency` — what the user typed —
+    ///      converted into the display currency;
+    ///   2. otherwise `amountNative` (ADR-001: in the account's currency),
+    ///      normalized to base like the detail screen and converted for
+    ///      display. The legacy `currency` label is NOT used (M8).
     static func displayValue(of tx: Transaction, dataStore: DataStore, currencyManager cm: CurrencyManager) -> Decimal {
         if let fAmount = tx.foreignAmount,
            let fCcyRaw = tx.foreignCurrency,
@@ -259,57 +313,190 @@ struct TransactionRowView: View {
     private static func convert(_ amount: Decimal, from: CurrencyCode, to: CurrencyCode, rates: [String: Double]) -> Decimal {
         if from == to { return amount }
         guard let fromRate = rates[from.code], fromRate > 0,
-              let toRate   = rates[to.code],   toRate > 0 else {
+              let toRate = rates[to.code], toRate > 0 else {
             return amount
         }
         return amount / Decimal(fromRate) * Decimal(toRate)
     }
+}
 
-    private var formattedDate: String {
-        transaction.formattedDateTime
+/// A status at the start of a row's second line: an icon (with its spoken
+/// label) and, when it needs words, a short text.
+struct TransactionRowMark: Equatable {
+    let icon: String
+    let tint: Color
+    let label: String
+    var visibleText: String?
+}
+
+// MARK: - Day card
+
+/// Where a row sits in its day's card — which corners round, whether a
+/// hairline separates it from the next.
+enum TransactionGroupPosition: Equatable {
+    case single, first, middle, last
+
+    static func at(_ index: Int, of count: Int) -> TransactionGroupPosition {
+        if count <= 1 { return .single }
+        if index == 0 { return .first }
+        return index == count - 1 ? .last : .middle
     }
 
-    // MARK: - Subviews
+    func shape(radius: CGFloat = 18) -> UnevenRoundedRectangle {
+        UnevenRoundedRectangle(
+            topLeadingRadius: roundsTop ? radius : 0,
+            bottomLeadingRadius: roundsBottom ? radius : 0,
+            bottomTrailingRadius: roundsBottom ? radius : 0,
+            topTrailingRadius: roundsTop ? radius : 0,
+            style: .continuous
+        )
+    }
 
-    private func creatorBadge(_ creator: Profile) -> some View {
-        ZStack {
-            if let avatarUrl = creator.avatarUrl, let url = URL(string: avatarUrl) {
-                CachedAsyncImage(url: url) {
-                    initialsCircle(creator)
+    var roundsTop: Bool { self == .single || self == .first }
+    var roundsBottom: Bool { self == .single || self == .last }
+    var hasDivider: Bool { self == .first || self == .middle }
+}
+
+/// The day card behind one row: corners where the card starts / ends, a
+/// hairline under the row up to the text (past the tile).
+struct TransactionGroupBackground: View {
+    let position: TransactionGroupPosition
+    static let radius: CGFloat = 18
+    /// Row padding + tile + spacing: the divider starts under the text.
+    static let dividerInset: CGFloat = 14 + 40 + 12
+
+    var body: some View {
+        let r = Self.radius
+        UnevenRoundedRectangle(
+            topLeadingRadius: position.roundsTop ? r : 0,
+            bottomLeadingRadius: position.roundsBottom ? r : 0,
+            bottomTrailingRadius: position.roundsBottom ? r : 0,
+            topTrailingRadius: position.roundsTop ? r : 0,
+            style: .continuous
+        )
+        .fill(Color(.secondarySystemGroupedBackground))
+        .overlay(alignment: .bottom) {
+            if position.hasDivider {
+                Rectangle()
+                    .fill(Color(.separator).opacity(0.6))
+                    .frame(height: 0.5)
+                    .padding(.leading, Self.dividerInset)
+            }
+        }
+    }
+}
+
+/// «Пятница, 27 ноября            −2 895 ₽» above a day's card.
+struct TransactionDayHeader: View {
+    let title: String
+    let total: String?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            // `Color(.label)`: inside a section header `.primary` is the
+            // header's grey.
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color(.label))
+            Spacer(minLength: 8)
+            if let total {
+                Text(total)
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .textCase(nil)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+extension View {
+    /// A transaction row in a `List`, drawn as part of its day's card.
+    func transactionListRow(_ position: TransactionGroupPosition, horizontalInset: CGFloat = 16) -> some View {
+        self
+            .listRowInsets(EdgeInsets(top: 0, leading: horizontalInset, bottom: 0, trailing: horizontalInset))
+            .listRowSeparator(.hidden)
+            .listRowBackground(
+                TransactionGroupBackground(position: position)
+                    .padding(.horizontal, horizontalInset)
+            )
+    }
+}
+
+extension View {
+    /// A day's heading in a `List`, as a plain row above its card.
+    func transactionDayHeaderRow(horizontalInset: CGFloat = 20, onHeight: ((CGFloat) -> Void)? = nil) -> some View {
+        self
+            .padding(EdgeInsets(top: 16, leading: horizontalInset, bottom: 6, trailing: horizontalInset))
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onHeight?($0) }
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+    }
+
+    /// A row of a day `Section` in an inset-grouped `List`: the system draws
+    /// the day's card and the swipe exactly as in Mail — the row lifts off
+    /// as its own rounded plate, the actions are round buttons, it never
+    /// fights the scroll and closes on any touch. (A hand-made swipe did
+    /// both wrong, 2026-11-29.) No custom row background: the lift only
+    /// happens to the system's own.
+    func transactionSectionRow(
+        onTap: (() -> Void)? = nil,
+        onEdit: (() -> Void)? = nil,
+        onDelete: (() -> Void)? = nil
+    ) -> some View {
+        self
+            .contentShape(Rectangle())
+            .onTapGesture { onTap?() }
+            .accessibilityAddTraits(onTap == nil ? [] : .isButton)
+            .listRowInsets(EdgeInsets())
+            .alignmentGuide(.listRowSeparatorLeading) { _ in TransactionGroupBackground.dividerInset }
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                if let onDelete {
+                    Button(role: .destructive) {
+                        HapticManager.medium()
+                        onDelete()
+                    } label: {
+                        Label(String(localized: "common.delete"), systemImage: "trash.fill")
+                    }
+                    .tint(.red)
                 }
-                .frame(width: badgeSize, height: badgeSize)
-                .clipShape(Circle())
-                .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 1.5))
-            } else {
-                initialsCircle(creator)
             }
-        }
+            .swipeActions(edge: .leading) {
+                if let onEdit {
+                    Button {
+                        HapticManager.light()
+                        onEdit()
+                    } label: {
+                        Label(String(localized: "common.edit"), systemImage: "pencil")
+                    }
+                    .tint(Color.accent)
+                }
+            }
     }
 
-    private func initialsCircle(_ creator: Profile) -> some View {
-        Circle()
-            .fill(Color(.systemGray4))
-            .frame(width: badgeSize, height: badgeSize)
-            .overlay {
-                // Sized from the scaled badge, so it follows Dynamic Type.
-                Text(String((creator.fullName ?? "?").prefix(1)).uppercased())
-                    .font(.system(size: badgeSize * 0.45, weight: .bold))
-                    .foregroundStyle(.white)
-            }
-            .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 1.5))
+    /// A day heading as the header of its `Section`.
+    func transactionSectionHeader() -> some View {
+        self.listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 6, trailing: 4))
     }
+}
 
-    private func accountBadge(_ acc: Account) -> some View {
-        HStack(spacing: 3) {
-            Text(acc.icon)
-            Text(acc.name)
-                .fontWeight(.medium)
-                .foregroundStyle(.secondary)
+extension DataStore {
+    /// «−4 196 ₽» / «+120 000 ₽» for a day's rows as the totals count them
+    /// in `scopeAccountId` (nil: every account); nil when it nets to zero.
+    func dayTotalText(_ rows: [Transaction], scopeAccountId: String?, currencyManager cm: CurrencyManager) -> String? {
+        // Summed from the amounts the rows show (a row typed in another
+        // currency reads at today's rate), so the heading equals its rows.
+        var net: Decimal = 0
+        for tx in rows {
+            guard let counted = totalsRole(of: tx, scopeAccountId: scopeAccountId) else { continue }
+            let value = TransactionRowView.displayValue(of: tx, dataStore: self, currencyManager: cm)
+            net += counted.direction == .income ? value : -value
         }
-        .font(.caption2)
-        .lineLimit(1)
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        let text = cm.formatTotal(abs(net), currency: cm.selectedCurrency)
+        guard CurrencyManager.showsNonZero(text) else { return nil }
+        return CurrencyManager.signed(text, prefix: net < 0 ? "-" : "+")
     }
 }

@@ -10,6 +10,8 @@ struct AkifiApp: App {
     @State private var appViewModel = AppViewModel()
 
     init() {
+        // The app's own language, before any string is read (`AppLanguage`).
+        AppLanguage.bootstrap()
         // No global UINavigationBarAppearance (1.6): system bars adopt
         // Liquid Glass on iOS 26 and the standard look before.
 
@@ -55,6 +57,10 @@ struct AkifiApp: App {
     private var appContent: some View {
         ContentView()
             .environment(appViewModel)
+            // A new language rebuilds every screen: strings are read when a
+            // view is built, and nothing else tells them to be read again.
+            .id(AppLanguageState.shared.code)
+            .environment(\.locale, AppLanguage.locale)
             .preferredColorScheme(appViewModel.themeManager.selectedScheme)
             .onAppear { installTapToDismissKeyboard() }
     }

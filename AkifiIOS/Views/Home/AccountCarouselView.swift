@@ -208,7 +208,11 @@ struct AccountCarouselView: View {
         if page < accounts.count {
             cardView(for: page)
         } else {
-            AddAccountCard { onAddAccount?() }
+            // The glow runs only while this card is the one on screen or
+            // being dragged in. As the hidden neighbour of the first / last
+            // account it kept redrawing a blurred gradient every frame —
+            // Home scrolled at ~20 fps on «Семейный» (device, 2026-11-29).
+            AddAccountCard(onAdd: { onAddAccount?() }, glows: page == currentPage || dragOffset != 0)
         }
     }
 
@@ -564,7 +568,7 @@ struct AccountCardView: View {
 
     private var incomeLabel: some View {
         flowLabel(
-            text: CurrencyManager.signed(fmt.formatAmount(monthlyIncome.displayAmount), prefix: "+"),
+            text: CurrencyManager.signed(fmt.formatTotal(monthlyIncome.displayAmount), prefix: "+"),
             systemImage: "arrow.up.right",
             color: palette.income,
             accessibilityTitle: String(localized: "summary.monthlyIncome")
@@ -573,7 +577,7 @@ struct AccountCardView: View {
 
     private var expenseLabel: some View {
         flowLabel(
-            text: CurrencyManager.signed(fmt.formatAmount(monthlyExpense.displayAmount), prefix: "-"),
+            text: CurrencyManager.signed(fmt.formatTotal(monthlyExpense.displayAmount), prefix: "-"),
             systemImage: "arrow.down.left",
             color: palette.expense,
             accessibilityTitle: String(localized: "summary.monthlyExpense")

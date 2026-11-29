@@ -10,6 +10,9 @@ struct AddAccountCard: View {
     let onAdd: () -> Void
     /// Behind the deck's front card: only «+ Новый счёт» in the strip.
     var peeking = false
+    /// Whether the outline's running light plays: a perpetual animation,
+    /// so only while the card is actually in view.
+    var glows = true
 
     @ScaledMetric(relativeTo: .title3) private var tileSize: CGFloat = 40
     @ScaledMetric(relativeTo: .body) private var contentMinHeight: CGFloat = 158
@@ -23,6 +26,8 @@ struct AddAccountCard: View {
     #else
     static let harnessStartsHere = false
     #endif
+
+    nonisolated static func showsGlow(peeking: Bool, glows: Bool) -> Bool { !peeking && glows }
 
     var body: some View {
         BankCardProportionLayout(aspect: AccountCoverCrop.cardAspect) {
@@ -40,7 +45,7 @@ struct AddAccountCard: View {
                 .overlay { shape.strokeBorder(Color.primary.opacity(0.16), lineWidth: 1) }
                 // A light running round the outline — an invitation.
                 .overlay {
-                    if !peeking {
+                    if AddAccountCard.showsGlow(peeking: peeking, glows: glows) {
                         RunningGlowBorder(shape: shape)
                     }
                 }

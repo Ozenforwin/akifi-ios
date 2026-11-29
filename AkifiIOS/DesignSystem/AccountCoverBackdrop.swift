@@ -70,6 +70,11 @@ struct AccountCoverBackdrop: View {
             }
             AccountCoverScrimView(tone: tone ?? cover.tone, uniform: uniformScrim, dim: dim)
         }
+        // Photo + scrim as ONE bitmap: while the carousel turns and fades
+        // the card every frame, the GPU moves a single texture instead of
+        // rescaling the photo and blending the gradient over it each time
+        // (Vladimir, 2026-11-29: only the photo card stuttered).
+        .drawingGroup()
         .accessibilityHidden(true)
     }
 }
@@ -124,10 +129,18 @@ struct AccountCoverTextShadow: ViewModifier {
                 uniform: uniform || dynamicTypeSize.isAccessibilitySize
             )
         } ?? 0
-        content
-            // A tight edge for the glyphs, a wide soft halo for the area.
-            .shadow(color: .black.opacity(0.6 * strength), radius: 1.5, x: 0, y: 0.5)
-            .shadow(color: .black.opacity(0.4 * strength), radius: 6, x: 0, y: 0)
+        if strength > 0 {
+            content
+                // One layer for all the text, so each shadow is one blur of
+                // that layer — not one per label, redone on every frame of
+                // the carousel's turn.
+                .compositingGroup()
+                // A tight edge for the glyphs, a wide soft halo for the area.
+                .shadow(color: .black.opacity(0.6 * strength), radius: 1.5, x: 0, y: 0.5)
+                .shadow(color: .black.opacity(0.4 * strength), radius: 6, x: 0, y: 0)
+        } else {
+            content
+        }
     }
 }
 

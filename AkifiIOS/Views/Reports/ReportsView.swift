@@ -222,7 +222,7 @@ struct ReportsView: View {
     }
 
     private func transactions(of item: ReportsViewModel.CategoryBreakdownItem) -> [Transaction] {
-        vm.transactions(inCategoryNamed: item.category.name, from: dataStore.transactions, categories: dataStore.categories)
+        vm.transactions(inCategoryNamed: item.category.name, from: dataStore.transactions, categories: dataStore.categories, categoryId: item.category.id, dataStore: dataStore)
             .sorted { $0.rawDateTime > $1.rawDateTime }
     }
 
@@ -254,7 +254,7 @@ struct ReportsView: View {
 
                 Spacer(minLength: 8)
 
-                Text(CurrencyManager.signed(cm.formatAmount(item.amount.displayAmount), prefix: isExpense ? "-" : "+"))
+                Text(CurrencyManager.signed(cm.formatTotal(item.amount.displayAmount), prefix: isExpense ? "-" : "+"))
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
@@ -645,12 +645,12 @@ struct ReportsView: View {
                     )
                 },
                 total: total,
-                totalLabel: cm.formatAmount(total.displayAmount),
+                totalLabel: cm.formatTotal(total.displayAmount),
                 typeLabel: vm.selectedType == .expense
                     ? String(localized: "common.expenses")
                     : String(localized: "common.incomes"),
                 selectedId: filter?.category.name,
-                selectedLabel: filter.map { cm.formatAmount($0.amount.displayAmount) },
+                selectedLabel: filter.map { cm.formatTotal($0.amount.displayAmount) },
                 onTap: { hit in
                     switch hit {
                     case .hole:
@@ -682,7 +682,7 @@ struct ReportsView: View {
                     )
                 },
                 total: total,
-                totalLabel: cm.formatAmount(total.displayAmount),
+                totalLabel: cm.formatTotal(total.displayAmount),
                 typeLabel: String(localized: "common.transfers")
             )
         }
@@ -714,7 +714,7 @@ struct ReportsView: View {
                     Spacer()
 
                     // Transfers are neutral — no sign.
-                    Text(cm.formatAmount(item.amount.displayAmount))
+                    Text(cm.formatTotal(item.amount.displayAmount))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                         .monospacedDigit()
@@ -761,7 +761,7 @@ struct ReportsView: View {
                         Spacer()
 
                         let sign = vm.selectedType == .expense ? "-" : "+"
-                        Text(CurrencyManager.signed(cm.formatAmount(item.amount.displayAmount), prefix: sign))
+                        Text(CurrencyManager.signed(cm.formatTotal(item.amount.displayAmount), prefix: sign))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                             .monospacedDigit()
@@ -1028,7 +1028,7 @@ private struct ReportCategoryDetailSheet: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            Text(cm.formatAmount(item.amount.displayAmount))
+            Text(cm.formatTotal(item.amount.displayAmount))
                 .font(.title3.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(isExpense ? Color.expense : Color.income)

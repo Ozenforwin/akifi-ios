@@ -177,7 +177,8 @@ final class AnalyticsTabState {
             AnalyticsViewModel.cashflowData(
                 from: periodTransactions,
                 period: AnalyticsPeriod(key.period),
-                dataStore: store
+                dataStore: store,
+                role: { store.totalsRole(of: $0, scopeAccountId: key.scope.accountId) }
             )
         }
     }
@@ -193,7 +194,8 @@ final class AnalyticsTabState {
                 filtered,
                 type: type,
                 categories: categories,
-                amount: { store.amountInBaseDisplay($0) }
+                amount: { store.amountInBaseDisplay($0) },
+                role: { store.totalsRole(of: $0, scopeAccountId: key.period.scope.accountId) }
             )
             let total = spending.reduce(Decimal(0)) { $0 + $1.amount } // allowlisted-amount: CategorySpending.amount is already FX-normalized via amountInBaseDisplay
             return CategoryBreakdown(filtered: filtered, spending: spending, total: total)
@@ -235,35 +237,40 @@ final class AnalyticsTabState {
 enum AnalyticsDerivations {
     /// Per-category totals of the non-transfer rows of `type`, largest
     /// first (ties by category id, so the order is stable across recomputes).
+    ///
+    /// Settings → «Итоги» (`role`): counted transfer legs and loans become
+    /// the «Переводы» / «Долги» slices, so the slices still add up to the
+    /// total.
     static func categorySpending(
         _ transactions: [Transaction],
         type: CategoryType,
         categories: [Category],
-        amount: (Transaction) -> Decimal
+        amount: (Transaction) -> Decimal,
+        role: (Transaction) -> TotalsRole? = { $0.isTransfer ? nil : ($0.type == .income ? .income : .expense) }
     ) -> [CategorySpending] {
         var total: Decimal = 0
         var byCategory: [String: Decimal] = [:]
-        for tx in transactions where !tx.isTransfer {
-            switch (type, tx.type) {
-            case (.expense, .expense), (.income, .income): break
-            default: continue
-            }
+        let wanted: TotalsRole.Direction = type == .income ? .income : .expense
+        for tx in transactions {
+            guard let slice = TotalsSlice.id(of: tx, role: role(tx), wanted: wanted) else { continue }
             // ADR-001: per-category totals and the grand total are summed
-            // from the same FX-normalized value.
-            let value = amount(tx)
+            // from the same FX-normalized value (a legacy one-row transfer
+            // carries its direction in the sign).
+            let value = abs(amount(tx))
             total += value
-            byCategory[tx.categoryId ?? "uncategorized", default: 0] += value
+            byCategory[slice, default: 0] += value
         }
         guard total > 0 else { return [] }
 
         let categoryById = Dictionary(categories.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return byCategory.map { catId, value in
             let cat = categoryById[catId]
+            let synthetic = TotalsSlice.isSynthetic(catId)
             return CategorySpending(
                 id: catId,
-                name: cat?.name ?? String(localized: "common.other"),
-                icon: cat?.icon ?? "💰",
-                color: cat?.color ?? "#94A3B8",
+                name: synthetic ? TotalsSlice.name(catId) : (cat?.name ?? String(localized: "common.other")),
+                icon: synthetic ? TotalsSlice.icon(catId) : (cat?.icon ?? "💰"),
+                color: synthetic ? TotalsSlice.color(catId) : (cat?.color ?? "#94A3B8"),
                 amount: value,
                 percentage: Double(truncating: (value / total * 100) as NSDecimalNumber)
             )

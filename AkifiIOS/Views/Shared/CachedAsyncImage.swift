@@ -1,5 +1,6 @@
 import SwiftUI
 import CryptoKit
+import ImageIO
 
 /// Two-tier image cache: NSCache (memory) + disk (Caches directory).
 ///
@@ -28,7 +29,7 @@ private final class ImageCache: @unchecked Sendable {
     /// Disk tier — call off the main actor.
     func diskImage(for url: URL) -> UIImage? {
         guard let data = try? Data(contentsOf: diskPath(for: url)),
-              let image = UIImage(data: data) else { return nil }
+              let image = ImageDownsampler.image(from: data) else { return nil }
         memory.setObject(image, forKey: url as NSURL, cost: Self.cost(of: image))
         return image
     }
@@ -48,6 +49,29 @@ private final class ImageCache: @unchecked Sendable {
         let hash = SHA256.hash(data: Data(url.absoluteString.utf8))
         let name = hash.compactMap { String(format: "%02x", $0) }.joined()
         return diskDir.appendingPathComponent(name)
+    }
+}
+
+/// Avatars and other remote pictures are shown small (a 16 pt badge on a
+/// transaction row, 80 pt at most), but arrive as whatever was uploaded —
+/// often a multi-megapixel photo. Shown as is, every row's badge made the
+/// GPU shrink the full photo on every frame of a scroll (the stutter on
+/// «Семейный», 2026-11-29) and one picture filled the 50 MB cache. Decoded
+/// once, off the main thread, at most `maxPixel` on the long edge.
+enum ImageDownsampler {
+    static let maxPixel = 512
+
+    static func image(from data: Data, maxPixel: Int = maxPixel) -> UIImage? {
+        let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixel,
+        ]
+        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: cgImage)
     }
 }
 
@@ -96,7 +120,7 @@ struct CachedAsyncImage<Placeholder: View>: View {
         do {
             let (data, _) = try await URLSession.shared.data(from: url)
             let image = await Task.detached(priority: .utility) { () -> UIImage? in
-                guard let image = UIImage(data: data) else { return nil }
+                guard let image = ImageDownsampler.image(from: data) else { return nil }
                 ImageCache.shared.store(image, data: data, for: url)
                 return image
             }.value

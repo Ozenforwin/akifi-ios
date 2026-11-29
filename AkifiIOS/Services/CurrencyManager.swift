@@ -9,6 +9,9 @@ final class CurrencyManager {
         }
     }
     var rates: [String: Double] = [:]
+    /// Settings → «Итоги» → «Округлять итоги»: `formatTotal` drops the
+    /// fractional part. Rows keep theirs.
+    var roundTotals: Bool = UserDefaults.standard.bool(forKey: TotalsRules.roundKey)
 
     private let exchangeRateService = ExchangeRateService()
 
@@ -121,6 +124,17 @@ final class CurrencyManager {
         let formatter = wholeUnits ? wholeFormatter : decimalFormatter
         let formatted = formatter.string(from: converted as NSDecimalNumber) ?? "0"
         return "\(formatted) \(selectedCurrency.symbol)"
+    }
+
+    /// A TOTAL — a sum of rows (month tiles, a category's spending, a
+    /// report's sum): in whole units while «Округлять итоги» is on.
+    func formatTotal(_ amount: Decimal) -> String {
+        formatAmount(amount, wholeUnits: roundTotals)
+    }
+
+    /// `formatTotal` in a given currency, without conversion.
+    func formatTotal(_ amount: Decimal, currency: Currency) -> String {
+        formatInCurrency(amount, currency: currency, wholeUnits: roundTotals)
     }
 
     /// Format an amount in a specific target currency without any FX

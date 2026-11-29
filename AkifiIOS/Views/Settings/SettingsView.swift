@@ -134,6 +134,15 @@ struct SettingsView: View {
                 }
 
                 NavigationLink {
+                    ApplePaySetupView()
+                } label: {
+                    SettingsRow(
+                        icon: "bolt.fill", color: .indigo, title: String(localized: "payments.setup.title"),
+                        value: "Apple Pay"
+                    )
+                }
+
+                NavigationLink {
                     PaymentDefaultsView()
                 } label: {
                     SettingsRow(icon: "creditcard.fill", color: .blue, title: String(localized: "settings.paymentDefaults"))
@@ -162,6 +171,8 @@ struct SettingsView: View {
                     )
                 }
             }
+
+            TotalsSettingsSection()
 
             Section(header: Text(String(localized: "settings.section.data"))) {
                 NavigationLink {
@@ -621,8 +632,6 @@ struct HapticToggleRow: View {
 struct LanguagePickerView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @AppStorage("appLanguage") private var appLanguage = "system"
-    @State private var showRestartAlert = false
-
     private let languages: [(id: String, name: String, flag: String)] = [
         ("system", "System", "🌐"),
         ("ru", "Русский", "🇷🇺"),
@@ -635,12 +644,14 @@ struct LanguagePickerView: View {
             ForEach(languages, id: \.id) { lang in
                 Button {
                     let oldLang = appLanguage
+                    guard oldLang != lang.id else { return }
+                    HapticManager.selection()
                     appLanguage = lang.id
-                    applyLanguage(lang.id)
-                    if oldLang != lang.id {
-                        showRestartAlert = true
-                        Task { await rescheduleLocalizedNotifications() }
-                    }
+                    AnalyticsService.logChangeLanguage(to: lang.id)
+                    // Applied at once: the whole interface is rebuilt in
+                    // the new language (and returns to the first screen).
+                    AppLanguageState.shared.select(lang.id)
+                    Task { await rescheduleLocalizedNotifications() }
                 } label: {
                     HStack(spacing: 12) {
                         Text(lang.flag)
@@ -658,20 +669,6 @@ struct LanguagePickerView: View {
         }
         .navigationTitle(String(localized: "settings.language"))
         .navigationBarTitleDisplayMode(.inline)
-        .alert(String(localized: "settings.language.restartTitle"), isPresented: $showRestartAlert) {
-            Button(String(localized: "settings.language.later"), role: .cancel) {}
-        } message: {
-            Text(String(localized: "settings.language.restartMessage"))
-        }
-    }
-
-    private func applyLanguage(_ code: String) {
-        if code == "system" {
-            UserDefaults.standard.removeObject(forKey: "AppleLanguages")
-        } else {
-            UserDefaults.standard.set([code], forKey: "AppleLanguages")
-        }
-        AnalyticsService.logChangeLanguage(to: code)
     }
 
     /// When the user changes language, locally-scheduled notifications still

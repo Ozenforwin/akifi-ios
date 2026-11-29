@@ -231,8 +231,26 @@ struct InsightCardView: View {
                 }
 
                 Spacer(minLength: 0)
+
+                // A visible way out (the swipe stays).
+                if let onDismiss {
+                    Button {
+                        HapticManager.light()
+                        withAnimation(.easeOut(duration: 0.2)) { onDismiss() }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .frame(width: 32, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(String(localized: "insights.dismiss"))
+                }
             }
-            .akifiCard()
+            // The kind's colour washes the whole card (a warning reads as
+            // one before its text does).
+            .akifiCard(tint: insight.kind.color)
             .offset(x: dragOffset)
         }
         .opacity(1.0 - min(abs(dragOffset) / 400.0, 0.4))

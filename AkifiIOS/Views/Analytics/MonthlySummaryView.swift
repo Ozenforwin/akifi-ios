@@ -67,7 +67,10 @@ struct MonthlySummaryView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text(appViewModel.currencyManager.formatAmount(net))
+                // A loss reads with its minus, not only in red.
+                Text(net < 0
+                     ? CurrencyManager.signed(appViewModel.currencyManager.formatTotal(net), prefix: "-")
+                     : appViewModel.currencyManager.formatTotal(net))
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(net >= 0 ? Color.income : Color.expense)
@@ -103,7 +106,7 @@ struct MonthlySummaryView: View {
                 }
             }
 
-            Text(appViewModel.currencyManager.formatAmount(amount))
+            Text(appViewModel.currencyManager.formatTotal(amount))
                 .font(.title3.weight(.semibold))
                 .monospacedDigit()
                 .lineLimit(1)
