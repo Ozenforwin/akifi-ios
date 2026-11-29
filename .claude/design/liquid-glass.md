@@ -162,7 +162,8 @@ Fallback mapping (iOS 18–25), provided by `Glass.swift`:
   with the bar (21 pt on 26, 16 pt before). *Superseded in phase B — see
   §8.*
 - **Banners** (offline, data issue, auto-match undo) float 50 pt below the top
-  safe-area edge — over the title, never over toolbar buttons.
+  safe-area edge — over the title, never over toolbar buttons. *Superseded
+  — see §13.*
 - **Home toolbar:** large title «Главная»; top-trailing currency switcher
   (`Menu`), fixed spacer, profile avatar without the shared glass plate
   (`sharedBackgroundVisibility(.hidden)`). Other tab roots keep their own
@@ -235,7 +236,8 @@ Fallback mapping (iOS 18–25), provided by `Glass.swift`:
   A short arc of accent light runs round the outline every 3.2 s
   (`RunningGlowBorder`, DesignSystem) — the one sanctioned animated
   gradient, asked for by Vladimir; none under Reduce Motion, none on a
-  card peeking behind the deck's front card.
+  card peeking behind the deck's front card. At most 30 fps, paused while
+  the card is off screen (scrolled away, another tab, app in background).
 - **«Вид категорий» is back** (Settings, `CategoryLayout`, key
   `categoryLayout`): «Кольцо» / «Сетка» / «Список» in the full form's
   «Категория» and in the «Все» picker of quick entry. «Кольцо»: up to 8
@@ -400,3 +402,47 @@ Fallback mapping (iOS 18–25), provided by `Glass.swift`:
 - **Upload:** ≈1200 px wide JPEG (quality 0.8), a new bitmap encoded with no
   metadata (no EXIF / GPS / camera). Downloads go through the authenticated
   Storage API — no public or signed URLs anywhere.
+
+## 13. UX audit fixes — Home (2026-11-29)
+- **Banners above the «+».** Offline, data issue, auto-match undo and the
+  quick-entry toast stack just above the floating «+»
+  (`AkifiChrome.bannerBottomInset`; on the Assistant tab above where it
+  would be — over the composer), 72 pt above the keyboard while one is up.
+  At the top they covered the large title. They slide up from below; Reduce
+  Motion: fade. Signed-out screens keep `bannerTopInset`.
+- **«Доступно сегодня»** in the empty middle of a card WITHOUT a cover
+  (Vladimir): Analytics' number (`BudgetMath.minDailySafeToSpend`, same
+  resolved metrics), scoped to the budgets that cover the account — the
+  ones listing it and the ones on every account (`AccountAvailableToday`).
+  Nothing without such a budget, nothing with the balance hidden, nothing
+  on a cover card; red once today's allowance is 0.
+- **Accessibility text sizes:** the account card drops the bank-card
+  proportion and grows with its content; the name wraps to two lines under
+  the icon row; the eye goes under the balance. Deck strips grow with
+  Dynamic Type. The month card stacks income over expense; insight cards put
+  the tile and ✕ above the text; the pinned account bar stops at xxxLarge.
+- **Card swipes** (carousel, deck, insight cards) are a UIKit pan attached
+  as a gesture (`HorizontalPanGesture`, iOS 18
+  `UIGestureRecognizerRepresentable`): it starts only on a sideways
+  movement, never covers the buttons in the card, and a cancelled drag
+  springs back.
+- **Zero is neutral.** An amount that shows as zero is never green / red
+  (`AmountTone`) — the month card, the account card, the pinned bar.
+- **Insight tones** (`InsightTone`): facts («Крупная трата») on the plain
+  card with an accent tile; red only for going over (month dearer than the
+  last), amber for warnings, green for good news.
+- **Аки in empty states:** `EmptyStateView` shows the mascot (mood from the
+  subject's symbol, or passed in), rising in once; Reduce Motion: a fade.
+  Decorative — VoiceOver reads the title.
+- **Motion tokens** (`AkifiMotion`): `commit` (a user's action lands),
+  `settle` (spring back, rolling numbers), `reveal` (appear / expand),
+  `fade`. Reduce Motion is built in: short un-bouncy curves, slides become
+  fades (`akifiAnimation`, `akifiTransition`, `withAkifiMotion`). New code
+  uses them instead of ad-hoc springs.
+- **Home header:** `.scrollEdgeEffectStyle(.hard, for: .top)` (iOS 26) — the
+  month card's sums no longer show through the collapsed title; the
+  currency menu reads «₽ ▾», «Валюта отображения» for VoiceOver.
+- **Account form:** icon and colour choices are buttons (colours named,
+  selected trait, 44 pt); title «Изменить счёт»; the balance shows grouped
+  digits until edited; with unsaved edits a swipe down is off and «Отмена»
+  asks «Отменить изменения?».
