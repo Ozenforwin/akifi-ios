@@ -65,12 +65,9 @@ final class NotificationDelegate: NSObject, MessagingDelegate, UNUserNotificatio
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         let userInfo = response.notification.request.content.userInfo
         if let tab = userInfo["tab"] as? String {
-            NotificationCenter.default.post(name: .pushNotificationTapped, object: nil, userInfo: ["tab": tab])
+            // Kept until the signed-in UI takes it (also on a cold start).
+            Task { @MainActor in PushRouteInbox.shared.receive(tab) }
         }
         completionHandler()
     }
-}
-
-extension Notification.Name {
-    static let pushNotificationTapped = Notification.Name("pushNotificationTapped")
 }

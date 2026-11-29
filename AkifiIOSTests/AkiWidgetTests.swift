@@ -355,4 +355,61 @@ final class AkiWidgetScreenshotTests: XCTestCase {
         .background(Color(red: 0.12, green: 0.23, blue: 0.37))
         try save("aki-lock", size: CGSize(width: 400, height: 420), sheet)
     }
+
+    /// The daily norm's three states (2026-11-29): normal, a budget used up
+    /// for the period (the owner's «Байк»), and not set — small, medium,
+    /// large and the Lock Screen.
+    func testDailyNormStatesSheet() throws {
+        let noon = at(14, 20)
+        let normal = snapshot(now: noon)
+        var exhausted = snapshot(spent: 0, limit: 0, now: noon)
+        var info = DailyNormInfo(source: .budget, basis: .budget)
+        info.budgetName = "Байк"
+        info.exhausted = true
+        info.overspend = 338_480_00
+        info.periodEnd = "2099-12-31"
+        exhausted.dailyNorm = info
+        var notSet = snapshot(limit: nil, now: noon)
+        notSet.dailyNorm = DailyNormInfo(source: .auto, basis: .notSet)
+        let states = [normal, exhausted, notSet]
+
+        let small = CGSize(width: 158, height: 158), medium = CGSize(width: 338, height: 158), large = CGSize(width: 338, height: 354)
+        let sheet = VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 14) {
+                ForEach(Array(states.enumerated()), id: \.offset) { _, s in
+                    let card = AkiCopy.limitCard(s, day: AkiDay(snapshot: s, now: noon))
+                    self.tile(card.palette, size: small) { AkiSmallCardView(card: card, renderingMode: .fullColor) }
+                }
+                VStack(spacing: 10) {
+                    ForEach(Array(states.enumerated()), id: \.offset) { _, s in
+                        let day = AkiDay(snapshot: s, now: noon)
+                        AkiAccessoryView(kind: .limit, snapshot: s, day: day, family: .accessoryRectangular)
+                            .padding(.horizontal, 6)
+                            .frame(width: 170, height: 52)
+                            .background(Color.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                }
+                .foregroundStyle(.white)
+                .padding(8)
+                .background(Color(red: 0.12, green: 0.23, blue: 0.37), in: RoundedRectangle(cornerRadius: 12))
+            }
+            HStack(alignment: .top, spacing: 14) {
+                ForEach(Array(states.enumerated()), id: \.offset) { _, s in
+                    let day = AkiDay(snapshot: s, now: noon)
+                    let view = AkiTodayMediumView(snapshot: s, day: day, renderingMode: .fullColor)
+                    self.tile(AkiPalette.palette(view.mood), size: medium) { view }
+                }
+            }
+            HStack(alignment: .top, spacing: 14) {
+                ForEach(Array(states.enumerated()), id: \.offset) { _, s in
+                    let day = AkiDay(snapshot: s, now: noon)
+                    let view = AkiTodayLargeView(snapshot: s, day: day, date: noon, renderingMode: .fullColor)
+                    self.tile(AkiPalette.palette(view.mood), size: large) { view }
+                }
+            }
+        }
+        .padding(20)
+        .background(Color(white: 0.92))
+        try save("aki-norm-states", size: CGSize(width: 3 * 338 + 2 * 14 + 40, height: 158 + 158 + 354 + 2 * 14 + 40), sheet)
+    }
 }

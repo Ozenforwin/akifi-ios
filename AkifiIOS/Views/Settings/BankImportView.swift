@@ -183,7 +183,7 @@ struct BankImportView: View {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .font(.caption)
                                 .foregroundStyle(.orange)
-                            Text(String(format: String(localized: "import.duplicate.summary"),
+                            Text(String(format: String(localized: "import.duplicate.summary"), locale: AppLanguage.locale,
                                         autoTransferDupIndices.count))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -257,28 +257,39 @@ struct BankImportView: View {
                 }
             }
 
-            // Import button
-            Section {
-                Button {
-                    Task { await importSelected(result) }
-                } label: {
-                    Group {
-                        if isImporting {
-                            ProgressView()
-                        } else {
-                            Text(String(localized: "import.importCount.\(selectedIndices.count)"))
-                                .font(.headline)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-                }
-                .disabled(selectedIndices.isEmpty || isImporting)
-            }
         }
         .listStyle(.insetGrouped)
-        .akifiFloatingButtonClearance()
+        // The import button stays on screen however long the statement is
+        // (it used to sit after the last row). The floating «+» hovers on
+        // this screen (pushed from Settings): the button leaves it its
+        // place at the trailing end of the same line.
+        .akifiSafeAreaBar(edge: .bottom) {
+            Button {
+                Task { await importSelected(result) }
+            } label: {
+                Group {
+                    if isImporting {
+                        ProgressView()
+                    } else {
+                        Text(String(localized: "import.importCount.\(selectedIndices.count)"))
+                            .font(.headline)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.akifiPrimary)
+            .controlSize(.large)
+            .disabled(selectedIndices.isEmpty || isImporting)
+            .padding(.leading, AkifiChrome.screenEdgeInset)
+            .padding(.trailing, AkifiChrome.floatingButtonTrailingInset + Self.addButtonRoom)
+            .padding(.vertical, 12)
+        }
     }
+
+    /// The floating «+» (56 pt) and a gap.
+    private static let addButtonRoom: CGFloat = 56 + 12
 
     private func duplicateBadge(_ text: String) -> some View {
         Text(text)
@@ -376,8 +387,16 @@ struct BankImportView: View {
             let (responseData, _) = try await URLSession.shared.data(for: request)
             let response = try JSONDecoder().decode(ParseStatementResponse.self, from: responseData)
 
-            guard response.ok else {
-                self.error = response.error ?? "Parse failed"
+            guard response.ok == true else {
+                // The server's own text is technical English («Validation
+                // error», «daily_limit»): the user gets a localized one, the
+                // log keeps the detail.
+                if let detail = response.error {
+                    AppLogger.network.info("parse-bank-statement failed: \(detail)")
+                }
+                self.error = response.error == "daily_limit"
+                    ? String(localized: "import.error.dailyLimit")
+                    : String(localized: "import.parseFailed")
                 isParsing = false
                 return
             }
@@ -420,6 +439,9 @@ struct BankImportView: View {
                     !txs[idx].isDuplicate && !autoTransferDupIndices.contains(idx)
                 }
             )
+        } catch is DecodingError {
+            // An answer that isn't the parser's JSON (a gateway error page).
+            self.error = String(localized: "import.parseFailed")
         } catch {
             self.error = error.localizedDescription
         }
@@ -595,7 +617,9 @@ struct BankImportView: View {
 
 // Matches backend response: { ok, transactions[], statement_info {} }
 struct ParseStatementResponse: Decodable {
-    let ok: Bool
+    /// Absent on the server's error answers (`{ "error": … }`), which must
+    /// still decode — they used to surface as a raw decoding error.
+    let ok: Bool?
     let error: String?
     let transactions: [ParsedTransaction]?
     let statementInfo: StatementInfo?

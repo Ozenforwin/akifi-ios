@@ -102,13 +102,28 @@ struct AkiDay: Equatable, Sendable {
     /// Minutes until midnight.
     let minutesLeft: Int
     let streak: AkiStreak
-    /// The day's allowance (minor units); nil without a budget.
+    /// The day's allowance (minor units); nil when the norm isn't set or
+    /// is exhausted (see `exhausted`).
     let limit: Int64?
     let spent: Int64
     let income: Int64
     let expense: Int64
     /// Any account's balance is hidden with the eye.
     let balanceHidden: Bool
+    /// The norm's budget (or monthly amount) is spent past its end.
+    let exhausted: Exhausted?
+    /// Settings → «Виджеты»: Lock Screen amounts redacted while locked.
+    let hidesAmountsWhenLocked: Bool
+
+    struct Exhausted: Equatable, Sendable {
+        /// The budget's name; nil for «Своя сумма».
+        let name: String?
+        /// How far past the limit, ≥ 0.
+        let overspend: Int64
+    }
+
+    /// No norm to show: not set up, nothing to average.
+    var normNotSet: Bool { limit == nil && exhausted == nil }
 
     /// Spent against the limit, percent (0 without a limit).
     var utilization: Int {
@@ -132,14 +147,30 @@ struct AkiDay: Equatable, Sendable {
             best: snapshot.bestStreak ?? 0,
             on: now, calendar: calendar
         )
-        limit = snapshot.dailyLimit
-        spent = snapshot.dailySpentToday
+        switch snapshot.normState {
+        case .normal(let limit, let spent):
+            self.limit = limit
+            self.spent = spent
+            exhausted = nil
+        case .exhausted(let name, let overspend):
+            limit = nil
+            spent = 0
+            exhausted = Exhausted(name: name, overspend: overspend)
+        case .notSet:
+            limit = nil
+            spent = 0
+            exhausted = nil
+        }
         income = snapshot.todayIncome
         expense = snapshot.todayExpense
         balanceHidden = snapshot.accounts?.contains { $0.isBalanceHidden } ?? false
+        hidesAmountsWhenLocked = snapshot.hidesLockScreenAmounts ?? true
     }
 
-    init(hour: Int, minutesLeft: Int? = nil, streak: AkiStreak, limit: Int64?, spent: Int64, income: Int64, expense: Int64, balanceHidden: Bool) {
+    init(
+        hour: Int, minutesLeft: Int? = nil, streak: AkiStreak, limit: Int64?, spent: Int64, income: Int64, expense: Int64,
+        balanceHidden: Bool, exhausted: Exhausted? = nil, hidesAmountsWhenLocked: Bool = true
+    ) {
         self.hour = hour
         self.minutesLeft = minutesLeft ?? max(0, (24 - hour) * 60)
         self.streak = streak
@@ -148,6 +179,8 @@ struct AkiDay: Equatable, Sendable {
         self.income = income
         self.expense = expense
         self.balanceHidden = balanceHidden
+        self.exhausted = exhausted
+        self.hidesAmountsWhenLocked = hidesAmountsWhenLocked
     }
 }
 
@@ -173,6 +206,9 @@ enum AkiMoodResolver {
         // 4. Evening with nothing recorded — only when there is a streak to
         //    lose (the design's «стрик сгорит в полночь»).
         if day.isEvening, day.streak.atRisk { return .nudge }
+        // The norm's budget is used up for the period: worried, not the
+        // red «broke» of one day over — it stays so for days.
+        if day.exhausted != nil { return .worried }
         // 5–6. The limit.
         if day.limit != nil {
             if day.utilization >= 100 { return .broke }

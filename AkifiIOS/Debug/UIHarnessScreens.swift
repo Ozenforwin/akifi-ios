@@ -320,7 +320,7 @@ enum UIHarnessScreen: String, CaseIterable, Hashable {
     // Settings and its pushes
     case settings, beta, profile, categories, notifications, ai, theme, language
     case baseCurrency, activeCurrencies, paymentDefaults, export, bankImport, reconciliation
-    case premium, tags
+    case premium, tags, widgets
     // Beta features
     case savings, savingsDetail, savingsForm, contribution
     case deposits, depositDetail, depositForm
@@ -342,7 +342,7 @@ enum UIHarnessScreen: String, CaseIterable, Hashable {
 
     var presentation: Presentation {
         switch self {
-        case .settings, .journal, .components: .root
+        case .settings, .components: .root
         case .savingsForm, .contribution, .depositForm, .challengeDetail, .challengeForm,
              .journalForm, .receipt, .currencyPicker: .sheet
         case .levelUp, .streak: .overlay
@@ -391,8 +391,6 @@ struct UIHarnessScreenHost: View {
     @ViewBuilder
     private var rootScreen: some View {
         switch screen {
-        case .journal:
-            JournalTabView()
         case .components:
             NavigationStack { UIHarnessComponentsGallery() }
         default:
@@ -437,6 +435,7 @@ private struct UIHarnessPushedScreen: View {
         case .reconciliation: CurrencyReconciliationView()
         case .premium: PremiumPaywallView()
         case .tags: TagManagementView()
+        case .widgets: WidgetSettingsView()
         case .savings: SavingsGoalListView()
         case .savingsDetail: savingsDetail
         case .deposits: DepositListView()
@@ -449,6 +448,7 @@ private struct UIHarnessPushedScreen: View {
         case .netWorth: NetWorthDashboardView()
         case .assets: AssetListView(viewModel: NetWorthViewModel())
         case .debts: DebtsListView()
+        case .journal: JournalView()
         case .journalDetail:
             if let note = UIHarnessFixtures.notes().first(where: { $0.noteType == .reflection }) {
                 JournalNoteDetailView(note: note, viewModel: app.journalViewModel, dataStore: app.dataStore)

@@ -318,7 +318,7 @@ struct JournalNoteCardView: View {
         return ReflectionPeriodSummary(
             totalText: totalStr,
             countText: String(
-                format: String(localized: "journal.reflection.txCountShort %lld"),
+                format: String(localized: "journal.reflection.txCountShort %lld"), locale: AppLanguage.locale,
                 transactions.count
             )
         )

@@ -28,7 +28,7 @@ struct BetaFeaturesView: View {
                 .accessibilityElement(children: .combine)
             }
 
-            Section(header: Text(String(localized: "settings.beta.section.netWorth"))) {
+            Section(String(localized: "settings.beta.section.netWorth")) {
                 NavigationLink {
                     NetWorthDashboardView()
                 } label: {
@@ -63,7 +63,7 @@ struct BetaFeaturesView: View {
                 }
             }
 
-            Section(header: Text(String(localized: "settings.beta.section.investing"))) {
+            Section(String(localized: "settings.beta.section.investing")) {
                 NavigationLink {
                     PortfolioDashboardView()
                 } label: {
@@ -98,7 +98,7 @@ struct BetaFeaturesView: View {
                 }
             }
 
-            Section(header: Text(String(localized: "settings.beta.section.planning"))) {
+            Section(String(localized: "settings.beta.section.planning")) {
                 NavigationLink {
                     SavingsGoalListView()
                 } label: {
@@ -133,7 +133,7 @@ struct BetaFeaturesView: View {
                 }
             }
 
-            Section(header: Text(String(localized: "settings.beta.section.insights"))) {
+            Section(String(localized: "settings.beta.section.insights")) {
                 NavigationLink {
                     ReportsView()
                 } label: {
@@ -144,12 +144,63 @@ struct BetaFeaturesView: View {
                         badge: "BETA"
                     )
                 }
+
+                // Notes and monthly reflections; the weekly-digest push
+                // opens it too (`AppScreen.journal`).
+                NavigationLink {
+                    AppScreen.journal.destination
+                } label: {
+                    SettingsRow(
+                        icon: "book.fill",
+                        color: .indigo,
+                        title: String(localized: "journal.title"),
+                        badge: "BETA"
+                    )
+                }
             }
         }
         .listStyle(.insetGrouped)
         .akifiFloatingButtonClearance()
         .navigationTitle(String(localized: "settings.beta.title"))
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+extension AppScreen {
+    /// The screen itself, without a navigation stack — pushed from Settings
+    /// («Бета-функции», «Виджеты»), or wrapped by `AppScreenSheet`.
+    @MainActor @ViewBuilder
+    var destination: some View {
+        switch self {
+        case .journal: JournalView()
+        case .savings: SavingsGoalListView()
+        case .widgetSettings: WidgetSettingsView()
+        }
+    }
+}
+
+/// A Beta screen opened from outside Settings (a tapped notification, the
+/// assistant): over the current tab with its own stack and a close button,
+/// so the user is not pulled out of where they were.
+struct AppScreenSheet: View {
+    let screen: AppScreen
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            screen.destination
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button {
+                            dismiss()
+                        } label: {
+                            Image(systemName: "xmark")
+                        }
+                        .accessibilityLabel(String(localized: "common.close"))
+                    }
+                }
+        }
+        .onAppear { AnalyticsService.logScreen(screen.screenName) }
     }
 }
 

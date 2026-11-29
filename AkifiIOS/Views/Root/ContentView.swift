@@ -176,6 +176,8 @@ struct MainTabView: View {
     /// «Знакомство с Akifi» — the invitation in place of a tour that
     /// starts by itself.
     @State private var showTourIntro = false
+    /// A Beta screen (Journal, Savings) opened by a push or the assistant.
+    @State private var openScreen: AppScreen?
 
     private struct PendingInvite: Identifiable {
         let code: String
@@ -354,11 +356,21 @@ struct MainTabView: View {
                 }
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .pushNotificationTapped)) { notification in
-            if let tabName = notification.userInfo?["tab"] as? String,
-               let tab = AppTab(pushTarget: tabName) {
+        // A tapped notification: its tab, or a Beta screen over the current
+        // one (the weekly digest → Journal, a goal milestone → Savings).
+        // `initial: true` takes a tap that cold-started the app.
+        .onChange(of: PushRouteInbox.shared.pending, initial: true) { _, _ in
+            switch PushRouteInbox.shared.take() {
+            case .tab(let tab):
                 withAnimation { selectedTab = tab }
+            case .screen(let screen):
+                openScreen = screen
+            case nil:
+                break
             }
+        }
+        .sheet(item: $openScreen) { screen in
+            AppScreenSheet(screen: screen)
         }
         .sheet(item: $activeSheet) { sheet in
             Group {
@@ -431,6 +443,9 @@ struct MainTabView: View {
                 pendingInvite = PendingInvite(code: code, kind: .account)
             case .budgetInvite(let code):
                 pendingInvite = PendingInvite(code: code, kind: .budget)
+            case .screen(let screen):
+                openScreen = screen
+                AnalyticsService.logEvent("widget_tap", params: ["target": screen.screenName.lowercased()])
             case .authCallback:
                 break  // handled by AuthManager
             }
@@ -655,12 +670,12 @@ struct MainTabView: View {
         switch AssistantRoute(target) {
         case .selectTab(let tab):
             selectedTab = tab
+        case .openScreen(let screen):
+            openScreen = screen
         case .addExpense:
             presentQuickEntry(QuickEntryRequest(mode: .expense, source: .assistant))
         case .addIncome:
             presentQuickEntry(QuickEntryRequest(mode: .income, source: .assistant))
-        case .none:
-            break
         }
     }
 
