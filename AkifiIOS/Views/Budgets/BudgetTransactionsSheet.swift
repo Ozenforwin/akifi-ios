@@ -28,6 +28,8 @@ struct BudgetTransactionsSheet: View {
     /// `.task` fires after the first frame — without this guard the sheet
     /// flashes the empty state before the rows land.
     @State private var loaded = false
+    /// The operation opened from the list (its form, as in «Операции»).
+    @State private var editingTransaction: Transaction?
 
     private func reload() {
         defer { loaded = true }
@@ -130,11 +132,19 @@ struct BudgetTransactionsSheet: View {
                             TransactionDayHeader(title: TransactionDayGrouping.title(for: group.day), total: nil)
                                 .transactionDayHeaderRow()
                             ForEach(Array(group.transactions.enumerated()), id: \.element.id) { index, tx in
-                                TransactionRowView(
-                                    transaction: tx,
-                                    category: tx.categoryId.flatMap { categoryIndex[$0] },
-                                    account: tx.accountId.flatMap { dataStore.currencyContext.accountsById[$0] }
-                                )
+                                // Rows open the operation, like everywhere
+                                // else the app lists operations.
+                                Button {
+                                    editingTransaction = tx
+                                } label: {
+                                    TransactionRowView(
+                                        transaction: tx,
+                                        category: tx.categoryId.flatMap { categoryIndex[$0] },
+                                        account: tx.accountId.flatMap { dataStore.currencyContext.accountsById[$0] }
+                                    )
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
                                 .transactionListRow(.at(index, of: group.transactions.count))
                             }
                         }
@@ -158,6 +168,37 @@ struct BudgetTransactionsSheet: View {
         }
         .presentationDetents([.medium, .large])
         .task(id: dataStore.transactions.count) { reload() }
+        .sheet(item: $editingTransaction) { tx in
+            editForm(for: tx)
+        }
+    }
+
+    /// The same routing as the «Операции» tab (M2): an auto-transfer leg is
+    /// edited through its main expense, a transfer in the transfer form.
+    @ViewBuilder
+    private func editForm(for tx: Transaction) -> some View {
+        let onSave: () async -> Void = {
+            await dataStore.loadAll()
+            // An edited amount keeps the count — reload the rows here.
+            reload()
+        }
+        if tx.isAutoTransferLeg, let main = dataStore.mainExpense(forAutoTransferLeg: tx) {
+            TransactionFormView(
+                categories: dataStore.displayCategories,
+                accounts: dataStore.accounts,
+                editingTransaction: main,
+                onSave: onSave
+            )
+        } else if tx.isTransfer {
+            TransferFormView(accounts: dataStore.accounts, editingTransaction: tx, onSave: onSave)
+        } else {
+            TransactionFormView(
+                categories: dataStore.displayCategories,
+                accounts: dataStore.accounts,
+                editingTransaction: tx,
+                onSave: onSave
+            )
+        }
     }
 
     /// A full-width list row with no row chrome — the content draws its

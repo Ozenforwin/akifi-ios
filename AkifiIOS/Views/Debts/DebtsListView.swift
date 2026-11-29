@@ -6,6 +6,9 @@ struct DebtsListView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @State private var showAddPerson = false
     @State private var showClosed = false
+    /// The first refresh has finished — before it an empty list means
+    /// «not loaded yet», not «no debts» (it used to show a blank list).
+    @State private var didLoad = false
 
     private var dataStore: DataStore { appViewModel.dataStore }
     private var debts: DebtsStore { appViewModel.debts }
@@ -60,14 +63,18 @@ struct DebtsListView: View {
         }
         .listStyle(.insetGrouped)
         .overlay {
-            if entries.isEmpty && !debts.isLoading {
-                ContentUnavailableView {
-                    Label(String(localized: "debts.empty.title"), systemImage: "person.2")
-                } description: {
-                    Text(String(localized: "debts.empty.body"))
-                } actions: {
-                    Button(String(localized: "debts.addPerson")) { showAddPerson = true }
-                        .buttonStyle(.borderedProminent)
+            if entries.isEmpty {
+                if !didLoad || debts.isLoading || dataStore.isLoading {
+                    LoadingView()
+                } else {
+                    EmptyStateView(
+                        title: String(localized: "debts.empty.title"),
+                        systemImage: "person.2",
+                        description: String(localized: "debts.empty.body"),
+                        actionTitle: String(localized: "debts.addPerson")
+                    ) {
+                        showAddPerson = true
+                    }
                 }
             }
         }
@@ -85,7 +92,10 @@ struct DebtsListView: View {
         .sheet(isPresented: $showAddPerson) {
             DebtFormSheet(mode: .create(initial: nil))
         }
-        .task { await debts.refresh(dataStore: dataStore) }
+        .task {
+            await debts.refresh(dataStore: dataStore)
+            didLoad = true
+        }
         .refreshable {
             await dataStore.loadAll()
             await debts.refresh(dataStore: dataStore)

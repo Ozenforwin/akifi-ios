@@ -92,6 +92,11 @@ final class AchievementsViewModel {
         userAchievements.first { $0.achievementId == achievement.id }?.progress ?? 0
     }
 
+    /// Server timestamp of the unlock, nil while locked.
+    func unlockedAt(_ achievement: Achievement) -> String? {
+        userAchievements.first { $0.achievementId == achievement.id }?.unlockedAt
+    }
+
     func load() async {
         isLoading = true
         error = nil

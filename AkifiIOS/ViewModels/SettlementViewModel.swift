@@ -134,6 +134,16 @@ final class SettlementViewModel {
     var isLoading = false
     var errorMessage: String?
 
+    /// One settlement write at a time: a double tap on «Отметить как
+    /// рассчитались» wrote two rows and overpaid the account (UX audit
+    /// 2026-11-29). The card disables its buttons and shows progress while
+    /// this is busy.
+    private(set) var settlementWrites = InFlightGuard()
+    var isRecordingSettlement: Bool { settlementWrites.isBusy }
+    /// The one key every settlement write takes — recording and undoing
+    /// change the same balances, so they never overlap.
+    nonisolated static let settlementWriteKey = "settlement"
+
     private let settlementRepo = SettlementRepository()
     private let txMemberRepo = TransactionMemberSettlementRepository()
     private let supabase = SupabaseManager.shared.client
@@ -443,6 +453,11 @@ final class SettlementViewModel {
             errorMessage = String(localized: "settlement.offline.approximate")
             return
         }
+        // Claimed before the first `await`: a second tap runs on the main
+        // actor only after this line, and finds the key taken.
+        guard settlementWrites.begin(Self.settlementWriteKey) else { return }
+        defer { settlementWrites.end(Self.settlementWriteKey) }
+        errorMessage = nil
         do {
             let user = try await SupabaseManager.shared.currentUserId()
             // Informational period, in the transactions' wall-clock days.
@@ -483,6 +498,8 @@ final class SettlementViewModel {
         dataStore: DataStore,
         currencyManager: CurrencyManager? = nil
     ) async {
+        guard settlementWrites.begin(Self.settlementWriteKey) else { return }
+        defer { settlementWrites.end(Self.settlementWriteKey) }
         do {
             try await settlementRepo.delete(id: settlement.id)
             await load(

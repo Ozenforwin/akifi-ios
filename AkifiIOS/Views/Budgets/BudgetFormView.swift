@@ -485,9 +485,11 @@ struct BudgetFormView: View {
                 _ = try await budgetRepo.create(input)
                 AnalyticsService.logCreateBudget(period: period.rawValue)
             }
+            HapticManager.success()
             await onSave()
             dismiss()
         } catch {
+            HapticManager.error()
             errorMessage = error.localizedDescription
         }
 

@@ -76,5 +76,8 @@ struct AchievementBadgeView: View {
         .akifiCard(.compact, padding: 10)
         .opacity(isUnlocked ? 1 : 0.7)
         .accessibilityElement(children: .combine)
+        .accessibilityValue(isUnlocked
+                            ? String(localized: "achievements.state.unlocked")
+                            : String(localized: "achievements.state.locked"))
     }
 }

@@ -5,12 +5,21 @@ struct ChallengesListView: View {
     @State private var vm = SavingsChallengesViewModel()
     @State private var showForm = false
     @State private var selectedChallenge: SavingsChallenge?
+    /// The first load has finished — before it an empty list means «not
+    /// loaded yet» (it used to show a blank list).
+    @State private var didLoad = false
 
     private var dataStore: DataStore { appViewModel.dataStore }
 
     var body: some View {
         List {
-            if vm.challenges.isEmpty && !vm.isLoading {
+            if vm.challenges.isEmpty && (!didLoad || vm.isLoading) {
+                Section {
+                    LoadingView()
+                        .padding(.vertical, 40)
+                        .listRowBackground(Color.clear)
+                }
+            } else if vm.challenges.isEmpty {
                 Section {
                     emptyState
                         .listRowBackground(Color.clear)
@@ -52,6 +61,7 @@ struct ChallengesListView: View {
         }
         .task {
             await vm.load()
+            didLoad = true
             await vm.reconcileProgress(transactions: dataStore.transactions, currencyContext: dataStore.currencyContext)
         }
         .refreshable {
@@ -60,6 +70,7 @@ struct ChallengesListView: View {
         }
         .sheet(isPresented: $showForm) {
             ChallengeFormView { _ in
+                AchievementCenter.shared.requestCheck(dataStore: dataStore)
                 Task {
                     await vm.load()
                     await vm.reconcileProgress(transactions: dataStore.transactions, currencyContext: dataStore.currencyContext)

@@ -327,6 +327,7 @@ enum UIHarnessScreen: String, CaseIterable, Hashable {
     case challenges, challengeDetail, challengeForm
     case achievements, skillTree, levelUp, streak
     case fire, compound
+    case netWorth, assets, debts
     case journal, journalDetail, journalForm
     // Shared components
     case components, receipt, currencyPicker
@@ -445,6 +446,9 @@ private struct UIHarnessPushedScreen: View {
         case .skillTree: SkillTreeView()
         case .fire: FIREProjectionView()
         case .compound: CompoundCalculatorView()
+        case .netWorth: NetWorthDashboardView()
+        case .assets: AssetListView(viewModel: NetWorthViewModel())
+        case .debts: DebtsListView()
         case .journalDetail:
             if let note = UIHarnessFixtures.notes().first(where: { $0.noteType == .reflection }) {
                 JournalNoteDetailView(note: note, viewModel: app.journalViewModel, dataStore: app.dataStore)

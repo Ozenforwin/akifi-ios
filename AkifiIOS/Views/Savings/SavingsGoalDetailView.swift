@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SavingsGoalDetailView: View {
     @Environment(AppViewModel.self) private var appViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let goal: SavingsGoal
     let contributions: [SavingsContribution]
     let progress: Double
@@ -9,8 +10,13 @@ struct SavingsGoalDetailView: View {
     /// (amount kopecks, type, note, counter-account id — see
     /// `SavingsViewModel.accountLegs`). Throws (V7) — the sheet shows it.
     let onContribute: (Int64, ContributionType, String?, String?) async throws -> Void
+    /// Accounts the edit form offers to link.
+    var accounts: [Account] = []
+    /// Saves the edit form («Изменить» in the toolbar). nil hides the button.
+    var onEdit: ((SavingsGoalFormView.GoalDraft) async throws -> Void)?
 
     @State private var showContribution = false
+    @State private var showEdit = false
     @ScaledMetric(relativeTo: .largeTitle) private var ringSize: CGFloat = 140
 
     var body: some View {
@@ -25,7 +31,7 @@ struct SavingsGoalDetailView: View {
                             .trim(from: 0, to: progress)
                             .stroke(Color(hex: goal.color), style: StrokeStyle(lineWidth: 12, lineCap: .round))
                             .rotationEffect(.degrees(-90))
-                            .animation(.spring(duration: 0.8), value: progress)
+                            .animation(reduceMotion ? nil : .spring(duration: 0.8), value: progress)
 
                         VStack(spacing: 4) {
                             Text(goal.icon)
@@ -91,8 +97,20 @@ struct SavingsGoalDetailView: View {
         .akifiFloatingButtonClearance()
         .navigationTitle(goal.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if onEdit != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(String(localized: "common.edit")) { showEdit = true }
+                }
+            }
+        }
         .sheet(isPresented: $showContribution) {
             ContributionSheetView(goal: goal, onContribute: onContribute)
+        }
+        .sheet(isPresented: $showEdit) {
+            if let onEdit {
+                SavingsGoalFormView(accounts: accounts, editingGoal: goal, onSave: onEdit)
+            }
         }
     }
 }

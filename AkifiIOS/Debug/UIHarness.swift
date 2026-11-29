@@ -71,6 +71,20 @@ enum UIHarness {
             .sorted { $0.date > $1.date }
         store.budgets = [DemoData.budget]
         store.subscriptions = DemoData.subscriptions
+        // `-AkifiUIHarnessBudgets two` adds a second budget (the summary
+        // line); `empty` clears budgets and subscriptions (empty states).
+        switch arguments.firstIndex(of: "-AkifiUIHarnessBudgets").flatMap({ arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }) {
+        case "two":
+            store.budgets.append(Budget(
+                id: "demo-budget-2", userId: "demo", budgetName: "Кафе", amount: 8_000_00,
+                billingPeriod: .monthly, categoryIds: ["demo-cat-3"], alertThresholds: [80], isActive: true
+            ))
+        case "empty":
+            store.budgets = []
+            store.subscriptions = []
+        default:
+            break
+        }
         store.rebuildCaches()
         store.currencyContextDidChange()
         // Account covers (UIHarnessCovers.swift): cover accounts first.

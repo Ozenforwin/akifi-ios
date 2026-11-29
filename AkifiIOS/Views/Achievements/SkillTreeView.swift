@@ -15,6 +15,9 @@ import SwiftUI
 struct SkillTreeView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @State private var selectedNode: SkillNode?
+    /// Savings goals live outside DataStore — loaded here so the goal
+    /// nodes can unlock (they got `goals: []` and never did).
+    @State private var goals: [SavingsGoal] = []
     @ScaledMetric(relativeTo: .title2) private var nodeSize: CGFloat = 52
 
     private var dataStore: DataStore { appViewModel.dataStore }
@@ -34,6 +37,13 @@ struct SkillTreeView: View {
         .akifiFloatingButtonClearance()
         .navigationTitle(String(localized: "skills.title"))
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            // Read-only and non-critical: without goals the goal nodes just
+            // stay locked, as before.
+            if let loaded = try? await SavingsGoalRepository().fetchAll() {
+                goals = loaded
+            }
+        }
         .sheet(item: $selectedNode) { node in
             SkillNodeDetailSheet(node: node, isUnlocked: unlockedIds.contains(node.id))
                 .presentationDetents([.medium])
@@ -43,8 +53,6 @@ struct SkillTreeView: View {
     private var unlockedIds: Set<SkillNodeID> {
         // Engine call is cheap — <50 nodes, pure work — so no caching needed.
         // When this grows we can @State-cache + invalidate on data changes.
-        let goalsProxy: [SavingsGoal] = []  // goals live outside DataStore today;
-        // can be wired in once SavingsGoalRepository caches them — TODO.
         return SkillTreeEngine.unlockedNodes(
             SkillTreeEngine.Input(
                 transactions: dataStore.transactions,
@@ -52,7 +60,7 @@ struct SkillTreeView: View {
                 categories: dataStore.categories,
                 budgets: dataStore.budgets,
                 subscriptions: dataStore.subscriptions,
-                goals: goalsProxy,
+                goals: goals,
                 currentStreak: StreakTracker.currentStreak(from: dataStore.transactions),
                 hasExportedReport: SkillTreeFlags.hasExportedPDF
             )

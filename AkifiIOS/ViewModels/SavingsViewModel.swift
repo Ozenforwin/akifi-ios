@@ -334,6 +334,59 @@ final class SavingsViewModel {
             ?? AppDateFormatters.utcDate.date(from: String(raw.prefix(10)))
     }
 
+    // MARK: - Edit (UX audit 2026-11-29: the form could edit, nothing opened it)
+
+    /// The row an edit writes. A new target can complete the goal or reopen
+    /// it — the server only re-evaluates the status when a contribution
+    /// changes the amount, so the edit sets it the same way the trigger
+    /// would (`fn_update_savings_goal_amount`).
+    nonisolated static func editInput(
+        for goal: SavingsGoal,
+        draft: SavingsGoalFormView.GoalDraft,
+        now: Date = Date()
+    ) -> EditSavingsGoalInput {
+        let status: SavingsGoalStatus
+        let completedAt: EditSavingsGoalInput.CompletedAt
+        switch goal.status {
+        case .active where goal.currentAmount >= draft.targetAmount:
+            status = .completed
+            completedAt = .set(AppDateFormatters.utcTimestamp.string(from: now))
+        case .completed where goal.currentAmount < draft.targetAmount:
+            status = .active
+            completedAt = .clear
+        default:
+            status = goal.status
+            completedAt = .keep
+        }
+        return EditSavingsGoalInput(
+            name: draft.name,
+            icon: draft.icon,
+            color: draft.color,
+            targetAmount: draft.targetAmount,
+            deadline: draft.deadline,
+            accountId: draft.accountId,
+            interestRate: min(max(draft.interest.rate, 0), 100),
+            interestType: draft.interest.type,
+            interestCompound: draft.interest.compound,
+            status: status,
+            completedAt: completedAt
+        )
+    }
+
+    /// A contribution that takes the goal from below its target to the
+    /// target or beyond — the moment that gets the celebration (reaching
+    /// 100 % used to pass without a word). Withdrawals and contributions to
+    /// an already reached goal don't.
+    nonisolated static func reachedTarget(before: Int64, after: Int64, target: Int64) -> Bool {
+        target > 0 && before < target && after >= target
+    }
+
+    /// Throws: the form shows the error and keeps the input.
+    func updateGoal(_ goal: SavingsGoal, draft: SavingsGoalFormView.GoalDraft) async throws {
+        try await repo.update(id: goal.id, edit: Self.editInput(for: goal, draft: draft))
+        await load()
+    }
+
     func deleteGoal(_ goal: SavingsGoal) async {
         do {
             try await repo.delete(id: goal.id)
