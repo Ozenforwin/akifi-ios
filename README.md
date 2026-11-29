@@ -145,7 +145,9 @@ AkifiIOS/
 │   ├── CSVExporter.swift             # Экспорт в CSV
 │   ├── KeychainService.swift         # Secure storage (токены, FCM)
 │   ├── AppLogger.swift               # os.Logger (data/ai/auth/network)
-│   ├── DateFormatters.swift          # Кэш статических DateFormatter
+│   ├── DateFormatters.swift          # Кэш статических DateFormatter (перестраиваются при смене языка)
+│   ├── AppLanguage.swift             # Язык приложения без перезапуска: bootstrap, apply, String(localized:) через bundle языка
+│   ├── TransactionDayGrouping.swift  # Операции по дням: группы, «Сегодня / Вчера / ср, 25 нояб.», итог дня, скрытие ног автоперевода
 │   ├── NetworkMonitor.swift          # Мониторинг подключения к сети
 │   ├── OfflineQueue.swift            # Очередь операций при отсутствии сети
 │   ├── PersistenceManager.swift      # Локальное хранение (JSON encode/decode)
@@ -154,6 +156,11 @@ AkifiIOS/
 │   ├── SubscriptionMatcher.swift     # Авто-сопоставление транзакций с подписками
 │   ├── JournalPhotoUploader.swift    # Загрузка фото в Supabase Storage (resize, JPEG)
 │   ├── AppDelegate.swift             # Firebase init, Google Sign-In, FCM
+│   ├── ApplePay/                     # 1.6.1 «Новые оплаты» (тесты PendingPaymentsTests, ApplePaySetupGuideTests)
+│   │   ├── PendingPayments.swift     # PendingPayment, разбор суммы, очередь на устройстве (JSON, чистится при выходе), карта → счёт, черновик операции
+│   │   └── ApplePaySetupGuide.swift  # Инструкция «Быстрые кнопки»: iOS 18–26 (вкладка «Автоматизация») или iOS 27+ (триггер внутри команды)
+│   ├── Totals/
+│   │   └── TotalsRules.swift         # 1.6.1 Настройки → «Итоги»: TotalsRules, роль строки в итогах (переводы / долги), срезы donut (тесты TotalsRulesTests)
 │   └── QuickEntry/                   # 1.6.0 быстрый ввод — движок (pure, тесты QuickEntry*Tests)
 │       ├── QuickEntryParser.swift    # «кофе 300», «+5000 подарок», «две тысячи пятьсот», даты, счёт, валюта (ru/en/es)
 │       ├── QuickEntryPredictor.swift # Категория из истории (тот же текст → имя → похожий → частота) + «повторить»
@@ -163,7 +170,8 @@ AkifiIOS/
 │       ├── QuickEntryInbox.swift     # akifi://quick-add, quick actions, Siri → ожидающий запрос для UI
 │       └── SpeechQuickEntry.swift    # SFSpeechRecognizer on-device, автостоп по тишине, seams для тестов
 │
-├── Intents/                          # App Intents: Siri / Shortcuts (AddExpense/AddIncome/Voice), quick actions
+├── Intents/                          # App Intents: Siri / Shortcuts (AddExpense/AddIncome/Voice), quick actions,
+│                                     # RecordPaymentIntent «Записать оплату» (Wallet → Команды; только ставит в очередь «Новые оплаты»)
 │
 ├── Repositories/                     # Data access (все Sendable)
 │   ├── TransactionRepository.swift   # CRUD + RPC роутинг для auto-transfer триплетов
@@ -216,20 +224,21 @@ AkifiIOS/
 │   │   ├── OnboardingView.swift      # Онбординг новых пользователей
 │   │   └── SplashView.swift          # Splash screen
 │   ├── Home/
-│   │   ├── HomeTabView.swift         # Счета, savings, инсайты, streak
+│   │   ├── HomeTabView.swift         # Счета, savings, инсайты, streak; закреплённая плашка счёта при прокрутке
+│   │   ├── HomeQuickActions.swift    # 1.6.1 кнопки «Общий счёт» / «Долги» / «Оплаты N», MonthFlowCard, HomePinnedAccountBar, HomeScrollToTop
 │   │   ├── AccountCarouselView.swift # Карусель с frosted glass
 │   │   ├── AccountFormView.swift     # Создание/редактирование счёта
 │   │   ├── ShareAccountView.swift    # Общие счета
-│   │   ├── SummaryCardsView.swift    # Доходы/расходы карточки
+│   │   ├── SummaryCardsView.swift    # Месяц: доход/расход одной карточкой (MonthFlowCard) по правилам «Итогов»
 │   │   ├── InsightCardsView.swift    # Умные инсайты (swipeable)
 │   │   ├── HomeSavingsSnapshotView.swift # Превью целей накоплений
-│   │   ├── RecentTransactionsView.swift
+│   │   ├── RecentTransactionsView.swift # Последние операции по дням (inset-grouped секции, системный свайп)
 │   │   └── StreakBadgeView.swift      # Streak активности
 │   ├── Transactions/
 │   │   ├── TransactionsTabView.swift  # Список транзакций + фильтры
 │   │   ├── TransactionFormView.swift  # Форма + «Оплачено с» picker + onboarding banner + cross-currency FX hint
 │   │   ├── TransactionDetailView.swift # Детали + auto-transfer бейдж + edit/delete
-│   │   ├── TransactionRowView.swift   # Capsule «Из X» badge для auto-transfer
+│   │   ├── TransactionRowView.swift   # Строка в две линии (счёт, исходная валюта, метка), заголовок дня, .transactionSectionRow со swipeActions
 │   │   ├── TransferFormView.swift     # Переводы между счетами
 │   │   ├── CategoryPickerView.swift
 │   │   ├── SearchView.swift           # Глобальный поиск
@@ -282,6 +291,7 @@ AkifiIOS/
 │   │   └── MigrationCodeView.swift    # Миграция из Telegram
 │   ├── Settings/
 │   │   ├── SettingsView.swift         # Все настройки + BETA-бейджи для Reports/Challenges
+│   │   ├── TotalsSettingsSection.swift # 1.6.1 «Итоги»: итог месяца, переводы, долги, без копеек
 │   │   ├── BetaFeaturesView.swift     # BETA entrypoint: net worth, investing, planning, reports
 │   │   ├── ProfileEditView.swift      # Редактирование профиля + аватар
 │   │   ├── CategoriesManagementView.swift
@@ -296,6 +306,8 @@ AkifiIOS/
 │   ├── Subscriptions/
 │   │   ├── SubscriptionFormView.swift # Создание/редактирование подписки
 │   │   └── SubscriptionPaymentsHistoryView.swift # История платежей
+│   ├── Payments/
+│   │   └── PendingPaymentsView.swift  # 1.6.1 «Новые оплаты»: список, «Записать» / «Не записывать», экран «Быстрые кнопки · Apple Pay»
 │   ├── QuickEntry/                    # 1.6.0 быстрый ввод — шторка поверх «+» (тесты QuickEntrySheetTests)
 │   │   ├── QuickEntrySheet.swift      # Поле «сумма + слова», чипы категорий/счёта/даты, «Повторить», голос, «Сохранить»
 │   │   ├── QuickEntrySheetModel.swift # Состояние шторки: фраза + overrides → QuickEntryEngine.draft, сохранение через QuickEntrySubmitter
@@ -362,7 +374,7 @@ AkifiIOS/
 │   └── String+Nonce.swift            # Nonce для Apple Sign In
 │
 ├── Localization/
-│   └── Localizable.xcstrings         # 1586 ключей, 3 языка (RU/EN/ES)
+│   └── Localizable.xcstrings         # 2125 ключей, 3 языка (RU/EN/ES)
 │
 ├── Assets.xcassets/
 │   ├── AppIcon.appiconset
@@ -400,6 +412,10 @@ AkifiWidget/
 - **Общие бюджеты** — budget members, invite links/short codes, fallback accept flow и external-spend RPC для расходов партнёров, невидимых через RLS
 - **Депозиты** — вклад как отдельный account type, immutable ставка, compound/simple accrual, пополнения и закрытие
 - **Мультивалюта (ADR-001)** — `amount_native` в валюте счёта как канон, `foreign_amount`/`foreign_currency`/`fx_rate` для оригинального ввода; FX-нормализация только на финальной агрегации
+- **Операции по дням (1.6.1)** — «Операции», «Главная», поиск и бюджет группируют строки по дням: заголовок «Сегодня / Вчера / ср, 25 нояб.» с итогом дня, строка в две линии (категория и сумма; описание, счёт, исходная валюта). Списки — `.insetGrouped` с секцией на день и системным `swipeActions`, как в Почте (свой свайп мешал прокрутке). Ноги автоперевода, которые покрывает основная строка, скрыты (`hidingCoveredAutoTransferLegs`)
+- **Новые оплаты · Apple Pay (1.6.1)** — автоматизация «Команд» на оплату в Wallet запускает `RecordPaymentIntent` («Записать оплату»: сумма, продавец, карта); интент только кладёт оплату в очередь на устройстве, без сети и без записи в базу. В приложении оплата открывается черновиком: счёт подбирается по запомненной карте, категория — по продавцу; «Записать» идёт через обычный путь записи. Инструкция «Настройки → Быстрые кнопки · Apple Pay» показывает шаги под версию iOS (до 26 — вкладка «Автоматизация», с 27 — триггер внутри команды). Готовой команды по ссылке пока нет (`ApplePaySetupGuide.readyShortcutURL == nil`)
+- **Итоги (1.6.1, Настройки → Итоги)** — четыре переключателя, по умолчанию выключены: «Показывать итог месяца» (доход − расход под карточкой месяца), «Считать переводы» (для одного счёта перевод — его расход/доход; для всех счетов вместе — нет), «Считать долги» (заём — расход, возврат — доход), «Итоги без копеек» (скрыт для валют без копеек). Меняют только итоги — Главную, аналитику, «Обзор», виджеты; балансы, бюджеты и строки не трогают. Правило одно на всех читателей: `TotalsRules.role(of:scopeAccountId:…)`
+- **Главная (1.6.1)** — вместо трёх карточек кнопки «Общий счёт», «Долги» (без сумм, точка при просрочке), «Оплаты N»; доход и расход месяца одной карточкой с полосой и анимацией заполнения при смене счёта; инсайты в цвете своего типа с ✕; при прокрутке под заголовком закрепляется плашка счёта, тап по ней — наверх без мигания заголовка
 
 ### Multi-currency архитектура (ADR-001)
 
@@ -580,7 +596,10 @@ DB layer:
 - English
 - Español
 
-Выбор языка: Настройки → Язык (системный / ручной)
+Выбор языка: Настройки → Язык (системный / ручной). С 1.6.1 язык меняется сразу, без перезапуска:
+`AppLanguage` держит bundle выбранного языка, приложение использует свой `String.init(localized:)` с этим
+bundle и locale (системный `String(localized:)` выбор языка внутри приложения не видит), корень пересобирается
+по `.id(AppLanguageState.shared.code)`, а `AppDateFormatters` перестраивают форматтеры (`languageDidChange()`).
 
 ## Зависимости
 

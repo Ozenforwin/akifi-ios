@@ -51,3 +51,6 @@ supabase/.temp/
 # Local probes (one-off Swift test files at repo root)
 test_persistence
 test_sendable
+
+# Local derived data (xcodebuild -derivedDataPath .dd)
+.dd/
