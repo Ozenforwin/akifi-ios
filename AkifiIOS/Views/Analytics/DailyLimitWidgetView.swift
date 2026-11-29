@@ -3,10 +3,15 @@ import SwiftUI
 struct DailyLimitWidgetView: View {
     @Environment(AppViewModel.self) private var appViewModel
 
+    /// The budgets of the Analytics account scope (`AnalyticsScope.budgets`):
+    /// with one account selected, the ones that limit spending from it;
+    /// nil = every budget.
+    var budgets: [Budget]? = nil
+
     private var dataStore: DataStore { appViewModel.dataStore }
     private var metricsStore: BudgetMetricsStore { .shared }
 
-    /// The most restrictive daily allowance across budgets, in the BASE
+    /// The most restrictive daily allowance across `budgets`, in the BASE
     /// currency: every budget's allowance is converted before the minimum is
     /// taken (M6 — a $15.90/day budget must not win as «15,90 ₽»). Uses the
     /// same memoized per-budget metrics as the Budgets tab and the widget
@@ -14,7 +19,7 @@ struct DailyLimitWidgetView: View {
     /// nothing is recomputed per render (P5).
     private var safeToSpend: Decimal {
         let resolved = metricsStore.resolved(for: dataStore)
-        let items = dataStore.budgets.compactMap { budget in
+        let items = (budgets ?? dataStore.budgets).compactMap { budget in
             resolved[budget.id].map { (budget: budget, metrics: $0.metrics) }
         }
         return BudgetMath.minDailySafeToSpend(items, currencyContext: dataStore.currencyContext)

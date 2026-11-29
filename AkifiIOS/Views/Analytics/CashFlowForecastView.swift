@@ -25,15 +25,9 @@ struct CashFlowForecastView: View {
         }
     }
 
-    private var dataStore: DataStore { appViewModel.dataStore }
-    private var fmt: CurrencyManager { appViewModel.currencyManager }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let axisNumberFormatter: NumberFormatter = {
-        let nf = NumberFormatter()
-        nf.numberStyle = .decimal
-        nf.maximumFractionDigits = 0
-        return nf
-    }()
+    private var fmt: CurrencyManager { appViewModel.currencyManager }
 
     /// The point whose end-of-month is closest to `selectedDate`, if any.
     private func selectedPoint(in forecast: CashFlowEngine.Forecast) -> CashFlowEngine.MonthPoint? {
@@ -150,7 +144,7 @@ struct CashFlowForecastView: View {
         // Anchor for "today" (start of day, so it sits just left of the
         // first end-of-month point) and the starting balance, read once.
         let todayAnchor = Calendar.current.startOfDay(for: Date())
-        let startY = displayY(AnalyticsTabState.startingBalance(dataStore))
+        let startY = displayY(state.startingBalance)
         Chart {
             // Zero baseline (semantic, not the starting balance)
             RuleMark(y: .value("zero", 0))
@@ -180,7 +174,7 @@ struct CashFlowForecastView: View {
                     series: .value("series", "projection")
                 )
                 .foregroundStyle(Color.accent)
-                .interpolationMethod(.catmullRom)
+                .interpolationMethod(ChartStyle.interpolation)
                 .lineStyle(StrokeStyle(lineWidth: 2.5))
 
                 LineMark(
@@ -189,7 +183,7 @@ struct CashFlowForecastView: View {
                     series: .value("series", "projection")
                 )
                 .foregroundStyle(Color.accent)
-                .interpolationMethod(.catmullRom)
+                .interpolationMethod(ChartStyle.interpolation)
                 .lineStyle(StrokeStyle(lineWidth: 2.5))
             }
 
@@ -201,7 +195,7 @@ struct CashFlowForecastView: View {
                     yEnd: .value("high", displayY(point.optimistic))
                 )
                 .foregroundStyle(Color.accent.opacity(0.15))
-                .interpolationMethod(.catmullRom)
+                .interpolationMethod(ChartStyle.interpolation)
             }
 
             // Projected line (continuation from the bridge above)
@@ -212,7 +206,7 @@ struct CashFlowForecastView: View {
                     series: .value("series", "projection")
                 )
                 .foregroundStyle(Color.accent)
-                .interpolationMethod(.catmullRom)
+                .interpolationMethod(ChartStyle.interpolation)
                 .lineStyle(StrokeStyle(lineWidth: 2.5, dash: [4, 3]))
 
                 PointMark(
@@ -236,27 +230,43 @@ struct CashFlowForecastView: View {
                 AxisGridLine()
             }
         }
-        .chartYAxis {
-            AxisMarks(position: .leading) { value in
-                AxisValueLabel {
-                    if let v = value.as(Double.self) {
-                        Text("\(Self.axisNumberFormatter.string(from: NSNumber(value: v)) ?? "0") \(fmt.selectedCurrency.symbol)")
-                    }
-                }
-                AxisGridLine()
-            }
-        }
+        .akifiCurrencyYAxis(symbol: fmt.selectedCurrency.symbol)
         .chartXSelection(value: $selectedDate)
+        .accessibilityChartDescriptor(chartDescriptor(forecast, startY: startY))
         .frame(height: 200)
         .overlay(alignment: .topTrailing) {
             if let selected = highlighted {
                 selectionTooltip(for: selected)
                     .padding(.top, 4)
                     .padding(.trailing, 4)
-                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.95)))
             }
         }
         .animation(.easeInOut(duration: 0.15), value: highlighted?.date)
+    }
+
+    /// Audio Graphs: today and the projected month ends, with the band.
+    private func chartDescriptor(_ forecast: CashFlowEngine.Forecast, startY: Decimal) -> MoneyChartDescriptor {
+        let month = Date.FormatStyle.dateTime.month(.wide).year().locale(AppLanguage.locale)
+        let points = forecast.points
+        let double: (Int64) -> Double = { Double(truncating: self.displayY($0) as NSDecimalNumber) }
+        let start = Double(truncating: startY as NSDecimalNumber)
+        return MoneyChartDescriptor(
+            title: String(localized: "forecast.title"),
+            summary: forecast.monthsUntilEmpty == nil ? nil : String(localized: "forecast.runOut.title"),
+            xTitle: String(localized: "chart.month"),
+            categories: [String(localized: "forecast.now")] + points.map { $0.date.formatted(month) },
+            yTitle: String(localized: "forecast.tooltip.balance"),
+            symbol: fmt.selectedCurrency.symbol,
+            series: [
+                .init(name: String(localized: "forecast.tooltip.balance"),
+                      values: [start] + points.map { double($0.projectedBalance) }, isContinuous: true),
+                .init(name: String(localized: "forecast.tooltip.optimistic"),
+                      values: [start] + points.map { double($0.optimistic) }, isContinuous: true),
+                .init(name: String(localized: "forecast.tooltip.pessimistic"),
+                      values: [start] + points.map { double($0.pessimistic) }, isContinuous: true),
+            ]
+        )
     }
 
     private func selectionTooltip(for point: CashFlowEngine.MonthPoint) -> some View {
@@ -329,7 +339,11 @@ struct CashFlowForecastView: View {
         )
         let net = summaryCell(
             label: String(localized: "forecast.netMonthly"),
-            value: (forecast.netMonthly >= 0 ? "+" : "−") + fmt.formatAmount(abs(forecast.netMonthly).displayAmount),
+            // No sign in front of an amount that shows as zero.
+            value: CurrencyManager.signed(
+                fmt.formatAmount(abs(forecast.netMonthly).displayAmount),
+                prefix: forecast.netMonthly >= 0 ? "+" : "−"
+            ),
             color: forecast.netMonthly >= 0 ? Color.income : Color.expense
         )
         return ViewThatFits(in: .horizontal) {

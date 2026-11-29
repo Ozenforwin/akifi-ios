@@ -152,26 +152,32 @@ struct PortfolioChartView: View {
                 }
             }
         } label: {
+            // No «Все балансы» text: it read like a second «Все счета»
+            // filter next to the toolbar's. This one only picks which
+            // accounts the portfolio total counts — the counter appears
+            // once some are left out.
             HStack(spacing: 4) {
                 Image(systemName: excludedIds.isEmpty
                       ? "line.3.horizontal.decrease.circle"
                       : "line.3.horizontal.decrease.circle.fill")
                     .font(.subheadline)
-                if excludedIds.isEmpty {
-                    Text(String(localized: "analytics.allBalances"))
-                        .font(.caption)
-                } else {
-                    Text(String(format: String(localized: "portfolio.filter.activeCounter %lld %lld"),
-                                includedCount,
-                                dataStore.accounts.count))
+                if !excludedIds.isEmpty {
+                    Text(includedCounter(includedCount))
                         .font(.caption.weight(.semibold))
                 }
             }
             .foregroundStyle(excludedIds.isEmpty ? Color.secondary : Color.accent)
-            .frame(minHeight: 44)
+            .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
         .accessibilityLabel(String(localized: "portfolio.filter.title"))
+        .accessibilityValue(excludedIds.isEmpty ? String(localized: "budget.allAccounts") : includedCounter(includedCount))
+    }
+
+    private func includedCounter(_ includedCount: Int) -> String {
+        String(format: String(localized: "portfolio.filter.activeCounter %lld %lld"),
+               includedCount,
+               dataStore.accounts.count)
     }
 
     private func toggle(_ accountId: String) {

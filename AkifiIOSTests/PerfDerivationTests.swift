@@ -387,7 +387,8 @@ final class PerfDerivationTests: XCTestCase {
         XCTAssertEqual(state.computeCounts["breakdown"], 5)
     }
 
-    /// Same totals as the old in-view `computeData()`.
+    /// Same totals as the old in-view `computeData()`, over the calendar
+    /// period (parsed per row here, compared as day keys in the state).
     func test_categoryBreakdown_matchesOldComputation() {
         let txs = randomTransactions(700, seed: 21)
         let (store, _) = makeStore(txs)
@@ -395,11 +396,13 @@ final class PerfDerivationTests: XCTestCase {
         for period in WidgetPeriod.allCases {
             state.selectedPeriod = period
             for type in [CategoryType.expense, .income] {
-                let start = period.startDate()
+                let interval = period.window().interval
                 let oldFilter = AppDateFormatters.posix("yyyy-MM-dd", timeZone: .current)
                 oldFilter.dateFormat = "yyyy-MM-dd"
                 oldFilter.locale = Locale(identifier: "en_US_POSIX")
-                let filtered = txs.filter { t in oldFilter.date(from: t.date).map { $0 >= start } ?? false }
+                let filtered = txs.filter { t in
+                    oldFilter.date(from: t.date).map { $0 >= interval.start && $0 < interval.end } ?? false
+                }
                 var oldTotals: [String: Decimal] = [:]
                 for t in filtered where !t.isTransfer && t.type == (type == .expense ? .expense : .income) {
                     oldTotals[t.categoryId ?? "uncategorized", default: 0] += store.amountInBaseDisplay(t)
@@ -422,17 +425,29 @@ final class PerfDerivationTests: XCTestCase {
         let (store, _) = makeStore(txs)
         let state = AnalyticsTabState(dataStore: store)
 
+        let calendar = AnalyticsPeriodMath.calendar()
+
+        // Daily bars: every day from the week's start through today, the
+        // days with rows among them.
         state.selectedPeriod = .week
-        XCTAssertEqual(state.cashflowPoints.count, Set(state.periodTransactions.map(\.date)).count, "daily bars")
+        let week = state.cashflowPoints
+        let today = calendar.startOfDay(for: now)
+        let daysSoFar = (calendar.dateComponents([.day], from: state.window.interval.start, to: today).day ?? 0) + 1
+        XCTAssertEqual(week.count, daysSoFar, "daily bars, empty days included")
+        XCTAssertTrue(Set(state.periodTransactions.map(\.date)).isSubset(of: Set(week.map(\.key))))
 
+        // Monthly bars: January through the current month.
         state.selectedPeriod = .year
+        let year = state.cashflowPoints
+        XCTAssertEqual(year.count, calendar.component(.month, from: now), "monthly bars, empty months included")
         let monthKeys = Set(state.periodTransactions.map { String($0.date.prefix(7)) })
-        XCTAssertEqual(state.cashflowPoints.count, monthKeys.count, "monthly bars")
+        XCTAssertTrue(monthKeys.isSubset(of: Set(year.map { String($0.key.prefix(7)) })))
 
-        XCTAssertEqual(AnalyticsPeriod(WidgetPeriod.day), .week)
-        XCTAssertEqual(AnalyticsPeriod(WidgetPeriod.month), .month)
-        XCTAssertEqual(AnalyticsPeriod(WidgetPeriod.threeMonths), .quarter)
-        XCTAssertEqual(AnalyticsPeriod(WidgetPeriod.year), .year)
+        XCTAssertEqual(AnalyticsPeriodMath.bucketUnit(for: .day), .day)
+        XCTAssertEqual(AnalyticsPeriodMath.bucketUnit(for: .week), .day)
+        XCTAssertEqual(AnalyticsPeriodMath.bucketUnit(for: .month), .weekOfYear)
+        XCTAssertEqual(AnalyticsPeriodMath.bucketUnit(for: .threeMonths), .month)
+        XCTAssertEqual(AnalyticsPeriodMath.bucketUnit(for: .year), .month)
     }
 
     func test_demoMode_feedsDemoDataThroughTheSameDerivations() {
