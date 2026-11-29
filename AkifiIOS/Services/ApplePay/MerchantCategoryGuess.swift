@@ -151,9 +151,10 @@ enum MerchantCategoryGuess {
         .subscriptions: MerchantRules(
             words: ["netflix", "spotify", "icloud", "youtube", "openai", "chatgpt", "anthropic", "claude", "notion",
                     "dropbox", "adobe", "patreon", "disney", "hbo", "kinopoisk", "кинопоиск", "okko", "иви", "ivi",
-                    "wink", "литрес", "litres", "bookmate", "storytel", "amediateka", "амедиатека"],
+                    "wink", "литрес", "litres", "bookmate", "storytel", "amediateka", "амедиатека", "duolingo"],
             phrases: ["apple com bill", "google play", "google one", "app store", "яндекс плюс", "yandex plus",
-                      "telegram premium", "apple music", "apple one", "apple tv", "vk музыка", "vk music"]
+                      "telegram premium", "apple music", "apple one", "apple tv", "vk музыка", "vk music",
+                      "amazon prime", "prime video", "microsoft 365", "game pass", "playstation plus", "creative cloud"]
         ),
     ]
 

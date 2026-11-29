@@ -90,7 +90,7 @@ struct SubscriptionFormView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
 
-                if !isEditing {
+                if !isEditing, !presetSuggestions.isEmpty {
                     Section {
                         presets
                     } header: {
@@ -271,6 +271,8 @@ struct SubscriptionFormView: View {
                 }
             }
             .onAppear(perform: prefill)
+            // What people really track, refreshed at most once a day.
+            .task { if !isEditing { await PopularSubscriptionsStore.shared.refreshIfStale() } }
             // A typed name suggests a category until one is picked.
             .onChange(of: name) { _, newName in
                 guard !categoryChosen else { return }
@@ -336,11 +338,22 @@ struct SubscriptionFormView: View {
         return "\(price) · \(perYear)"
     }
 
+    /// International services; Russian ones for a Russian region or
+    /// roubles; never one the user already has (`SubscriptionPresets`).
+    private var presetSuggestions: [SubscriptionPreset] {
+        SubscriptionPresets.suggestions(
+            region: Locale.current.region?.identifier,
+            baseCurrency: appViewModel.currencyManager.dataCurrency.code,
+            existing: appViewModel.dataStore.subscriptions.filter { $0.status != .cancelled }.map(\.serviceName),
+            popular: PopularSubscriptionsStore.shared.names
+        )
+    }
+
     /// Popular services: a tap fills the name, the colour and a category.
     private var presets: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(SubscriptionPreset.all) { preset in
+                ForEach(presetSuggestions) { preset in
                     Button {
                         HapticManager.selection()
                         name = preset.name
@@ -492,26 +505,3 @@ struct SubscriptionFormView: View {
     }
 }
 
-/// A popular service: its name and brand-ish colour (no logos).
-struct SubscriptionPreset: Identifiable, Equatable {
-    let name: String
-    let color: String
-    var id: String { name }
-
-    static let all: [SubscriptionPreset] = [
-        SubscriptionPreset(name: "Яндекс Плюс", color: "#FC3F1D"),
-        SubscriptionPreset(name: "Кинопоиск", color: "#FF6600"),
-        SubscriptionPreset(name: "Okko", color: "#7B61FF"),
-        SubscriptionPreset(name: "Иви", color: "#EA003D"),
-        SubscriptionPreset(name: "Wink", color: "#FF4F12"),
-        SubscriptionPreset(name: "VK Музыка", color: "#0077FF"),
-        SubscriptionPreset(name: "Telegram Premium", color: "#2AABEE"),
-        SubscriptionPreset(name: "ChatGPT Plus", color: "#10A37F"),
-        SubscriptionPreset(name: "YouTube Premium", color: "#FF0000"),
-        SubscriptionPreset(name: "Netflix", color: "#E50914"),
-        SubscriptionPreset(name: "Spotify", color: "#1DB954"),
-        SubscriptionPreset(name: "Apple Music", color: "#FA243C"),
-        SubscriptionPreset(name: "iCloud+", color: "#3693F3"),
-        SubscriptionPreset(name: "Google One", color: "#4285F4"),
-    ]
-}
