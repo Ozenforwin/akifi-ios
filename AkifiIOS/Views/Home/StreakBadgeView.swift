@@ -28,6 +28,21 @@ struct StreakBadgeView: View {
     var body: some View {
         Group {
             if currentStreak > 0 {
+                // Opens «Достижения» (the card did nothing on tap).
+                NavigationLink {
+                    AchievementsView()
+                } label: {
+                    card
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(String(localized: "streak.card.hint"))
+            }
+        }
+        .task { calculateStreak() }
+        .onChange(of: dataStore.transactions.count) { calculateStreak() }
+    }
+
+    private var card: some View {
                 HStack(spacing: 12) {
                     Image(systemName: "flame.fill")
                         .font(.subheadline.weight(.semibold))
@@ -51,13 +66,15 @@ struct StreakBadgeView: View {
                         .monospacedDigit()
                         .foregroundStyle(tierColor)
                         .accessibilityHidden(true)
+
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
                 .akifiCard()
+                .contentShape(Rectangle())
                 .accessibilityElement(children: .combine)
-            }
-        }
-        .task { calculateStreak() }
-        .onChange(of: dataStore.transactions.count) { calculateStreak() }
     }
 
     private var streakLabel: String {

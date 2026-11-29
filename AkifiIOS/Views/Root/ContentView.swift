@@ -156,8 +156,9 @@ struct MainTabView: View {
     @State private var activeSheet: SheetDestination?
     /// The quick-entry sheet, its undo toast and the «Подробнее» hand-over.
     @State private var quickEntry = QuickEntryCoordinator()
-    @State private var unlockedAchievement: Achievement?
-    @State private var pendingStreakMilestone: StreakTracker.MilestoneInfo?
+    /// Achievements, reached goals and streak milestones — queued, one
+    /// overlay at a time.
+    private var achievementCenter: AchievementCenter { .shared }
     @State private var spotlightManager = SpotlightManager()
     @State private var pendingInvite: PendingInvite?
     /// Top edge of the tab bar in global coordinates, per tab — the «+»
@@ -225,24 +226,13 @@ struct MainTabView: View {
             }
             .ignoresSafeArea(edges: .bottom)
 
-            // Achievement overlay
-            if let achievement = unlockedAchievement {
-                LevelUpView(
-                    achievementName: achievement.localizedName,
-                    points: achievement.points,
-                    icon: achievement.icon,
-                    tier: achievement.tier.rawValue
-                ) {
-                    unlockedAchievement = nil
+            // Celebration overlay — achievements, a reached goal, a streak
+            // milestone — one at a time, the next after this one closes.
+            if let celebration = achievementCenter.current {
+                CelebrationOverlay(celebration: celebration) {
+                    achievementCenter.dismissCurrent()
                 }
-                .transition(.opacity)
-            }
-
-            // Streak milestone overlay
-            if let milestone = pendingStreakMilestone {
-                StreakMilestoneView(info: milestone) {
-                    pendingStreakMilestone = nil
-                }
+                .id(celebration.id)
                 .transition(.opacity)
                 .zIndex(4)
             }
@@ -355,6 +345,9 @@ struct MainTabView: View {
                     startSpotlight(after: .seconds(1.0))
                     // Streak milestone check (piggy-backs on transaction change).
                     checkStreakMilestone()
+                    // An operation can earn an achievement — check now, not
+                    // at the next cold launch.
+                    achievementCenter.requestCheck(dataStore: appViewModel.dataStore)
                 }
             }
         }
@@ -415,7 +408,7 @@ struct MainTabView: View {
         .onChange(of: activeSheet == nil && pendingInvite == nil) { _, free in
             if free { presentInboxRequestIfAny() }
         }
-        .task { await checkNewAchievements() }
+        .task { achievementCenter.requestCheck(dataStore: appViewModel.dataStore) }
         // URLs arrive in ContentView (`AppViewModel.open`); widget taps and
         // invites wait in `pendingDeepLink` — also when they came in on the
         // login screen (`initial: true` consumes them on first appearance).
@@ -662,9 +655,7 @@ struct MainTabView: View {
         let streak = StreakTracker.currentStreak(from: appViewModel.dataStore.transactions)
         guard streak > 0 else { return }
         if let milestone = StreakTracker.detectNewMilestone(currentStreak: streak) {
-            withAnimation {
-                pendingStreakMilestone = StreakTracker.info(for: milestone)
-            }
+            achievementCenter.enqueue(.streak(days: milestone))
             AnalyticsService.logEvent(
                 "streak_milestone_reached",
                 params: ["days": milestone]
@@ -672,23 +663,6 @@ struct MainTabView: View {
         }
     }
 
-    private func checkNewAchievements() async {
-        let repo = AchievementRepository()
-        do {
-            let userAchievements = try await repo.fetchUserAchievements()
-            if let unnotified = userAchievements.first(where: { !$0.notified && $0.unlockedAt != nil }) {
-                let allAchievements = try await repo.fetchAll()
-                if let achievement = allAchievements.first(where: { $0.id == unnotified.achievementId }) {
-                    try await repo.markNotified(id: unnotified.id)
-                    withAnimation {
-                        unlockedAchievement = achievement
-                    }
-                }
-            }
-        } catch {
-            // Silent — achievements are non-critical
-        }
-    }
 }
 
 /// `task(id:)` key of the spotlight anchor check.

@@ -1,26 +1,71 @@
 import SwiftUI
 
+/// Shows whichever celebration `AchievementCenter` has on screen.
+struct CelebrationOverlay: View {
+    let celebration: Celebration
+    let onDismiss: () -> Void
+
+    var body: some View {
+        switch celebration {
+        case .achievement(let achievement):
+            LevelUpView(
+                achievementName: achievement.localizedName,
+                points: achievement.points,
+                icon: achievement.icon,
+                tier: achievement.tier.rawValue,
+                onDismiss: onDismiss
+            )
+        case .goalReached(_, let name, let icon):
+            LevelUpView(
+                achievementName: name,
+                points: 0,
+                icon: icon,
+                tier: "gold",
+                headline: String(localized: "savings.goalReached.title"),
+                onDismiss: onDismiss
+            )
+        case .streak(let days):
+            StreakMilestoneView(info: StreakTracker.info(for: days), onDismiss: onDismiss)
+        }
+    }
+}
+
 struct LevelUpView: View {
     let achievementName: String
+    /// 0 hides the «+N» line (a reached goal earns no points).
     let points: Int
     let icon: String
     let tier: String
+    /// The caption over the name — «Достижение получено» by default.
+    let headline: String
     let onDismiss: () -> Void
 
     @State private var showCard = false
     @State private var showParticles = false
     @State private var iconScale: CGFloat = 0.1
     @State private var pointsDisplayed = 0
+    /// `onDismiss` runs once — the old uncancelled 5 s timer fired it a
+    /// second time after a tap, closing the NEXT celebration.
+    @State private var isDismissing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @ScaledMetric(relativeTo: .largeTitle) private var medalSize: CGFloat = 100
 
     private let particles = ["🎉", "🏆", "⭐", "💰", "🎯", "💎", "🔥", "✨", "🥇", "💫", "🌟", "🎊"]
 
-    init(achievementName: String, points: Int, icon: String, tier: String = "bronze", onDismiss: @escaping () -> Void) {
+    init(
+        achievementName: String,
+        points: Int,
+        icon: String,
+        tier: String = "bronze",
+        headline: String = String(localized: "achievement.unlocked"),
+        onDismiss: @escaping () -> Void
+    ) {
         self.achievementName = achievementName
         self.points = points
         self.icon = icon
         self.tier = tier
+        self.headline = headline
         self.onDismiss = onDismiss
     }
 
@@ -61,7 +106,7 @@ struct LevelUpView: View {
                     .scaleEffect(iconScale)
                     .accessibilityHidden(true)
 
-                    Text(String(localized: "achievement.unlocked"))
+                    Text(headline)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(tierColor)
                         .textCase(.uppercase)
@@ -74,15 +119,19 @@ struct LevelUpView: View {
                         .padding(.top, 8)
                         .padding(.horizontal, 24)
 
-                    HStack(spacing: 4) {
-                        Image(systemName: "star.fill")
-                            .font(.subheadline)
-                            .foregroundStyle(tierColor)
-                        Text("+\(pointsDisplayed)")
-                            .font(.title3.weight(.bold).monospacedDigit())
-                            .foregroundStyle(tierColor)
+                    if points > 0 {
+                        HStack(spacing: 4) {
+                            Image(systemName: "star.fill")
+                                .font(.subheadline)
+                                .foregroundStyle(tierColor)
+                            Text("+\(pointsDisplayed)")
+                                .font(.title3.weight(.bold).monospacedDigit())
+                                .foregroundStyle(tierColor)
+                        }
+                        .padding(.top, 12)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(verbatim: "+\(points) \(String(localized: "achievement.points"))"))
                     }
-                    .padding(.top, 12)
 
                     Button { dismissAnim() } label: {
                         Text(String(localized: "achievement.great"))
@@ -109,29 +158,49 @@ struct LevelUpView: View {
         .onAppear {
             HapticManager.success()
 
-            withAnimation(.spring(duration: 0.6, bounce: 0.3)) { showCard = true }
             if reduceMotion {
+                // A fade, no spring, no growing medal.
+                withAnimation(.easeOut(duration: 0.2)) { showCard = true }
                 iconScale = 1.0
             } else {
+                withAnimation(.spring(duration: 0.6, bounce: 0.3)) { showCard = true }
                 withAnimation(.spring(duration: 0.8, bounce: 0.4).delay(0.2)) { iconScale = 1.0 }
             }
             withAnimation(.spring(duration: 0.5).delay(0.1)) { showParticles = true }
-
+        }
+        // Timers are tasks: cancelled with the view, so nothing fires into
+        // the next celebration.
+        .task {
             // Count-up
-            let steps = min(points, 30)
-            for i in 0...steps {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5 + Double(i) * 0.03) {
-                    pointsDisplayed = Int(Double(points) * Double(i) / Double(steps))
-                }
+            guard points > 0, !reduceMotion else {
+                pointsDisplayed = points
+                return
             }
-
-            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { dismissAnim() }
+            let steps = min(points, 30)
+            try? await Task.sleep(for: .milliseconds(500))
+            for i in 0...steps {
+                guard !Task.isCancelled else { return }
+                pointsDisplayed = Int(Double(points) * Double(i) / Double(steps))
+                try? await Task.sleep(for: .milliseconds(30))
+            }
+        }
+        .task {
+            // VoiceOver users close it themselves (it went away mid-reading).
+            guard !voiceOverEnabled else { return }
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled else { return }
+            dismissAnim()
         }
     }
 
     private func dismissAnim() {
+        guard !isDismissing else { return }
+        isDismissing = true
         withAnimation(.easeOut(duration: 0.3)) { showCard = false; showParticles = false }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { onDismiss() }
+        Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            onDismiss()
+        }
     }
 }
 

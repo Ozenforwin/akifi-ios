@@ -54,7 +54,7 @@ struct RebalanceHintView: View {
     private var emptyState: some View {
         VStack(spacing: 12) {
             Image(systemName: "scope")
-                .font(.system(size: 36))
+                .font(.largeTitle)
                 .foregroundStyle(.tertiary)
             Text(String(localized: "rebalance.empty.title"))
                 .font(.headline)
@@ -83,7 +83,7 @@ struct RebalanceHintView: View {
     private var onTargetState: some View {
         VStack(spacing: 12) {
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 36))
+                .font(.largeTitle)
                 .foregroundStyle(.green)
             Text(String(localized: "rebalance.onTarget.title"))
                 .font(.headline)
@@ -135,7 +135,8 @@ struct RebalanceHintView: View {
     private func actionRow(_ action: PortfolioCalculator.RebalanceAction) -> some View {
         HStack(spacing: 12) {
             Image(systemName: action.kind.symbol)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.footnote.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .foregroundStyle(.white)
                 .frame(width: 32, height: 32)
                 .background(Color(hex: action.kind.defaultHex))
@@ -176,7 +177,8 @@ struct RebalanceHintView: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.footnote.weight(.semibold))
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .foregroundStyle(Color.accent)
                 Text(String(localized: "rebalance.editTarget"))
                     .font(.subheadline.weight(.medium))

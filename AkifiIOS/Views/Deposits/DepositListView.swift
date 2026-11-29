@@ -10,6 +10,9 @@ struct DepositListView: View {
     @State private var showForm = false
     @State private var pendingClose: Deposit?
     @State private var pendingDelete: Deposit?
+    /// The first load has finished — before it an empty list means «not
+    /// loaded yet» (it used to show a blank list).
+    @State private var didLoad = false
 
     private var dataStore: DataStore { appViewModel.dataStore }
     private var cm: CurrencyManager { appViewModel.currencyManager }
@@ -20,11 +23,18 @@ struct DepositListView: View {
 
     var body: some View {
         List {
-            if viewModel.deposits.isEmpty && !viewModel.isLoading {
+            if viewModel.deposits.isEmpty {
                 Section {
-                    emptyState
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
+                    if !didLoad || viewModel.isLoading {
+                        LoadingView()
+                            .padding(.vertical, 40)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    } else {
+                        emptyState
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
                 }
             }
 
@@ -96,6 +106,7 @@ struct DepositListView: View {
         }
         .task {
             await viewModel.load(dataStore: dataStore)
+            didLoad = true
         }
         .refreshable {
             await viewModel.load(dataStore: dataStore)

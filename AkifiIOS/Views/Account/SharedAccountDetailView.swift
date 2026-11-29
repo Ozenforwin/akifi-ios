@@ -215,7 +215,7 @@ struct SharedAccountDetailView: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(cover == nil && !colored ? AnyShapeStyle(.primary.opacity(0.7)) : AnyShapeStyle(palette.primary))
                     Text(cm.formatBalance(balance.displayAmount))
-                        .font(.system(size: 32, weight: .bold, design: .rounded))
+                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
                         .foregroundStyle(cm.showsNegative(balance.displayAmount) ? palette.expense : palette.primary)
                         .monospacedDigit()
                         .minimumScaleFactor(0.7)
@@ -305,8 +305,9 @@ struct SharedAccountDetailView: View {
             .frame(width: 28, height: 28)
             .overlay {
                 Text(letter)
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(.white)
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
             }
     }
 
@@ -318,7 +319,8 @@ struct SharedAccountDetailView: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "person.2.badge.plus")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .foregroundStyle(.white)
                     .frame(width: 34, height: 34)
                     .background(

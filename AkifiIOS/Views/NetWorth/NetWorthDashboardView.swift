@@ -55,6 +55,9 @@ struct NetWorthDashboardView: View {
             .padding(16)
             .padding(.bottom, 120)
         }
+        // Content cards on the grouped background (design §3) — on the
+        // plain background the standard cards had no edge.
+        .background(Color(.systemGroupedBackground))
         .navigationTitle(String(localized: "netWorth.title"))
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -95,7 +98,7 @@ struct NetWorthDashboardView: View {
         let breakdown = viewModel.breakdown ?? .zero
         let netWorth = breakdown.netWorth
         let isPositive = netWorth >= 0
-        let tint: Color = isPositive ? Color(hex: "#16A34A") : Color(hex: "#DC2626")
+        let tint: Color = isPositive ? Color.income : Color.expense
         let subtitleKey: String = isPositive ? "netWorth.hero.subtitle.positive" : "netWorth.hero.subtitle.negative"
 
         VStack(alignment: .leading, spacing: 10) {
@@ -104,7 +107,7 @@ struct NetWorthDashboardView: View {
                 .foregroundStyle(.secondary)
 
             Text(formatHeroAmount(netWorth))
-                .font(.system(size: 32, weight: .bold, design: .rounded))
+                .font(.system(.largeTitle, design: .rounded, weight: .bold))
                 .foregroundStyle(tint)
                 .monospacedDigit()
                 .minimumScaleFactor(0.55)
@@ -123,22 +126,8 @@ struct NetWorthDashboardView: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
-        .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [tint.opacity(0.08), tint.opacity(0.16)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .stroke(tint.opacity(0.18), lineWidth: 0.5)
-        )
+        // Standard content card; the amount's colour carries the meaning.
+        .akifiCard()
     }
 
     // MARK: - Breakdown
@@ -158,7 +147,7 @@ struct NetWorthDashboardView: View {
             breakdownRow(
                 title: String(localized: "netWorth.breakdown.assets"),
                 symbol: "building.2.fill",
-                color: Color(hex: "#16A34A"),
+                color: Color.income,
                 amount: breakdown.assetsTotal,
                 signed: false
             )
@@ -166,27 +155,21 @@ struct NetWorthDashboardView: View {
             breakdownRow(
                 title: String(localized: "netWorth.breakdown.liabilities"),
                 symbol: "creditcard.fill",
-                color: Color(hex: "#DC2626"),
+                color: Color.expense,
                 amount: breakdown.liabilitiesTotal,
                 signed: true
             )
         }
         .padding(.vertical, 4)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color(.secondarySystemGroupedBackground))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(Color.primary.opacity(0.05), lineWidth: 0.5)
-        )
+        .akifiCard(padding: 0)
     }
 
     @ViewBuilder
     private func breakdownRow(title: String, symbol: String, color: Color, amount: Int64, signed: Bool) -> some View {
         HStack(spacing: 14) {
             Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .foregroundStyle(.white)
                 .frame(width: 34, height: 34)
                 .background(color)
@@ -200,7 +183,7 @@ struct NetWorthDashboardView: View {
             Text(signed ? CurrencyManager.signed(cm.formatAmount(amount.displayAmount), prefix: "-") : cm.formatAmount(amount.displayAmount))
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
-                .foregroundStyle(signed ? Color(hex: "#DC2626") : .primary)
+                .foregroundStyle(signed ? Color.expense : .primary)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
@@ -219,16 +202,11 @@ struct NetWorthDashboardView: View {
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "flag.checkered")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.body.weight(.semibold))
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                         .foregroundStyle(.white)
                         .frame(width: 34, height: 34)
-                        .background(
-                            LinearGradient(
-                                colors: [Color.accent, Color.accent.opacity(0.78)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
+                        .background(Color.accent)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
                     VStack(alignment: .leading, spacing: 2) {
@@ -252,15 +230,7 @@ struct NetWorthDashboardView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.tertiary)
                 }
-                .padding(14)
-                .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Color(.secondarySystemGroupedBackground))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(Color.accent.opacity(0.18), lineWidth: 0.5)
-                )
+                .akifiCard(padding: 14)
             }
             .buttonStyle(.plain)
         }
@@ -393,7 +363,7 @@ struct NetWorthDashboardView: View {
                 } label: {
                     addButton(title: String(localized: "netWorth.assets.empty.cta"),
                               symbol: "plus.circle.fill",
-                              tint: Color(hex: "#16A34A"))
+                              tint: Color.income)
                 }
                 .buttonStyle(.plain)
             } else {
@@ -423,7 +393,7 @@ struct NetWorthDashboardView: View {
                     } label: {
                         HStack {
                             Image(systemName: "plus.circle.fill")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(Color.accent)
                             Text(String(localized: "netWorth.assets.add"))
                                 .font(.subheadline.weight(.medium))
@@ -435,14 +405,7 @@ struct NetWorthDashboardView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Color(.secondarySystemGroupedBackground))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(Color.primary.opacity(0.05), lineWidth: 0.5)
-                )
+                .akifiCard(padding: 0)
             }
         }
     }
@@ -471,7 +434,7 @@ struct NetWorthDashboardView: View {
                 } label: {
                     addButton(title: String(localized: "netWorth.liabilities.empty.cta"),
                               symbol: "plus.circle.fill",
-                              tint: Color(hex: "#DC2626"))
+                              tint: Color.expense)
                 }
                 .buttonStyle(.plain)
             } else {
@@ -501,7 +464,7 @@ struct NetWorthDashboardView: View {
                     } label: {
                         HStack {
                             Image(systemName: "plus.circle.fill")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(Color.accent)
                             Text(String(localized: "netWorth.liabilities.add"))
                                 .font(.subheadline.weight(.medium))
@@ -513,14 +476,7 @@ struct NetWorthDashboardView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Color(.secondarySystemGroupedBackground))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(Color.primary.opacity(0.05), lineWidth: 0.5)
-                )
+                .akifiCard(padding: 0)
             }
         }
     }
@@ -529,7 +485,8 @@ struct NetWorthDashboardView: View {
     private func categoryRow(title: String, symbol: String, hex: String, total: Int64, negative: Bool) -> some View {
         HStack(spacing: 14) {
             Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .foregroundStyle(.white)
                 .frame(width: 34, height: 34)
                 .background(Color(hex: hex))
@@ -543,7 +500,7 @@ struct NetWorthDashboardView: View {
             Text(negative ? CurrencyManager.signed(cm.formatAmount(total.displayAmount), prefix: "-") : cm.formatAmount(total.displayAmount))
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
-                .foregroundStyle(negative ? Color(hex: "#DC2626") : .primary)
+                .foregroundStyle(negative ? Color.expense : .primary)
 
             Image(systemName: "chevron.right")
                 .font(.caption.weight(.semibold))
@@ -558,7 +515,7 @@ struct NetWorthDashboardView: View {
     private func addButton(title: String, symbol: String, tint: Color) -> some View {
         HStack(spacing: 10) {
             Image(systemName: symbol)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(tint)
             Text(title)
                 .font(.subheadline.weight(.semibold))
@@ -568,15 +525,7 @@ struct NetWorthDashboardView: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.tertiary)
         }
-        .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color(.secondarySystemGroupedBackground))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(tint.opacity(0.18), lineWidth: 0.5)
-        )
+        .akifiCard(padding: 14)
     }
 
     private var groupedAssets: [(AssetCategory, Int64)] {

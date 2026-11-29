@@ -169,9 +169,11 @@ struct ChallengeFormView: View {
             linkedGoalId: nil
         )
         if let created {
+            HapticManager.success()
             onCreate(created)
             dismiss()
         } else if let err = vm.error {
+            HapticManager.error()
             error = err
         }
     }

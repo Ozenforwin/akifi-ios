@@ -182,7 +182,7 @@ struct UIHarnessSweepScreenView: View {
             }
         case .subscriptionForm:
             tabs.sheet(isPresented: $sheetShown) {
-                SubscriptionFormView { _, _, _, _, _, _, _, _, _, _ in nil }
+                SubscriptionFormView {}
             }
         case .categoryPicker:
             tabs.sheet(isPresented: $sheetShown) {

@@ -3,6 +3,10 @@ import SwiftUI
 struct BudgetCardView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Accessibility text sizes stack the rows: side by side the name broke
+    /// into syllables («Gro / ceri / es»), the badge into «В нор-ме» and the
+    /// amount ran over four lines (AX3, UX audit 2026-11-29).
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let budget: Budget
     let metrics: BudgetMetrics
     let categories: [Category]
@@ -152,22 +156,65 @@ struct BudgetCardView: View {
 
     // MARK: - Body
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Header: icon + name + type badge + status pill
+    private var isAccessibilitySize: Bool { dynamicTypeSize.isAccessibilitySize }
+
+    /// «Продукты · 1–30 ноя»; just the period when the category repeats the
+    /// name («Groceries · Groceries»).
+    private var subtitle: String {
+        BudgetOverview.cardSubtitle(name: budget.name, categoryNames: categoryNames, period: periodLabel)
+    }
+
+    private var nameLine: some View {
+        HStack(spacing: 4) {
+            Text(budget.name)
+                .font(.subheadline.weight(.semibold))
+            Image(systemName: budget.budgetTypeEnum.icon)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    // Status pill — foreground uses .primary for contrast
+    private var statusPill: some View {
+        Text(statusLabel.text)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(statusLabel.color.opacity(0.15))
+            .clipShape(Capsule())
+    }
+
+    /// Header: icon + name + type badge + status pill. On accessibility
+    /// sizes the pill moves under the title and every line gets the full
+    /// width.
+    @ViewBuilder
+    private var header: some View {
+        if isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(categoryIcons)
+                        .font(.title3)
+                    nameLine
+                }
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    statusPill
+                    if sharedMembers.count > 1 {
+                        memberAvatarStack
+                    }
+                }
+            }
+        } else {
             HStack(spacing: 10) {
                 Text(categoryIcons)
                     .font(.title3)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
-                        Text(budget.name)
-                            .font(.subheadline.weight(.semibold))
-                        Image(systemName: budget.budgetTypeEnum.icon)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                    Text("\(categoryNames) · \(periodLabel)")
+                    nameLine
+                    Text(subtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -180,15 +227,38 @@ struct BudgetCardView: View {
                     memberAvatarStack
                 }
 
-                // Status pill — foreground uses .primary for contrast
-                Text(statusLabel.text)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(statusLabel.color.opacity(0.15))
-                    .clipShape(Capsule())
+                statusPill
             }
+        }
+    }
+
+    private var spentText: Text {
+        Text("\(budgetFmt(metrics.spent))")
+            .font(.headline)
+            .monospacedDigit()
+            .foregroundStyle(progressColor)
+        + Text(" \(String(localized: "common.of")) \(budgetFmt(metrics.effectiveLimit))")
+            .font(.caption)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+    }
+
+    private var paceText: some View {
+        // Pace — contextual label
+        Text(paceDescription)
+            .font(.caption.weight(.medium))
+            .foregroundStyle(paceColor)
+    }
+
+    private var utilizationText: some View {
+        Text("\(metrics.utilization)%")
+            .font(.caption.weight(.bold).monospacedDigit())
+            .foregroundStyle(progressColor)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            header
 
             // Progress bar — 12pt height with subscription segment + threshold marker
             GeometryReader { geo in
@@ -226,49 +296,63 @@ struct BudgetCardView: View {
             .accessibilityHidden(true)
 
             // Stats row: spent / remaining + pace + utilization %
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(budgetFmt(metrics.spent))")
-                        .font(.headline)
-                        .monospacedDigit()
-                        .foregroundStyle(progressColor)
-                    + Text(" \(String(localized: "common.of")) \(budgetFmt(metrics.effectiveLimit))")
-                        .font(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
+            if isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    spentText
+                    HStack(spacing: 8) {
+                        paceText
+                        utilizationText
+                    }
                 }
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        spentText
+                    }
 
-                Spacer()
+                    Spacer()
 
-                // Pace — contextual label
-                Text(paceDescription)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(paceColor)
-
-                Text("\(metrics.utilization)%")
-                    .font(.caption.weight(.bold).monospacedDigit())
-                    .foregroundStyle(progressColor)
+                    paceText
+                    utilizationText
+                }
             }
 
             // Subscription committed row
             if metrics.subscriptionCommitted > 0 {
-                HStack(spacing: 6) {
-                    Image(systemName: "repeat.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(Color.budget)
-                    Text(String(localized: "budget.subscriptions.\(budgetFmt(metrics.subscriptionCommitted))"))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.primary)
-                    Spacer()
-                    Text(String(localized: "budget.freeRemaining.\(budgetFmt(metrics.freeRemaining))"))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
+                let committed = Text(String(localized: "budget.subscriptions.\(budgetFmt(metrics.subscriptionCommitted))"))
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.primary)
+                let free = Text(String(localized: "budget.freeRemaining.\(budgetFmt(metrics.freeRemaining))"))
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                if isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Image(systemName: "repeat.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(Color.budget)
+                            committed
+                        }
+                        free
+                    }
+                } else {
+                    HStack(spacing: 6) {
+                        Image(systemName: "repeat.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(Color.budget)
+                        committed
+                        Spacer()
+                        free
+                    }
                 }
             }
 
             // Safe-to-spend daily + remaining days
             if metrics.remainingDays > 0 && metrics.remaining > 0 {
-                HStack(spacing: 16) {
+                let layout = isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                    : AnyLayout(HStackLayout(spacing: 16))
+                layout {
                     Label {
                         Text("\(budgetFmt(metrics.safeToSpendDaily))/\(String(localized: "budget.perDay"))")
                             .font(.caption)
@@ -323,23 +407,17 @@ struct BudgetCardView: View {
                 }
             }
         }
+        // As tall as its text: inside a list row's button the lines were
+        // cut to one («15 730 ₽ из…») on accessibility sizes.
+        .fixedSize(horizontal: false, vertical: true)
         // Plain content card. Status is carried by the pill, the bar and
         // the warning rows — no status-tinted fill, material or shadow.
         .akifiCard()
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityDescription)
         .accessibilityHint(String(localized: "budget.accessibility.swipeToEdit"))
-        .contextMenu {
-            Button {
-                // Edit action handled by parent view
-            } label: {
-                Label(String(localized: "common.edit"), systemImage: "pencil")
-            }
-            Button(role: .destructive) {
-                // Archive action handled by parent view
-            } label: {
-                Label(String(localized: "budget.archive"), systemImage: "archivebox")
-            }
-        }
+        // No menu of its own: the list's menu (Изменить / Поделиться /
+        // Архивировать) is the one that works — this one had empty buttons
+        // and covered it.
     }
 }

@@ -11,6 +11,8 @@ struct LiabilityListView: View {
     @State private var showForm = false
     @State private var editingLiability: Liability?
     @State private var deleteError: String?
+    /// Asked before deleting (a full swipe used to delete at once).
+    @State private var pendingDelete: Liability?
 
     private var dataStore: DataStore { appViewModel.dataStore }
     private var cm: CurrencyManager { appViewModel.currencyManager }
@@ -28,26 +30,20 @@ struct LiabilityListView: View {
                 ForEach(groupedSections, id: \.0) { category, items in
                     Section(category.localizedTitle) {
                         ForEach(items) { liability in
-                            liabilityRow(liability)
-                                .contentShape(Rectangle())
-                                .onTapGesture { editingLiability = liability }
-                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button(role: .destructive) {
-                                        Task {
-                                            do {
-                                                try await viewModel.deleteLiability(
-                                                    id: liability.id,
-                                                    dataStore: dataStore,
-                                                    currencyManager: cm
-                                                )
-                                            } catch {
-                                                deleteError = error.localizedDescription
-                                            }
-                                        }
-                                    } label: {
-                                        Label(String(localized: "common.delete"), systemImage: "trash")
-                                    }
+                            Button {
+                                editingLiability = liability
+                            } label: {
+                                liabilityRow(liability)
+                            }
+                            .foregroundStyle(.primary)
+                            // No full swipe: deleting money data asks first.
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button(role: .destructive) {
+                                    pendingDelete = liability
+                                } label: {
+                                    Label(String(localized: "common.delete"), systemImage: "trash")
                                 }
+                            }
                         }
                     }
                 }
@@ -62,7 +58,23 @@ struct LiabilityListView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
+                .accessibilityLabel(String(localized: "netWorth.liabilities.add"))
             }
+        }
+        .confirmationDialog(
+            String(localized: "netWorth.liabilities.delete.title"),
+            isPresented: Binding(
+                get: { pendingDelete != nil },
+                set: { if !$0 { pendingDelete = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingDelete
+        ) { liability in
+            Button(String(localized: "common.delete"), role: .destructive) {
+                Task { await delete(liability) }
+            }
+        } message: { liability in
+            Text(String(localized: "netWorth.liabilities.delete.message \(liability.name)"))
         }
         .sheet(isPresented: $showForm) {
             LiabilityFormView(
@@ -84,11 +96,22 @@ struct LiabilityListView: View {
         .errorAlert($deleteError)
     }
 
+    private func delete(_ liability: Liability) async {
+        do {
+            try await viewModel.deleteLiability(id: liability.id, dataStore: dataStore, currencyManager: cm)
+            HapticManager.medium()
+        } catch {
+            HapticManager.error()
+            deleteError = error.localizedDescription
+        }
+    }
+
     @ViewBuilder
     private func liabilityRow(_ liability: Liability) -> some View {
         HStack(spacing: 12) {
             Image(systemName: liability.icon ?? liability.category.symbol)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.footnote.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .foregroundStyle(.white)
                 .frame(width: 32, height: 32)
                 .background(Color(hex: liability.color ?? liability.category.defaultHex))
@@ -121,7 +144,7 @@ struct LiabilityListView: View {
                 Text("-\(formatLocal(liability.currentBalance, currency: liability.currency))")
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(Color(hex: "#DC2626"))
+                    .foregroundStyle(Color.expense)
                 Text(liability.currency.uppercased())
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -129,30 +152,15 @@ struct LiabilityListView: View {
         }
     }
 
-    @ViewBuilder
     private var emptyState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "creditcard.fill")
-                .font(.system(size: 36))
-                .foregroundStyle(.tertiary)
-            Text(String(localized: "netWorth.liabilities.empty.title"))
-                .font(.headline)
-            Text(String(localized: "netWorth.liabilities.empty.subtitle"))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button {
-                showForm = true
-            } label: {
-                Label(String(localized: "netWorth.liabilities.add"), systemImage: "plus.circle.fill")
-                    .font(.subheadline.weight(.semibold))
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(Color.accent)
-            .padding(.top, 4)
+        EmptyStateView(
+            title: String(localized: "netWorth.liabilities.empty.title"),
+            systemImage: "creditcard.fill",
+            description: String(localized: "netWorth.liabilities.empty.subtitle"),
+            actionTitle: String(localized: "netWorth.liabilities.add")
+        ) {
+            showForm = true
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
         .listRowBackground(Color.clear)
     }
 

@@ -1,6 +1,6 @@
 import Foundation
 
-struct Achievement: Codable, Identifiable, Sendable {
+struct Achievement: Codable, Identifiable, Sendable, Equatable {
     let id: String
     let key: String
     var category: AchievementCategory
@@ -31,18 +31,43 @@ struct Achievement: Codable, Identifiable, Sendable {
         case sortOrder = "sort_order"
     }
 
+    /// In the language the user chose in the app (`AppLanguage`), not the
+    /// system's — the catalogue has Russian and English only, so Spanish
+    /// reads English.
     var localizedName: String {
-        let lang = Locale.current.language.languageCode?.identifier ?? "en"
-        return lang == "ru" ? nameRu : nameEn
+        Self.pick(ru: nameRu, en: nameEn, language: AppLanguage.code)
     }
 
     var localizedDescription: String? {
-        let lang = Locale.current.language.languageCode?.identifier ?? "en"
-        return lang == "ru" ? descriptionRu : descriptionEn
+        let ru = descriptionRu.flatMap { $0.isEmpty ? nil : $0 }
+        let en = descriptionEn.flatMap { $0.isEmpty ? nil : $0 }
+        if AppLanguage.code == "ru" { return ru ?? en }
+        return en ?? ru
+    }
+
+    nonisolated static func pick(ru: String, en: String, language: String) -> String {
+        language == "ru" ? ru : en
     }
 }
 
-enum AchievementCategory: String, Codable, Sendable {
+enum AchievementCategoryLabel {
+    /// Filter chip titles in «Достижения» — words, not emoji only.
+    static func title(_ category: AchievementCategory) -> String {
+        switch category {
+        case .gettingStarted: String(localized: "achievements.category.gettingStarted")
+        case .streaks: String(localized: "achievements.category.streaks")
+        case .transactions: String(localized: "achievements.category.transactions")
+        case .budgets: String(localized: "achievements.category.budgets")
+        case .savings: String(localized: "achievements.category.savings")
+        case .ai: String(localized: "achievements.category.ai")
+        case .advanced: String(localized: "achievements.category.advanced")
+        case .wisdom: String(localized: "achievements.category.wisdom")
+        case .secret: String(localized: "achievements.category.secret")
+        }
+    }
+}
+
+enum AchievementCategory: String, Codable, Sendable, CaseIterable {
     case gettingStarted = "getting_started"
     case streaks, transactions, budgets, savings, ai, advanced, wisdom, secret
 }

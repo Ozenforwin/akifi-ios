@@ -70,33 +70,52 @@ struct SavingsGoalFormView: View {
                         .keyboardType(.decimalPad)
                 }
 
+                // Buttons with a selected state and 44 pt targets (they were
+                // tap gestures on 30–40 pt shapes VoiceOver couldn't pick).
                 Section(String(localized: "savings.icon")) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 12) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 4)], spacing: 4) {
                         ForEach(icons, id: \.self) { icon in
-                            Text(icon)
-                                .font(.title2)
-                                .frame(width: 40, height: 40)
-                                .background(selectedIcon == icon ? Color(hex: selectedColor).opacity(0.3) : .clear)
-                                .clipShape(Circle())
-                                .onTapGesture { selectedIcon = icon }
+                            Button {
+                                HapticManager.selection()
+                                selectedIcon = icon
+                            } label: {
+                                Text(icon)
+                                    .font(.title2)
+                                    .frame(width: 44, height: 44)
+                                    .background(selectedIcon == icon ? Color(hex: selectedColor).opacity(0.3) : .clear)
+                                    .clipShape(Circle())
+                                    .contentShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selectedIcon == icon ? .isSelected : [])
                         }
                     }
                 }
 
                 Section(String(localized: "savings.color")) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 12) {
-                        ForEach(colors, id: \.self) { color in
-                            Circle()
-                                .fill(Color(hex: color))
-                                .frame(width: 30, height: 30)
-                                .overlay {
-                                    if selectedColor == color {
-                                        Image(systemName: "checkmark")
-                                            .font(.caption2.weight(.bold))
-                                            .foregroundStyle(.white)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 4)], spacing: 4) {
+                        ForEach(Array(colors.enumerated()), id: \.element) { index, color in
+                            Button {
+                                HapticManager.selection()
+                                selectedColor = color
+                            } label: {
+                                Circle()
+                                    .fill(Color(hex: color))
+                                    .frame(width: 32, height: 32)
+                                    .overlay {
+                                        if selectedColor == color {
+                                            Image(systemName: "checkmark")
+                                                .font(.caption2.weight(.bold))
+                                                .foregroundStyle(.white)
+                                        }
                                     }
-                                }
-                                .onTapGesture { selectedColor = color }
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(String(localized: "savings.color"))
+                            .accessibilityValue(Text(verbatim: "\(index + 1)"))
+                            .accessibilityAddTraits(selectedColor == color ? .isSelected : [])
                         }
                     }
                 }
@@ -133,7 +152,9 @@ struct SavingsGoalFormView: View {
                     }
                 }
             }
-            .navigationTitle(isEditing ? String(localized: "savings.editGoal") : String(localized: "savings.newGoal"))
+            // Editing: the goal's name («Редактировать цель» was cut off
+            // between the toolbar buttons).
+            .navigationTitle(editingGoal?.name ?? String(localized: "savings.newGoal"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -198,6 +219,7 @@ struct SavingsGoalFormView: View {
             saveError = error.localizedDescription
             return
         }
+        HapticManager.success()
         dismiss()
     }
 }

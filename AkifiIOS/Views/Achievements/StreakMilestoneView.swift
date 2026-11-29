@@ -13,7 +13,10 @@ struct StreakMilestoneView: View {
     @State private var showParticles = false
     @State private var numberScale: CGFloat = 0.1
     @State private var daysDisplayed = 0
+    /// `onDismiss` runs once (see `LevelUpView`).
+    @State private var isDismissing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @ScaledMetric(relativeTo: .largeTitle) private var medalSize: CGFloat = 120
 
     private let particles = ["🔥", "⭐", "🏆", "💪", "✨", "🎉", "💯", "🌟", "⚡", "💎"]
@@ -108,32 +111,49 @@ struct StreakMilestoneView: View {
         .onAppear {
             HapticManager.success()
 
-            withAnimation(.spring(duration: 0.6, bounce: 0.3)) { showCard = true }
             if reduceMotion {
+                withAnimation(.easeOut(duration: 0.2)) { showCard = true }
                 numberScale = 1.0
             } else {
+                withAnimation(.spring(duration: 0.6, bounce: 0.3)) { showCard = true }
                 withAnimation(.spring(duration: 0.8, bounce: 0.4).delay(0.15)) { numberScale = 1.0 }
             }
             withAnimation(.spring(duration: 0.5).delay(0.1)) { showParticles = true }
-
+        }
+        // Timers are tasks, cancelled with the view (see `LevelUpView`).
+        .task {
             // Count up days
-            let steps = min(info.days, 24)
-            for i in 0...steps {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4 + Double(i) * 0.04) {
-                    daysDisplayed = Int(Double(info.days) * Double(i) / Double(steps))
-                }
+            guard !reduceMotion, info.days > 0 else {
+                daysDisplayed = info.days
+                return
             }
-
-            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { dismissAnim() }
+            let steps = min(info.days, 24)
+            try? await Task.sleep(for: .milliseconds(400))
+            for i in 0...steps {
+                guard !Task.isCancelled else { return }
+                daysDisplayed = Int(Double(info.days) * Double(i) / Double(steps))
+                try? await Task.sleep(for: .milliseconds(40))
+            }
+        }
+        .task {
+            guard !voiceOverEnabled else { return }
+            try? await Task.sleep(for: .seconds(6))
+            guard !Task.isCancelled else { return }
+            dismissAnim()
         }
     }
 
     private func dismissAnim() {
+        guard !isDismissing else { return }
+        isDismissing = true
         withAnimation(.easeOut(duration: 0.3)) {
             showCard = false
             showParticles = false
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { onDismiss() }
+        Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            onDismiss()
+        }
     }
 }
 
