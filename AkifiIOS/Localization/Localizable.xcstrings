@@ -50356,19 +50356,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your money in check, 2 seconds a day"
+            "value" : "Your money in check, 2 seconds a day"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu dinero bajo control en 2 segundos al día"
+            "value" : "Tu dinero bajo control en 2 segundos al día"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Деньги под контролем за 2 секунды в день"
+            "value" : "Деньги под контролем за 2 секунды в день"
           }
         }
       }
