@@ -37,10 +37,15 @@ struct NetWorthDashboardView: View {
     }
 
     var body: some View {
+        // Until the first load: placeholders — the hero read «0 ₽» and
+        // the sections «Добавьте актив» before the assets arrived.
+        let isSkeleton = !viewModel.hasLoaded
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 heroCard
+                    .akifiSkeleton(isSkeleton)
                 breakdownCard
+                    .akifiSkeleton(isSkeleton)
                 NavigationLink {
                     DebtsListView()
                 } label: {
@@ -357,7 +362,10 @@ struct NetWorthDashboardView: View {
                 }
             }
 
-            if viewModel.assets.isEmpty {
+            if AkifiLoadState.showsSkeleton(hasLoaded: viewModel.hasLoaded, hasData: !viewModel.assets.isEmpty) {
+                AkifiSkeletonRows(count: 2)
+                    .akifiCard()
+            } else if viewModel.assets.isEmpty {
                 Button {
                     showAssetForm = true
                 } label: {
@@ -428,7 +436,10 @@ struct NetWorthDashboardView: View {
                 }
             }
 
-            if viewModel.liabilities.isEmpty {
+            if AkifiLoadState.showsSkeleton(hasLoaded: viewModel.hasLoaded, hasData: !viewModel.liabilities.isEmpty) {
+                AkifiSkeletonRows(count: 2)
+                    .akifiCard()
+            } else if viewModel.liabilities.isEmpty {
                 Button {
                     showLiabilityForm = true
                 } label: {

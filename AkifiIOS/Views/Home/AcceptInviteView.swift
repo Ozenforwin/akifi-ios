@@ -63,6 +63,13 @@ struct InvitePreview: Equatable {
             budgetHasCategoryFilter: bool("category_filter")
         )
     }
+
+    /// The disclosure's shape while the preview loads — every line present,
+    /// shown redacted (the names are never visible).
+    static func skeleton(kind: AcceptInviteView.InviteKind) -> InvitePreview {
+        InvitePreview(status: .pending, kind: kind, role: "editor", inviterName: "Akifi",
+                      targetName: "Akifi", budgetHasCategoryFilter: true)
+    }
 }
 
 /// The confirmation copy: who, where, which role, and what each side will
@@ -161,7 +168,11 @@ struct AcceptInviteView: View {
     @State private var code: String
     @State private var phase: Phase
     @State private var preview: InvitePreview?
-    @State private var isLoadingPreview = false
+    /// The code whose preview came back (or failed). Until it matches the
+    /// code on screen, the disclosure is a skeleton and «Вступить» is off:
+    /// the first frame used to say «неизвестно, кто прислал» with the
+    /// button already live (device feedback 2026-11-29).
+    @State private var previewLoadedFor: String?
     /// Opened from a link (vs typed in Settings).
     private let fromLink: Bool
     private let kind: InviteKind
@@ -186,6 +197,15 @@ struct AcceptInviteView: View {
 
     private var cleanCode: String {
         code.replacingOccurrences(of: " ", with: "").lowercased()
+    }
+
+    private var isPreviewPending: Bool {
+        Self.isPreviewPending(isConfirming: phase == .confirm, loadedFor: previewLoadedFor, code: cleanCode)
+    }
+
+    /// The confirmation waits for the preview of the code it shows.
+    nonisolated static func isPreviewPending(isConfirming: Bool, loadedFor: String?, code: String) -> Bool {
+        isConfirming && loadedFor != code
     }
 
     var body: some View {
@@ -275,56 +295,13 @@ struct AcceptInviteView: View {
                     .frame(maxWidth: .infinity)
                     .multilineTextAlignment(.center)
 
-                if isLoadingPreview {
-                    HStack {
-                        Spacer()
-                        ProgressView()
-                        Spacer()
-                    }
+                if isPreviewPending {
+                    // Who, where and what is shared — in its real shape,
+                    // redacted, until the server answers.
+                    disclosureDetails(InviteDisclosure.make(linkKind: kind, preview: .skeleton(kind: kind)))
+                        .akifiSkeleton(true)
                 } else {
-                    VStack(alignment: .leading, spacing: 6) {
-                        if let line = disclosure.inviterLine {
-                            Text(line).font(.headline)
-                        }
-                        if let line = disclosure.targetLine {
-                            Text(line).font(.subheadline)
-                        }
-                        if let line = disclosure.roleLine {
-                            Text(line).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    }
-
-                    if let warning = disclosure.warning {
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Image(systemName: "exclamationmark.shield.fill")
-                                .foregroundStyle(.orange)
-                                .accessibilityHidden(true)
-                            Text(warning)
-                                .font(.subheadline)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        // Semantic warning callout, not decoration.
-                        .background(Color.warning.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    }
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(String(localized: "invite.confirm.sharesHeader"))
-                            .font(.headline)
-                        ForEach(disclosure.shares, id: \.self) { item in
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Image(systemName: "eye")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .accessibilityHidden(true)
-                                Text(item)
-                                    .font(.subheadline)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                    }
-                    .akifiCard()
+                    disclosureDetails(disclosure)
                 }
             }
             .padding(20)
@@ -343,7 +320,8 @@ struct AcceptInviteView: View {
                 }
                 .buttonStyle(.akifiPrimary)
                 .controlSize(.large)
-                .disabled(isLoadingPreview)
+                // Not before the user can read what joining shares.
+                .disabled(isPreviewPending)
 
                 Button {
                     if fromLink { dismiss() } else { phase = .enterCode }
@@ -360,6 +338,53 @@ struct AcceptInviteView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
         }
+    }
+
+    @ViewBuilder
+    private func disclosureDetails(_ disclosure: InviteDisclosure) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let line = disclosure.inviterLine {
+                Text(line).font(.headline)
+            }
+            if let line = disclosure.targetLine {
+                Text(line).font(.subheadline)
+            }
+            if let line = disclosure.roleLine {
+                Text(line).font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+
+        if let warning = disclosure.warning {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "exclamationmark.shield.fill")
+                    .foregroundStyle(.orange)
+                    .accessibilityHidden(true)
+                Text(warning)
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Semantic warning callout, not decoration.
+            .background(Color.warning.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+
+        VStack(alignment: .leading, spacing: 10) {
+            Text(String(localized: "invite.confirm.sharesHeader"))
+                .font(.headline)
+            ForEach(disclosure.shares, id: \.self) { item in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "eye")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    Text(item)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .akifiCard()
     }
 
     private struct PreviewParams: Encodable {
@@ -387,9 +412,10 @@ struct AcceptInviteView: View {
 
     private func loadPreview() async {
         let token = cleanCode
+        // Answered, failed or not a code at all: the confirmation stops
+        // waiting for this one.
+        defer { previewLoadedFor = token }
         guard token.count >= DeepLink.minimumInviteCodeLength else { return }
-        isLoadingPreview = true
-        defer { isLoadingPreview = false }
         preview = await previewLoader(token)
         switch preview?.status {
         case .expired?: phase = .failure(String(localized: "invite.errorExpired"))
@@ -418,6 +444,7 @@ struct AcceptInviteView: View {
             Button {
                 // Typed codes go through the same confirmation as links.
                 preview = nil
+                previewLoadedFor = nil
                 phase = .confirm
             } label: {
                 Text(String(localized: "invite.continue"))

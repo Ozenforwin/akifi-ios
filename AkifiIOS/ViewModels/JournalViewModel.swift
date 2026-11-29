@@ -6,6 +6,10 @@ final class JournalViewModel {
     var filteredNotes: [FinancialNote] = []
     var isLoading = false
     var hasLoadedOnce = false
+    /// The first load came back — or failed (`hasLoadedOnce` is success
+    /// only). Until then the feed is a skeleton, not «Журнал пуст»
+    /// (device feedback 2026-11-29).
+    private(set) var hasLoaded = false
     var error: String?
     var searchText = ""
     var selectedFilter: NoteFilter = .all
@@ -93,6 +97,17 @@ final class JournalViewModel {
         }
     }
 
+    /// Notes in the feed's shape while the first load runs (shown redacted;
+    /// the text is never visible).
+    nonisolated static let skeletonNotes: [FinancialNote] = (0..<4).map { index in
+        FinancialNote(
+            id: "skeleton-\(index)", userId: "",
+            title: index.isMultiple(of: 2) ? "Akifi Akifi" : nil,
+            content: "Akifi Akifi Akifi Akifi Akifi Akifi Akifi Akifi",
+            noteType: index == 3 ? .reflection : .freeform
+        )
+    }
+
     /// Load initial data, respecting the cache TTL if already loaded.
     /// Pull-to-refresh callers should use `loadInitial(force: true)`.
     func loadInitialIfNeeded() async {
@@ -128,6 +143,7 @@ final class JournalViewModel {
             self.error = error.localizedDescription
         }
         isLoading = false
+        hasLoaded = true
     }
 
     func loadMore() async {
@@ -177,6 +193,7 @@ final class JournalViewModel {
         filteredNotes = []
         isLoading = false
         hasLoadedOnce = false
+        hasLoaded = false
         error = nil
         searchText = ""
         selectedFilter = .all

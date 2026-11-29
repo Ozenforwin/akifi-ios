@@ -4,6 +4,9 @@ import Foundation
 final class SavingsChallengesViewModel {
     var challenges: [SavingsChallenge] = []
     var isLoading = false
+    /// The first load came back (or failed): before it an empty list means
+    /// «not loaded yet», not «no challenges».
+    private(set) var hasLoaded = false
     var error: String?
 
     private let repo = SavingsChallengeRepository()
@@ -32,6 +35,7 @@ final class SavingsChallengesViewModel {
             AppLogger.data.warning("Challenges load: \(error.localizedDescription)")
         }
         isLoading = false
+        hasLoaded = true
     }
 
     func create(

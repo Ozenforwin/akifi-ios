@@ -10,8 +10,17 @@ struct SavingsGoalListView: View {
 
     var body: some View {
         Group {
-            if viewModel.isLoading && viewModel.goals.isEmpty {
-                LoadingView()
+            if AkifiLoadState.showsSkeleton(hasLoaded: viewModel.hasLoaded, hasData: !viewModel.goals.isEmpty) {
+                // Before the first answer: rows in the list's shape (it
+                // briefly read «Нет целей», then a spinner).
+                List {
+                    Section(String(localized: "savings.active")) {
+                        ForEach(0..<3, id: \.self) { _ in
+                            AkifiSkeletonRows(count: 1)
+                        }
+                    }
+                }
+                .listStyle(.insetGrouped)
             } else if viewModel.goals.isEmpty {
                 EmptyStateView(
                     title: String(localized: "savings.noGoals"),

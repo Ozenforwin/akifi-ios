@@ -740,15 +740,21 @@ struct ConversationListView: View {
         }
     }
 
-    /// No list yet: a spinner while loading (no flash of «Нет бесед»), the
-    /// failure with «Повторить», or the real empty state.
+    /// No list yet: rows in their real shape while loading (no flash of
+    /// «Нет бесед»), the failure with «Повторить», or the real empty state.
     @ViewBuilder
     private var emptyState: some View {
         switch viewModel.conversationsState {
         case .idle, .loading:
-            ProgressView()
-                .frame(maxWidth: .infinity, minHeight: 120)
-                .listRowBackground(Color.clear)
+            ForEach(0..<4, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(String(localized: "assistant.newConversation"))
+                        .font(.subheadline.weight(.medium))
+                    Text(String(localized: "date.yesterday"))
+                        .font(.caption)
+                }
+                .akifiSkeleton(true)
+            }
         case .failed:
             ContentUnavailableView {
                 Label(String(localized: "assistant.history.loadFailed"), systemImage: "exclamationmark.icloud")

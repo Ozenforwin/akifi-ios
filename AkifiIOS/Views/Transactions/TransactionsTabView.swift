@@ -124,7 +124,12 @@ struct TransactionsTabView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        // The session's first load runs with nothing in memory (Home's
+        // rule): the dashboard and the day cards are placeholders — the
+        // zero totals and «Нет операций» read as real (device feedback
+        // 2026-11-29).
+        let isFirstLoadSkeleton = appViewModel.showsFirstLoadSkeleton
+        return NavigationStack {
             List {
                 // Mini dashboard (hidden while filtering or searching — the
                 // list then shows only the matching rows)
@@ -134,6 +139,7 @@ struct TransactionsTabView: View {
                     ) {
                         showReports = true
                     }
+                    .akifiSkeleton(isFirstLoadSkeleton)
                     .spotlight(.transactionsList)
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
@@ -186,7 +192,26 @@ struct TransactionsTabView: View {
                     .listRowBackground(Color.clear)
                 }
 
-                if displayedTransactions.isEmpty {
+                if isFirstLoadSkeleton {
+                    // Day cards in their real shape over sample rows.
+                    ForEach(TransactionDayGrouping.groups(Array(DemoData.transactions.prefix(6)))) { group in
+                        Section {
+                            ForEach(group.transactions) { transaction in
+                                TransactionRowView(
+                                    transaction: transaction,
+                                    category: DemoData.categories.first { $0.id == transaction.categoryId },
+                                    showsAccount: false
+                                )
+                                .akifiSkeleton(true)
+                                .transactionSectionRow()
+                            }
+                        } header: {
+                            TransactionDayHeader(title: TransactionDayGrouping.title(for: group.day), total: nil)
+                                .akifiSkeleton(true)
+                                .transactionSectionHeader()
+                        }
+                    }
+                } else if displayedTransactions.isEmpty {
                     if isSearching {
                         ContentUnavailableView.search(text: searchQuery)
                             .listRowSeparator(.hidden)

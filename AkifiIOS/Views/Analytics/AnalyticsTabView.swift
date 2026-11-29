@@ -13,7 +13,12 @@ struct AnalyticsTabView: View {
 
     var body: some View {
         let state = tabState.bind(dataStore)
-        let isNewUser = state.isDemo
+        // The session's first load runs with nothing in memory (Home's
+        // rule): the panels are placeholders, not the new-user demo —
+        // «add your first operation» read as real to a returning user
+        // (device feedback 2026-11-29).
+        let isFirstLoadSkeleton = appViewModel.showsFirstLoadSkeleton
+        let isNewUser = state.isDemo && !isFirstLoadSkeleton
         let accountSelected = state.selectedAccount != nil
         NavigationStack {
             ScrollView {
@@ -23,6 +28,7 @@ struct AnalyticsTabView: View {
                 LazyVStack(spacing: 12, pinnedViews: [.sectionHeaders]) {
                     Section {
                         panels(state, isNewUser: isNewUser, accountSelected: accountSelected)
+                            .akifiSkeleton(isFirstLoadSkeleton)
                     } header: {
                         // The period drives the whole screen, so it is the
                         // first control and stays pinned under the

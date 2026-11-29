@@ -17,8 +17,17 @@ final class AISettingsViewModel {
     private(set) var savedCount = 0
     private(set) var saveError: String?
 
+    /// The server's values arrived at least once this screen.
+    private(set) var hasServerValues = false
+
     /// Edits are allowed only on top of the server's values.
     var isEditable: Bool { loadState == .loaded }
+    /// The controls as placeholders: loading with no server values yet —
+    /// the defaults would read as the user's settings. A reload keeps the
+    /// values on screen; a failure shows its own message.
+    var showsSkeleton: Bool {
+        AkifiLoadState.showsSkeleton(hasLoaded: loadState != .loading, hasData: hasServerValues)
+    }
     var quietHoursEnabled: Bool { settings.quietHoursStart != nil }
 
     // MARK: - Seams
@@ -52,6 +61,7 @@ final class AISettingsViewModel {
             let loaded = try await fetch() ?? .default
             settings = loaded
             lastSaved = loaded
+            hasServerValues = true
             loadState = .loaded
         } catch {
             loadState = .failed

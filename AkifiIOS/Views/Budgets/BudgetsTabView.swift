@@ -46,11 +46,15 @@ struct BudgetsTabView: View {
 
     /// What each segment shows — its OWN items decide (the demo used to
     /// cover real budgets until the first operation, BudgetOverview).
+    /// «Loading» only until the session's first answer: a cold start showed
+    /// the demo or «Создайте первый бюджет» before it, and a pull on an
+    /// empty segment replaced it with a spinner (device feedback
+    /// 2026-11-29).
     private var budgetsContent: BudgetOverview.Content {
         BudgetOverview.content(
             hasItems: !dataStore.budgets.isEmpty,
             hasTransactions: !dataStore.transactions.isEmpty,
-            isLoading: dataStore.isLoading
+            isLoading: appViewModel.isWaitingForFirstAnswer
         )
     }
 
@@ -58,7 +62,7 @@ struct BudgetsTabView: View {
         BudgetOverview.content(
             hasItems: !dataStore.subscriptions.isEmpty,
             hasTransactions: !dataStore.transactions.isEmpty,
-            isLoading: dataStore.isLoading
+            isLoading: appViewModel.isWaitingForFirstAnswer
         )
     }
 
@@ -242,8 +246,17 @@ struct BudgetsTabView: View {
                     ) { viewModel.showForm = true }
             }
         case .loading:
-            Section { LoadingView() }
-                .listRowSeparator(.hidden)
+            // A budget card in its real shape, redacted, until the first
+            // answer (it was a spinner). Nothing spent: no coloured
+            // progress that could read as a number.
+            Section {
+                let metrics = BudgetMath.compute(budget: DemoData.budget, transactions: [], subscriptions: [], categories: DemoData.categories, currencyContext: dataStore.currencyContext)
+                BudgetCardView(budget: DemoData.budget, metrics: metrics, categories: DemoData.categories)
+                    .akifiSkeleton(true)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    .listRowBackground(Color.clear)
+            }
         case .empty:
             Section {
                 EmptyStateView(
@@ -412,10 +425,18 @@ struct BudgetsTabView: View {
                 .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                 .listRowBackground(Color.clear)
             case .loading:
-                LoadingView()
-                    .spotlight(.subscriptions)
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
+                // Subscription rows in their real shape, redacted, until the
+                // first answer (it was a spinner).
+                VStack(spacing: 8) {
+                    ForEach(DemoData.subscriptions) { sub in
+                        subscriptionRow(sub)
+                    }
+                }
+                .akifiSkeleton(true)
+                .spotlight(.subscriptions)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                .listRowBackground(Color.clear)
             case .empty:
                 EmptyStateView(
                     title: String(localized: "subscriptions.empty.title"),

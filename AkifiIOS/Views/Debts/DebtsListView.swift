@@ -6,9 +6,6 @@ struct DebtsListView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @State private var showAddPerson = false
     @State private var showClosed = false
-    /// The first refresh has finished — before it an empty list means
-    /// «not loaded yet», not «no debts» (it used to show a blank list).
-    @State private var didLoad = false
 
     private var dataStore: DataStore { appViewModel.dataStore }
     private var debts: DebtsStore { appViewModel.debts }
@@ -19,8 +16,30 @@ struct DebtsListView: View {
         let open = entries.filter(\.isOpen)
         let closed = entries.filter(\.isClosed)
         let totals = DebtMath.totals(entries)
+        // Before the first summary (and the session's first load) an empty
+        // list means «not loaded yet», not «no debts»: rows in their real
+        // shape, redacted — it was a spinner, and a pull on an empty list
+        // brought the spinner back over «Нет долгов».
+        let isSkeleton = AkifiLoadState.showsSkeleton(
+            hasLoaded: debts.hasLoaded && appViewModel.isInitialLoadComplete,
+            hasData: !entries.isEmpty
+        )
 
         List {
+            if isSkeleton {
+                Section {
+                    DebtTotalsRow(total: DebtsSummary.Total(currency: "RUB", owedToMe: 2_000_00, iOwe: 1_000_00, openCount: 3),
+                                  showsCurrency: false)
+                        .akifiSkeleton(true)
+                }
+                Section {
+                    ForEach(DebtsStore.skeletonEntries) { entry in
+                        DebtRow(entry: entry)
+                            .akifiSkeleton(true)
+                    }
+                }
+            }
+
             if !totals.isEmpty {
                 Section {
                     ForEach(totals, id: \.currency) { total in
@@ -63,18 +82,14 @@ struct DebtsListView: View {
         }
         .listStyle(.insetGrouped)
         .overlay {
-            if entries.isEmpty {
-                if !didLoad || debts.isLoading || dataStore.isLoading {
-                    LoadingView()
-                } else {
-                    EmptyStateView(
-                        title: String(localized: "debts.empty.title"),
-                        systemImage: "person.2",
-                        description: String(localized: "debts.empty.body"),
-                        actionTitle: String(localized: "debts.addPerson")
-                    ) {
-                        showAddPerson = true
-                    }
+            if entries.isEmpty && !isSkeleton {
+                EmptyStateView(
+                    title: String(localized: "debts.empty.title"),
+                    systemImage: "person.2",
+                    description: String(localized: "debts.empty.body"),
+                    actionTitle: String(localized: "debts.addPerson")
+                ) {
+                    showAddPerson = true
                 }
             }
         }
@@ -94,7 +109,6 @@ struct DebtsListView: View {
         }
         .task {
             await debts.refresh(dataStore: dataStore)
-            didLoad = true
         }
         .refreshable {
             await dataStore.loadAll()

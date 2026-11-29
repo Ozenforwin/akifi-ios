@@ -15,10 +15,16 @@ struct CategoriesManagementView: View {
     private let maxActive = 40
     private var dataStore: DataStore { appViewModel.dataStore }
 
+    /// The loaded rows — or, until the first fetch is back, the data
+    /// store's copy (it holds the hidden ones too), not an empty list.
+    private var shownCategories: [Category] {
+        isLoading && categories.isEmpty ? dataStore.categories : categories
+    }
+
     /// Deduplicated categories — shared account categories with same name are merged
     private var uniqueCategories: [Category] {
         var seen: Set<String> = []
-        return categories.filter { cat in
+        return shownCategories.filter { cat in
             let key = "\(cat.name.lowercased())_\(cat.type.rawValue)"
             if seen.contains(key) { return false }
             seen.insert(key)
@@ -63,6 +69,12 @@ struct CategoriesManagementView: View {
         ownCategories.count
     }
 
+    /// Nothing in memory and the first fetch still runs: rows in the
+    /// list's shape, not an empty list with «0/40».
+    private var isSkeleton: Bool {
+        AkifiLoadState.showsSkeleton(hasLoaded: !isLoading, hasData: !shownCategories.isEmpty)
+    }
+
     var body: some View {
         let counts = txCountByCategory
         List {
@@ -80,12 +92,19 @@ struct CategoriesManagementView: View {
             }
 
             Section {
-                ForEach(visibleCategories) { cat in
-                    categoryRow(cat, count: counts[cat.id] ?? 0)
+                if isSkeleton {
+                    ForEach(0..<6, id: \.self) { _ in
+                        AkifiSkeletonRows(count: 1)
+                    }
+                } else {
+                    ForEach(visibleCategories) { cat in
+                        categoryRow(cat, count: counts[cat.id] ?? 0)
+                    }
                 }
             } footer: {
                 Text(verbatim: "\(activeCount)/\(maxActive)")
                     .monospacedDigit()
+                    .akifiSkeleton(isSkeleton)
             }
 
             if !hiddenCategories.isEmpty {
@@ -107,7 +126,8 @@ struct CategoriesManagementView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
-                .disabled(activeCount >= maxActive)
+                // The 40 limit is counted on the loaded list.
+                .disabled(isSkeleton || activeCount >= maxActive)
                 .accessibilityLabel(String(localized: "categories.new"))
             }
         }

@@ -10,9 +10,6 @@ struct DepositListView: View {
     @State private var showForm = false
     @State private var pendingClose: Deposit?
     @State private var pendingDelete: Deposit?
-    /// The first load has finished — before it an empty list means «not
-    /// loaded yet» (it used to show a blank list).
-    @State private var didLoad = false
 
     private var dataStore: DataStore { appViewModel.dataStore }
     private var cm: CurrencyManager { appViewModel.currencyManager }
@@ -22,23 +19,26 @@ struct DepositListView: View {
     private var closedDeposits: [Deposit] { viewModel.deposits.filter { $0.status == .closedEarly } }
 
     var body: some View {
+        // First load: the deposits arrive before their contributions (a
+        // row would read 0 ₽), so the whole list waits for both — rows in
+        // its shape, not «нет вкладов» or a spinner.
+        let isSkeleton = !viewModel.hasLoaded
         List {
-            if viewModel.deposits.isEmpty {
-                Section {
-                    if !didLoad || viewModel.isLoading {
-                        LoadingView()
-                            .padding(.vertical, 40)
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                    } else {
-                        emptyState
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
+            if isSkeleton {
+                Section(String(localized: "deposit.section.active")) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        AkifiSkeletonRows(count: 1)
                     }
+                }
+            } else if viewModel.deposits.isEmpty {
+                Section {
+                    emptyState
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
             }
 
-            if !activeDeposits.isEmpty {
+            if !isSkeleton, !activeDeposits.isEmpty {
                 Section(String(localized: "deposit.section.active")) {
                     ForEach(activeDeposits) { deposit in
                         rowLink(for: deposit)
@@ -60,7 +60,7 @@ struct DepositListView: View {
                 }
             }
 
-            if !maturedDeposits.isEmpty {
+            if !isSkeleton, !maturedDeposits.isEmpty {
                 Section(String(localized: "deposit.section.matured")) {
                     ForEach(maturedDeposits) { deposit in
                         rowLink(for: deposit)
@@ -75,7 +75,7 @@ struct DepositListView: View {
                 }
             }
 
-            if !closedDeposits.isEmpty {
+            if !isSkeleton, !closedDeposits.isEmpty {
                 Section(String(localized: "deposit.section.closed")) {
                     ForEach(closedDeposits) { deposit in
                         rowLink(for: deposit)
@@ -106,7 +106,6 @@ struct DepositListView: View {
         }
         .task {
             await viewModel.load(dataStore: dataStore)
-            didLoad = true
         }
         .refreshable {
             await viewModel.load(dataStore: dataStore)

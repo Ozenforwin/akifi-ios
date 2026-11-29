@@ -14,10 +14,13 @@ struct AchievementsView: View {
     private var dataStore: DataStore { appViewModel.dataStore }
 
     var body: some View {
+        let isSkeleton = !viewModel.hasLoaded
         ScrollView {
             VStack(spacing: 16) {
-                // Level card
+                // Level card — a skeleton until the first load: its
+                // defaults read as «Уровень 1 · Новичок · 0 очков».
                 levelCard
+                    .akifiSkeleton(isSkeleton)
 
                 // Skill tree entry point
                 NavigationLink {
@@ -46,19 +49,28 @@ struct AchievementsView: View {
                 .padding(.horizontal, -16)
 
                 // Achievement grid — each badge opens what it takes.
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
-                    ForEach(viewModel.filteredAchievements) { achievement in
-                        Button {
-                            selected = achievement
-                        } label: {
-                            AchievementBadgeView(
-                                achievement: achievement,
-                                isUnlocked: viewModel.isUnlocked(achievement),
-                                progress: progress(for: achievement)
-                            )
+                if isSkeleton {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                        ForEach(AchievementsViewModel.skeletonBadges) { badge in
+                            AchievementBadgeView(achievement: badge, isUnlocked: false, progress: 0)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityHint(String(localized: "achievements.badge.hint"))
+                    }
+                    .akifiSkeleton(true)
+                } else {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                        ForEach(viewModel.filteredAchievements) { achievement in
+                            Button {
+                                selected = achievement
+                            } label: {
+                                AchievementBadgeView(
+                                    achievement: achievement,
+                                    isUnlocked: viewModel.isUnlocked(achievement),
+                                    progress: progress(for: achievement)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint(String(localized: "achievements.badge.hint"))
+                        }
                     }
                 }
             }

@@ -141,9 +141,16 @@ struct JournalView: View {
             LazyVStack(spacing: 0) {
                 filterBar
 
-                if !viewModel.hasLoadedOnce && viewModel.isLoading {
-                    ProgressView()
-                        .padding(.top, 80)
+                if AkifiLoadState.showsSkeleton(hasLoaded: viewModel.hasLoaded, hasData: !viewModel.notes.isEmpty) {
+                    // Note cards in their real shape until the first answer
+                    // («Журнал пуст» flashed before it, then a spinner).
+                    VStack(spacing: 0) {
+                        ForEach(JournalViewModel.skeletonNotes) { note in
+                            JournalNoteCardView(note: note, dataStore: appViewModel.dataStore)
+                        }
+                    }
+                    .akifiSkeleton(true)
+                    .padding(.top, 16)
                 } else if viewModel.filteredNotes.isEmpty {
                     emptyState
                         .padding(.top, 24)

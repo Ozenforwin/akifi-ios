@@ -54,6 +54,9 @@ final class AchievementsViewModel {
     var achievements: [Achievement] = []
     var userAchievements: [UserAchievement] = []
     var isLoading = false
+    /// The first load came back (or failed): until then the screen is a
+    /// skeleton, not «Уровень 1 · 0 очков» (device feedback 2026-11-29).
+    private(set) var hasLoaded = false
     var error: String?
     var selectedCategory: AchievementCategory?
 
@@ -109,5 +112,16 @@ final class AchievementsViewModel {
             self.error = error.localizedDescription
         }
         isLoading = false
+        hasLoaded = true
+    }
+
+    /// Badges in the grid's shape while the first load runs.
+    static let skeletonBadges: [Achievement] = (0..<9).map { index in
+        Achievement(
+            id: "skeleton-\(index)", key: "skeleton", category: AchievementCategory.allCases[0],
+            nameRu: "Достижение", nameEn: "Achievement", descriptionRu: nil, descriptionEn: nil,
+            icon: "⭐", tier: .bronze, points: 10, conditionType: "", conditionValue: nil,
+            triggerType: nil, isSecret: false, sortOrder: index
+        )
     }
 }

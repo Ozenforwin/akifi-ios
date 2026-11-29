@@ -47,8 +47,21 @@ final class UIHarnessStubProtocol: URLProtocol, @unchecked Sendable {
 
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
+    /// `-AkifiUIHarnessNetworkDelay <seconds>`: every answer comes that late
+    /// — the screens' loading states (skeletons) stay up for a screenshot.
+    private static let delay: TimeInterval = {
+        let args = ProcessInfo.processInfo.arguments
+        guard let index = args.firstIndex(of: "-AkifiUIHarnessNetworkDelay"), index + 1 < args.count else { return 0 }
+        return TimeInterval(args[index + 1]) ?? 0
+    }()
+
     override func startLoading() {
         let reply = UIHarnessFixtures.reply(to: request)
+        guard Self.delay > 0 else { deliver(reply); return }
+        DispatchQueue.global().asyncAfter(deadline: .now() + Self.delay) { [self] in deliver(reply) }
+    }
+
+    private func deliver(_ reply: UIHarnessFixtures.Reply) {
         if let url = request.url,
            let response = HTTPURLResponse(url: url, statusCode: reply.status,
                                           httpVersion: "HTTP/1.1", headerFields: reply.headers) {

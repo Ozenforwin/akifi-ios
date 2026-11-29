@@ -24,7 +24,14 @@ struct LiabilityListView: View {
 
     var body: some View {
         List {
-            if viewModel.liabilities.isEmpty {
+            if AkifiLoadState.showsSkeleton(hasLoaded: viewModel.hasLoaded, hasData: !viewModel.liabilities.isEmpty) {
+                // Opened before the first load came back: not the empty state.
+                Section {
+                    ForEach(0..<3, id: \.self) { _ in
+                        AkifiSkeletonRows(count: 1)
+                    }
+                }
+            } else if viewModel.liabilities.isEmpty {
                 emptyState
             } else {
                 ForEach(groupedSections, id: \.0) { category, items in

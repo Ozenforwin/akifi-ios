@@ -37,7 +37,8 @@ struct AISettingsView: View {
         .navigationTitle(String(localized: "ai.settings.title"))
         .navigationBarTitleDisplayMode(.inline)
         .overlay {
-            if model.loadState == .loading {
+            // A reload over values on screen; the first load is the skeleton.
+            if model.loadState == .loading && !model.showsSkeleton {
                 ProgressView()
             }
         }
@@ -120,6 +121,9 @@ struct AISettingsView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(model.isEditable && model.settings.tone == tone ? .isSelected : [])
+                // Placeholders until the server's values are in: the
+                // defaults must not read as the user's (headers stay).
+                .akifiSkeleton(model.showsSkeleton)
             }
         } header: {
             Text(String(localized: "ai.section.tone"))
@@ -134,6 +138,7 @@ struct AISettingsView: View {
                 get: { model.settings.digestOptIn },
                 set: { model.setDigest($0) }
             ))
+            .akifiSkeleton(model.showsSkeleton)
         } header: {
             Text(String(localized: "ai.section.digest"))
         } footer: {
@@ -147,6 +152,7 @@ struct AISettingsView: View {
                 get: { model.quietHoursEnabled },
                 set: { model.setQuietHours($0) }
             ))
+            .akifiSkeleton(model.showsSkeleton)
 
             if model.quietHoursEnabled {
                 Picker(String(localized: "ai.quietHours.start"), selection: Binding(

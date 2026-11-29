@@ -5,19 +5,17 @@ struct ChallengesListView: View {
     @State private var vm = SavingsChallengesViewModel()
     @State private var showForm = false
     @State private var selectedChallenge: SavingsChallenge?
-    /// The first load has finished — before it an empty list means «not
-    /// loaded yet» (it used to show a blank list).
-    @State private var didLoad = false
 
     private var dataStore: DataStore { appViewModel.dataStore }
 
     var body: some View {
         List {
-            if vm.challenges.isEmpty && (!didLoad || vm.isLoading) {
-                Section {
-                    LoadingView()
-                        .padding(.vertical, 40)
-                        .listRowBackground(Color.clear)
+            if AkifiLoadState.showsSkeleton(hasLoaded: vm.hasLoaded, hasData: !vm.challenges.isEmpty) {
+                // Before the first answer: cards in the list's shape.
+                Section(String(localized: "challenges.active")) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        AkifiSkeletonRows(count: 1)
+                    }
                 }
             } else if vm.challenges.isEmpty {
                 Section {
@@ -61,7 +59,6 @@ struct ChallengesListView: View {
         }
         .task {
             await vm.load()
-            didLoad = true
             await vm.reconcileProgress(transactions: dataStore.transactions, currencyContext: dataStore.currencyContext)
         }
         .refreshable {

@@ -9,6 +9,9 @@ struct ProfileEditView: View {
     @State private var email = ""
     @State private var avatarUrl: String?
     @State private var isLoading = true
+    /// The name as last loaded: a server answer replaces only an untouched
+    /// field (typing while it loads is kept).
+    @State private var loadedName = ""
     @State private var isSaving = false
     @State private var isUploadingAvatar = false
     @State private var error: String?
@@ -16,6 +19,11 @@ struct ProfileEditView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var avatarSize: CGFloat = 96
 
     private let profileRepo = ProfileRepository()
+
+    /// Nothing to show yet: no profile in memory and the fetch still runs.
+    /// The fields would read as an empty profile (device feedback
+    /// 2026-11-29) — a skeleton instead.
+    private var isSkeleton: Bool { isLoading && appViewModel.dataStore.profile == nil }
 
     var body: some View {
         Form {
@@ -56,16 +64,19 @@ struct ProfileEditView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
+                .akifiSkeleton(isSkeleton)
             }
 
             Section(String(localized: "profile.personalData")) {
                 TextField(String(localized: "profile.name"), text: $fullName)
                     .textContentType(.name)
+                    .akifiSkeleton(isSkeleton)
 
                 TextField("Email", text: $email)
                     .textContentType(.emailAddress)
                     .disabled(true)
                     .foregroundStyle(.secondary)
+                    .akifiSkeleton(isSkeleton)
             }
 
             if appViewModel.dataStore.profile?.telegramLinkedAt != nil {
@@ -91,10 +102,14 @@ struct ProfileEditView: View {
                 Button(String(localized: "common.save")) {
                     Task { await save() }
                 }
-                .disabled(isSaving || isUploadingAvatar)
+                // Not before there is a profile: an early tap saved the
+                // empty field over the real name.
+                .disabled(isSaving || isUploadingAvatar || isSkeleton)
             }
         }
         .task {
+            // What is in memory right away, then the server's copy.
+            if let cached = appViewModel.dataStore.profile { apply(cached) }
             await loadProfile()
         }
         .onChange(of: selectedPhoto) {
@@ -112,14 +127,19 @@ struct ProfileEditView: View {
 
     private func loadProfile() async {
         do {
-            let profile = try await profileRepo.fetch()
-            fullName = profile.fullName ?? ""
-            email = profile.email ?? appViewModel.authManager.currentUser?.email ?? ""
-            avatarUrl = profile.avatarUrl
+            apply(try await profileRepo.fetch())
         } catch {
             self.error = error.localizedDescription
         }
         isLoading = false
+    }
+
+    private func apply(_ profile: Profile) {
+        let name = profile.fullName ?? ""
+        if fullName == loadedName { fullName = name }
+        loadedName = name
+        email = profile.email ?? appViewModel.authManager.currentUser?.email ?? ""
+        if !isUploadingAvatar { avatarUrl = profile.avatarUrl }
     }
 
     private func uploadSelectedPhoto() async {

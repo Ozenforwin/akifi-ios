@@ -18,16 +18,22 @@ struct SkillTreeView: View {
     /// Savings goals live outside DataStore — loaded here so the goal
     /// nodes can unlock (they got `goals: []` and never did).
     @State private var goals: [SavingsGoal] = []
+    /// The goals' fetch came back (or failed).
+    @State private var goalsLoaded = false
     @ScaledMetric(relativeTo: .title2) private var nodeSize: CGFloat = 52
 
     private var dataStore: DataStore { appViewModel.dataStore }
 
     var body: some View {
+        // Everything else is in memory; only the nodes the goals could
+        // still unlock (and the count) wait for them — as placeholders,
+        // not as «locked» that flips a moment later.
+        let awaiting = goalsLoaded ? [] : SkillTreeEngine.nodesAwaitingGoals(engineInput)
         ScrollView {
             VStack(spacing: 24) {
-                header
+                header(isCounting: !awaiting.isEmpty)
                 ForEach(SkillNode.Track.allCases, id: \.self) { track in
-                    trackSection(track: track)
+                    trackSection(track: track, awaiting: awaiting)
                 }
             }
             .padding(.horizontal)
@@ -43,6 +49,7 @@ struct SkillTreeView: View {
             if let loaded = try? await SavingsGoalRepository().fetchAll() {
                 goals = loaded
             }
+            goalsLoaded = true
         }
         .sheet(item: $selectedNode) { node in
             SkillNodeDetailSheet(node: node, isUnlocked: unlockedIds.contains(node.id))
@@ -50,24 +57,27 @@ struct SkillTreeView: View {
         }
     }
 
-    private var unlockedIds: Set<SkillNodeID> {
-        // Engine call is cheap — <50 nodes, pure work — so no caching needed.
-        // When this grows we can @State-cache + invalidate on data changes.
-        return SkillTreeEngine.unlockedNodes(
-            SkillTreeEngine.Input(
-                transactions: dataStore.transactions,
-                accounts: dataStore.accounts,
-                categories: dataStore.categories,
-                budgets: dataStore.budgets,
-                subscriptions: dataStore.subscriptions,
-                goals: goals,
-                currentStreak: StreakTracker.currentStreak(from: dataStore.transactions),
-                hasExportedReport: SkillTreeFlags.hasExportedPDF
-            )
+    private var engineInput: SkillTreeEngine.Input {
+        SkillTreeEngine.Input(
+            transactions: dataStore.transactions,
+            accounts: dataStore.accounts,
+            categories: dataStore.categories,
+            budgets: dataStore.budgets,
+            subscriptions: dataStore.subscriptions,
+            goals: goals,
+            currentStreak: StreakTracker.currentStreak(from: dataStore.transactions),
+            hasExportedReport: SkillTreeFlags.hasExportedPDF
         )
     }
 
-    private var header: some View {
+    private var unlockedIds: Set<SkillNodeID> {
+        // Engine call is cheap — <50 nodes, pure work — so no caching needed.
+        // When this grows we can @State-cache + invalidate on data changes.
+        return SkillTreeEngine.unlockedNodes(engineInput)
+    }
+
+    /// `isCounting`: the goals may still add to the count.
+    private func header(isCounting: Bool) -> some View {
         let unlocked = unlockedIds.count
         let total = SkillNode.all.count
         let progress = total > 0 ? Double(unlocked) / Double(total) : 0
@@ -80,9 +90,12 @@ struct SkillTreeView: View {
                 Text("\(unlocked) / \(total)")
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.secondary)
+                    .akifiSkeleton(isCounting)
             }
-            ProgressView(value: progress)
+            // Redaction leaves a bar's fill as is: an empty track instead.
+            ProgressView(value: isCounting ? 0 : progress)
                 .tint(Color.accent)
+                .akifiSkeleton(isCounting)
             Text(String(localized: "skills.header.subtitle"))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -90,7 +103,7 @@ struct SkillTreeView: View {
         .akifiCard()
     }
 
-    private func trackSection(track: SkillNode.Track) -> some View {
+    private func trackSection(track: SkillNode.Track, awaiting: Set<SkillNodeID>) -> some View {
         let nodes = SkillNode.all.filter { $0.track == track }
         return VStack(alignment: .leading, spacing: 8) {
             Text(track.title)
@@ -107,6 +120,7 @@ struct SkillTreeView: View {
                         nodeCard(node)
                     }
                     .buttonStyle(.plain)
+                    .akifiSkeleton(awaiting.contains(node.id))
                 }
             }
         }
@@ -138,6 +152,28 @@ struct SkillTreeView: View {
         .akifiCard(.compact, padding: 10)
         .opacity(unlocked ? 1 : 0.7)
         .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Loading
+
+extension SkillTreeEngine {
+    /// While the savings goals load: the nodes they could still unlock —
+    /// locked without goals, unlocked with one that meets every goal rule.
+    /// Goals only ever add unlocks, so every other node already shows its
+    /// final state.
+    static func nodesAwaitingGoals(_ input: Input) -> Set<SkillNodeID> {
+        let anyGoal = SavingsGoal(
+            id: "skeleton", userId: "", name: "", icon: "", color: "",
+            targetAmount: 1, currentAmount: 1, status: .completed
+        )
+        let withGoal = Input(
+            transactions: input.transactions, accounts: input.accounts,
+            categories: input.categories, budgets: input.budgets,
+            subscriptions: input.subscriptions, goals: input.goals + [anyGoal],
+            currentStreak: input.currentStreak, hasExportedReport: input.hasExportedReport
+        )
+        return unlockedNodes(withGoal).subtracting(unlockedNodes(input))
     }
 }
 

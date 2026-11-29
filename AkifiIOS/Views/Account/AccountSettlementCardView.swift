@@ -29,9 +29,12 @@ struct AccountSettlementCardView: View {
                 periodMenu
             }
 
-            if viewModel.isLoading {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
+            // Member rows in their real shape until the first answer: the
+            // empty defaults read as «Нечего делить», and a spinner
+            // replaced the numbers on every reload (device feedback
+            // 2026-11-29). A reload keeps what is on screen.
+            if AkifiLoadState.showsSkeleton(hasLoaded: viewModel.hasLoaded, hasData: false) {
+                balancesSkeleton
             } else if viewModel.reliability == .unavailable {
                 // M7: no server, no settlement history — any number would be
                 // a guess that ignores closed debts.
@@ -222,6 +225,35 @@ struct AccountSettlementCardView: View {
                 }
             }
         }
+    }
+
+    /// Two member rows like `balancesList`'s, redacted.
+    private var balancesSkeleton: some View {
+        VStack(spacing: 6) {
+            ForEach(0..<2, id: \.self) { index in
+                HStack(spacing: 12) {
+                    Circle()
+                        .fill(Color(.tertiarySystemFill))
+                        .frame(width: 32, height: 32)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(String(localized: "common.you"))
+                            .font(.subheadline.weight(.medium))
+                        Text(index == 0
+                             ? String(localized: "settlement.balance.positive")
+                             : String(localized: "settlement.balance.negative"))
+                            .font(.caption2)
+                    }
+                    Spacer()
+                    Text(cm.formatAmount(Decimal(1_000)))
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                }
+                .padding(.vertical, 6)
+                if index == 0 {
+                    Divider().opacity(0.5)
+                }
+            }
+        }
+        .akifiSkeleton(true)
     }
 
     @ViewBuilder

@@ -42,7 +42,12 @@ struct ReportsView: View {
 
     var body: some View {
         Group {
-            if vm.selectedSegment == .transfers {
+            if appViewModel.showsFirstLoadSkeleton {
+                // The session's first load runs with nothing in memory:
+                // «Нет данных» would read as real (device feedback
+                // 2026-11-29).
+                firstLoadSkeleton
+            } else if vm.selectedSegment == .transfers {
                 transfersContent
             } else {
                 categoriesContent
@@ -86,7 +91,8 @@ struct ReportsView: View {
                         Image(systemName: "square.and.arrow.up")
                     }
                 }
-                .disabled(isGeneratingPDF)
+                // Not a report of zeros while the first load runs.
+                .disabled(isGeneratingPDF || appViewModel.showsFirstLoadSkeleton)
                 .accessibilityLabel(String(localized: "reports.exportPDF"))
             }
         }
@@ -174,6 +180,23 @@ struct ReportsView: View {
     }
 
     // MARK: - Segment content
+
+    /// The donut and the category list in their shapes, redacted.
+    private var firstLoadSkeleton: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                Circle()
+                    .stroke(Color(.tertiarySystemFill), lineWidth: 28)
+                    .frame(width: 180, height: 180)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: .infinity)
+                AkifiSkeletonRows(count: 5)
+                    .akifiCard()
+            }
+            .padding(.horizontal)
+        }
+        .akifiSkeleton(true)
+    }
 
     @ViewBuilder
     private var categoriesContent: some View {

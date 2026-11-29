@@ -25,8 +25,14 @@ struct PortfolioDashboardView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                // Until the first load: placeholders, not «0 ₽» and the
+                // empty state.
                 heroCard
-                if viewModel.holdings.isEmpty {
+                    .akifiSkeleton(!viewModel.hasLoaded)
+                if AkifiLoadState.showsSkeleton(hasLoaded: viewModel.hasLoaded, hasData: !viewModel.holdings.isEmpty) {
+                    AkifiSkeletonRows(count: 4)
+                        .akifiCard()
+                } else if viewModel.holdings.isEmpty {
                     emptyState
                 } else {
                     allocationCard(

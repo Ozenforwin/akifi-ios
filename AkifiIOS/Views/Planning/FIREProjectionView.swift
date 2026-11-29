@@ -18,15 +18,27 @@ struct FIREProjectionView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @State private var fireVM = FIREViewModel()
     @State private var nwVM = NetWorthViewModel()
+    /// The first `reload` (net worth, then the projection) is done.
+    @State private var hasLoaded = false
 
     private var dataStore: DataStore { appViewModel.dataStore }
     private var cm: CurrencyManager { appViewModel.currencyManager }
 
     var body: some View {
+        // The projection needs the assets and liabilities (net worth):
+        // until they are in, placeholders — not «недостаточно данных»
+        // and 0 ₽ inputs.
+        let isSkeleton = !hasLoaded
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                heroCard
+                if isSkeleton {
+                    heroComputed
+                        .akifiSkeleton(true)
+                } else {
+                    heroCard
+                }
                 manualOverrideCard
+                    .akifiSkeleton(isSkeleton)
                 if fireVM.hasEnoughData {
                     if !fireVM.isManualMode {
                         sliderCard
@@ -36,6 +48,7 @@ struct FIREProjectionView: View {
                     scenariosCard
                 }
                 inputsCard
+                    .akifiSkeleton(isSkeleton)
             }
             .padding(16)
         }
@@ -52,6 +65,7 @@ struct FIREProjectionView: View {
         if let breakdown = nwVM.breakdown {
             fireVM.load(dataStore: dataStore, currencyManager: cm, breakdown: breakdown)
         }
+        hasLoaded = true
     }
 
     // MARK: - Hero

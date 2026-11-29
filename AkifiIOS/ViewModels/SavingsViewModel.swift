@@ -39,6 +39,9 @@ final class SavingsViewModel {
     var goals: [SavingsGoal] = []
     var contributions: [String: [SavingsContribution]] = [:]
     var isLoading = false
+    /// The first load came back (or failed): until then the list is a
+    /// skeleton — not «Нет целей» before the goals arrive.
+    private(set) var hasLoaded = false
     var error: String?
     var showForm = false
 
@@ -70,6 +73,7 @@ final class SavingsViewModel {
             self.error = error.localizedDescription
         }
         isLoading = false
+        hasLoaded = true
     }
 
     func loadContributions(for goalId: String) async {

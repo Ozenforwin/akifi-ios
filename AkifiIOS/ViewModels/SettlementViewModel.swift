@@ -132,6 +132,10 @@ final class SettlementViewModel {
         return SettlementCalculator.settlements(from: balances)
     }
     var isLoading = false
+    /// The first `load` came back (or failed): until then the card is a
+    /// skeleton — its empty defaults read as «Нечего делить» (device
+    /// feedback 2026-11-29). A reload keeps the numbers on screen.
+    private(set) var hasLoaded = false
     var errorMessage: String?
 
     /// One settlement write at a time: a double tap on «Отметить как
@@ -316,6 +320,7 @@ final class SettlementViewModel {
         suggestions = Self.suggestions(from: balances, reliability: reliability)
 
         isLoading = false
+        hasLoaded = true
     }
 
     /// Server `personal_debts` (v2). A v1 server has no marks at all, so its

@@ -37,6 +37,12 @@ final class NotificationSettingsViewModel {
     /// Nothing to show and nothing coming: the error state.
     var showsLoadError: Bool { loadFailed && !isLoaded && !hasLocalValue }
 
+    /// The switches as placeholders: no server answer, nothing cached, no
+    /// failure yet — `.defaults` would read as the user's settings.
+    var showsSkeleton: Bool {
+        AkifiLoadState.showsSkeleton(hasLoaded: isLoaded || loadFailed, hasData: hasLocalValue)
+    }
+
     /// The budget-warning slider moves freely (no `step:`, liquid-glass.md
     /// §9); the value lands on the nearest 5 within 50…100.
     nonisolated static func snappedWarningPercent(_ value: Double) -> Int {
@@ -109,6 +115,9 @@ final class NotificationSettingsViewModel {
 
     /// A user change: shown and cached at once, saved after the debounce.
     func update(_ change: (inout NotificationSettings) -> Void) {
+        // Nothing to change yet: a write now would put `.defaults` over
+        // the server's row.
+        guard isLoaded || hasLocalValue else { return }
         var next = settings
         change(&next)
         guard next != settings else { return }
@@ -182,6 +191,7 @@ struct NotificationSettingsView: View {
     var body: some View {
         let settings = model.settings
         let hasValues = model.isLoaded || model.hasLocalValue
+        let skeleton = model.showsSkeleton
         Form {
             switch permission {
             case .denied: systemOffSection
@@ -191,21 +201,16 @@ struct NotificationSettingsView: View {
 
             if model.showsLoadError {
                 loadErrorSection
-            } else if !hasValues {
-                Section {
-                    HStack {
-                        Spacer()
-                        ProgressView()
-                        Spacer()
-                    }
-                }
             }
 
             // The in-app switches: inactive while iOS blocks every alert or
-            // while there is nothing loaded to change.
+            // while there is nothing loaded to change; placeholders until
+            // the first answer (not the defaults as if they were the user's;
+            // the headers stay).
             Group {
                 Section {
                     Toggle(String(localized: "notifications.enabled"), isOn: model.binding(\.enabled))
+                        .akifiSkeleton(skeleton)
                 } footer: {
                     Text(String(localized: "notifications.enabledFooter"))
                 }
@@ -213,6 +218,7 @@ struct NotificationSettingsView: View {
                 if settings.enabled {
                     Section(String(localized: "notifications.budgets")) {
                         Toggle(String(localized: "notifications.budgetWarnings"), isOn: model.binding(\.budgetWarnings))
+                            .akifiSkeleton(skeleton)
                         if settings.budgetWarnings {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(String(localized: "notifications.thresholdLabel") + " \(settings.budgetWarningPercent)%")
@@ -232,12 +238,15 @@ struct NotificationSettingsView: View {
                                 .tint(Color.warning)
                                 .accessibilityValue(Text(verbatim: "\(settings.budgetWarningPercent)%"))
                             }
+                            .akifiSkeleton(skeleton)
                         }
                         Toggle(String(localized: "notifications.weeklyPace"), isOn: model.binding(\.weeklyPace))
+                            .akifiSkeleton(skeleton)
                     }
 
                     Section(String(localized: "notifications.expenses")) {
                         Toggle(String(localized: "notifications.largeExpenses"), isOn: model.binding(\.largeExpenses))
+                            .akifiSkeleton(skeleton)
                         if settings.largeExpenses {
                             Picker(String(localized: "notifications.largeThreshold"), selection: model.binding(\.largeExpenseThreshold).withHaptic()) {
                                 ForEach(Self.thresholdValues, id: \.self) { value in
@@ -245,6 +254,7 @@ struct NotificationSettingsView: View {
                                 }
                             }
                             .pickerStyle(.segmented)
+                            .akifiSkeleton(skeleton)
 
                             if settings.largeExpenseThreshold == 0 {
                                 Text(String(localized: "notifications.autoThresholdDesc"))
@@ -253,10 +263,12 @@ struct NotificationSettingsView: View {
                             }
                         }
                         Toggle(String(localized: "notifications.inactivity"), isOn: model.binding(\.inactivity))
+                            .akifiSkeleton(skeleton)
                     }
 
                     Section(String(localized: "notifications.savings")) {
                         Toggle(String(localized: "notifications.savingsMilestones"), isOn: model.binding(\.savingsMilestones))
+                            .akifiSkeleton(skeleton)
                     }
                 }
             }
@@ -318,7 +330,7 @@ struct NotificationSettingsView: View {
 
     private var askSection: some View {
         Section {
-            Button(String(localized: "onboarding.notifications.enable")) {
+            Button(String(localized: "notifications.system.ask.button")) {
                 Task {
                     _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
                     await refreshPermission()

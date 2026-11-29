@@ -411,4 +411,19 @@ final class SubscriptionsViewModel {
             await NotificationManager.cancelSubscriptionReminder(id: sub.id)
         }
     }
+
+    // MARK: - Loading placeholders
+
+    /// Payment rows in the history's shape while its first load runs —
+    /// «Нет платежей» flashed before the rows came (device feedback
+    /// 2026-11-29). Shown redacted; the values are never read.
+    nonisolated static func skeletonPayments(for sub: SubscriptionTracker, count: Int = 3) -> [SubscriptionPayment] {
+        let day = SubscriptionDateEngine.formatDbDate(Date())
+        return (0..<count).map { index in
+            SubscriptionPayment(
+                id: "skeleton-\(index)", subscriptionId: sub.id, amount: sub.amount,
+                currency: sub.currency ?? "RUB", paymentDate: day, createdAt: day
+            )
+        }
+    }
 }

@@ -25,6 +25,13 @@ struct SettingsView: View {
     /// Pushed onto Home's navigation stack (1.6): the stack, the back
     /// button and the bar belong to Home — this screen brings its list.
     var body: some View {
+        // The first load of the session runs with no profile in memory
+        // (nothing cached yet): «User», the default avatar and 0 · 0 · 0
+        // would read as the account — placeholders instead.
+        let isHeaderSkeleton = AkifiLoadState.showsSkeleton(
+            hasLoaded: appViewModel.isInitialLoadComplete,
+            hasData: appViewModel.dataStore.profile != nil
+        )
         List {
             // Profile header + stats — the account card at the top of
             // the system Settings app.
@@ -36,6 +43,7 @@ struct SettingsView: View {
                     email: appViewModel.authManager.currentUser?.email
                         ?? appViewModel.dataStore.profile?.email
                 )
+                .akifiSkeleton(isHeaderSkeleton)
 
                 HStack(spacing: 0) {
                     StatBadge(value: "\(appViewModel.dataStore.accounts.count)", label: String(localized: "stats.accounts"))
@@ -45,6 +53,7 @@ struct SettingsView: View {
                     StatBadge(value: "\(appViewModel.dataStore.displayCategories.count)", label: String(localized: "stats.categories"))
                 }
                 .padding(.vertical, 4)
+                .akifiSkeleton(isHeaderSkeleton)
 
                 NavigationLink {
                     ProfileEditView()
