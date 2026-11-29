@@ -3,6 +3,8 @@ import SwiftUI
 /// Shown after a password-reset link signed the user in (A1). Before this
 /// screen existed the reset could never be finished: the link led to the
 /// old web site and the app had nowhere to type the new password.
+/// 2026-11-29 redesign: Аки over the welcome backdrop, glass fields, a
+/// celebration when the new password is saved.
 struct NewPasswordView: View {
     @Environment(AppViewModel.self) private var appViewModel
 
@@ -12,7 +14,8 @@ struct NewPasswordView: View {
     @State private var isSaving = false
     @State private var errorMessage: String?
     @State private var isDone = false
-    @ScaledMetric(relativeTo: .largeTitle) private var iconSize: CGFloat = 50
+    @State private var confetti = 0
+    @FocusState private var focus: AuthField?
 
     /// Same rules as sign-up (EmailAuthView).
     nonisolated static func isAcceptable(_ password: String, confirmation: String) -> Bool {
@@ -33,11 +36,12 @@ struct NewPasswordView: View {
                         formView
                     }
                 }
-                .padding(24)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 8)
             }
-            // Fields are content cards on the grouped background (1.6).
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle(String(localized: "auth.newPassword.title"))
+            .scrollDismissesKeyboard(.interactively)
+            .authSheetBackground()
+            .overlay { ConfettiBurst(trigger: confetti) }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !isDone {
@@ -55,28 +59,27 @@ struct NewPasswordView: View {
 
     private var formView: some View {
         VStack(spacing: 20) {
-            VStack(spacing: 10) {
-                Image(systemName: "lock.rotation")
-                    .font(.system(size: iconSize))
-                    .foregroundStyle(Color.accent)
-                    .accessibilityHidden(true)
-                Text(String(localized: "auth.newPassword.subtitle"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            AuthScreenHeader(
+                mood: .calm,
+                title: String(localized: "auth.newPassword.title"),
+                subtitle: String(localized: "auth.newPassword.subtitle")
+            )
 
             AuthTextField(
                 icon: "lock",
                 placeholder: String(localized: "auth.newPassword.field"),
                 text: $password,
                 isSecure: true,
-                textContentType: .newPassword
+                textContentType: .newPassword,
+                submitLabel: .next,
+                onSubmit: { focus = .confirmPassword },
+                focus: $focus,
+                field: .password
             )
 
             if !password.isEmpty {
                 PasswordStrengthView(password: password)
+                    .padding(.horizontal, 4)
             }
 
             AuthTextField(
@@ -86,7 +89,11 @@ struct NewPasswordView: View {
                 isSecure: true,
                 textContentType: .newPassword,
                 errorMessage: hasInteractedConfirm && !confirmPassword.isEmpty && confirmPassword != password
-                    ? String(localized: "auth.error.passwordsMismatch") : nil
+                    ? String(localized: "auth.error.passwordsMismatch") : nil,
+                submitLabel: .done,
+                onSubmit: { Task { await save() } },
+                focus: $focus,
+                field: .confirmPassword
             )
             .onChange(of: confirmPassword) { hasInteractedConfirm = true }
 
@@ -97,32 +104,33 @@ struct NewPasswordView: View {
             ) {
                 Task { await save() }
             }
+            .buttonBorderShape(.capsule)
         }
     }
 
     private var doneView: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: iconSize))
-                .foregroundStyle(.green)
-                .accessibilityHidden(true)
-            Text(String(localized: "auth.newPassword.done"))
-                .font(.title3.weight(.semibold))
-                .multilineTextAlignment(.center)
+        VStack(spacing: 24) {
+            AuthScreenHeader(
+                mood: .party,
+                title: String(localized: "auth.newPassword.done")
+            )
+            .padding(.top, 32)
             AuthButton(title: String(localized: "auth.newPassword.continue")) {
                 appViewModel.authManager.dismissPasswordRecovery()
             }
+            .buttonBorderShape(.capsule)
         }
-        .padding(.top, 40)
     }
 
     private func save() async {
-        guard Self.isAcceptable(password, confirmation: confirmPassword) else { return }
+        guard Self.isAcceptable(password, confirmation: confirmPassword), !isSaving else { return }
         isSaving = true
         errorMessage = nil
         do {
             try await appViewModel.authManager.updatePassword(password)
-            withAnimation { isDone = true }
+            HapticManager.success()
+            withAnimation(WelcomeMotion.spring) { isDone = true }
+            confetti += 1
         } catch {
             errorMessage = AuthErrorMapper.message(for: error)
         }

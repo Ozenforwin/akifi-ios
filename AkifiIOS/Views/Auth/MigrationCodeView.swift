@@ -1,73 +1,71 @@
 import SwiftUI
 
+/// «У меня есть код из Telegram» (2026-11-29 redesign): Аки over the
+/// welcome backdrop, the code in a big glass field.
 struct MigrationCodeView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var code = ""
     @State private var isLoading = false
     @State private var errorMessage: String?
-    @ScaledMetric(relativeTo: .largeTitle) private var iconSize: CGFloat = 50
+    @FocusState private var isCodeFocused: Bool
+    @ScaledMetric(relativeTo: .title2) private var fieldHeight: CGFloat = 64
+
+    private var canSubmit: Bool { code.count >= 6 && !isLoading }
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 24) {
-                VStack(spacing: 12) {
-                    Image(systemName: "arrow.triangle.2.circlepath")
-                        .font(.system(size: iconSize))
-                        .foregroundStyle(Color.accent)
-                        .accessibilityHidden(true)
+            ScrollView {
+                VStack(spacing: 24) {
+                    AuthScreenHeader(
+                        mood: .happy,
+                        title: String(localized: "migration.title"),
+                        subtitle: String(localized: "migration.instructions")
+                    )
 
-                    Text(String(localized: "migration.title"))
-                        .font(.title2.bold())
+                    TextField(String(localized: "migration.codePlaceholder"), text: $code)
+                        .font(.title2.monospaced().weight(.semibold))
                         .multilineTextAlignment(.center)
-                        .accessibilityAddTraits(.isHeader)
-
-                    Text(String(localized: "migration.instructions"))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal)
-                }
-
-                TextField(String(localized: "migration.codePlaceholder"), text: $code)
-                    .font(.title2.monospaced())
-                    .multilineTextAlignment(.center)
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
-                    .padding()
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .padding(.horizontal, 40)
-
-                if let errorMessage {
-                    Text(errorMessage)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                }
-
-                Button {
-                    Task { await migrate() }
-                } label: {
-                    ZStack {
-                        Text(String(localized: "migration.linkAccount"))
-                            .font(.headline)
-                            .opacity(isLoading ? 0 : 1)
-                        if isLoading {
-                            ProgressView()
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .submitLabel(.go)
+                        .focused($isCodeFocused)
+                        .onSubmit {
+                            if canSubmit { Task { await migrate() } }
                         }
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.akifiPrimary)
-                .controlSize(.large)
-                .disabled(code.count < 6 || isLoading)
-                .padding(.horizontal, 24)
+                        .frame(minHeight: fieldHeight)
+                        .padding(.horizontal, 16)
+                        .akifiGlass(in: RoundedRectangle(cornerRadius: AuthTextField.cornerRadius, style: .continuous))
 
-                Spacer()
+                    if let errorMessage {
+                        Label(errorMessage, systemImage: "exclamationmark.circle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
+
+                    Button {
+                        Task { await migrate() }
+                    } label: {
+                        ZStack {
+                            Text(String(localized: "migration.linkAccount"))
+                                .font(.headline)
+                                .opacity(isLoading ? 0 : 1)
+                            if isLoading {
+                                ProgressView()
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.akifiPrimary)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.large)
+                    .disabled(!canSubmit)
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 8)
             }
-            .padding(.top, 40)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            // The field is a content card on the grouped background (1.6).
-            .background(Color(.systemGroupedBackground))
+            .scrollDismissesKeyboard(.interactively)
+            .authSheetBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -78,14 +76,17 @@ struct MigrationCodeView: View {
     }
 
     private func migrate() async {
+        guard !isLoading else { return }
         isLoading = true
         errorMessage = nil
 
         do {
             try await appViewModel.authManager.migrateWithCode(code.uppercased())
+            HapticManager.success()
             await appViewModel.loadAfterAuth()
             dismiss()
         } catch {
+            HapticManager.error()
             errorMessage = String(localized: "migration.invalidCode")
         }
 

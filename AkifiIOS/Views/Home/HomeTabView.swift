@@ -28,7 +28,23 @@ struct HomeTabView: View {
     /// so each MainTabView pass re-ran this whole body (P4).
     private static let accountRepo = AccountRepository()
 
-    private var isNewUser: Bool { dataStore.transactions.isEmpty }
+    /// Before the user has data (`HomeFirstRun`): the demo only once the
+    /// first load is done; the user's own account card as soon as there is
+    /// one, operations or not.
+    private var firstRun: HomeFirstRun.Input {
+        HomeFirstRun.Input(
+            hasAccounts: !dataStore.accounts.isEmpty,
+            hasTransactions: !dataStore.transactions.isEmpty,
+            isFirstLoadRunning: !appViewModel.isInitialLoadComplete
+        )
+    }
+
+    /// No operations yet (and the first load is done): the demo blocks.
+    private var isNewUser: Bool { HomeFirstRun.showsDemoBlocks(firstRun) }
+
+    /// The first load after sign-in runs with nothing in memory: redacted
+    /// placeholders, not the demo.
+    private var isFirstLoadSkeleton: Bool { HomeFirstRun.showsSkeleton(firstRun) }
 
     private var selectedAccount: Account? {
         viewModel.selectedAccount(from: dataStore.accounts)
@@ -115,6 +131,7 @@ struct HomeTabView: View {
                 }
                 .padding(.horizontal)
                 .padding(.top, 4)
+                .homeFirstLoadPlaceholder(isFirstLoadSkeleton)
             }
             // The system insets content for the tab bar; this is only the
             // room the floating «+» needs so the last row can scroll clear.
@@ -299,7 +316,10 @@ struct HomeTabView: View {
 
     @ViewBuilder
     private var accountSection: some View {
-        if isNewUser {
+        switch HomeFirstRun.accountSection(firstRun) {
+        case .skeleton:
+            HomeAccountSkeletonCard()
+        case .demo:
             accountCards(
                 accounts: DemoData.accounts,
                 selectedIndex: .constant(0),
@@ -313,11 +333,11 @@ struct HomeTabView: View {
                 hint: String(localized: "welcome.accountHint"),
                 buttonTitle: String(localized: "home.addAccount")
             ) { showAddAccount = true }
-        } else if dataStore.accounts.isEmpty {
+        case .addFirstAccount:
             // Empty state: the glass «Новый счёт» card where the first
             // account will be (as at the end of the carousel and the deck).
             AddAccountCard { showAddAccount = true }
-        } else {
+        case .accounts:
             accountCards(
                 accounts: dataStore.accounts,
                 selectedIndex: $viewModel.selectedAccountIndex,

@@ -18,6 +18,7 @@ import UIKit
 /// | `-AkifiUIHarnessGallery` | design-system gallery instead of the tabs |
 /// | `-AkifiUIHarnessScreen <name>` | open one screen directly (`UIHarnessScreen` in `UIHarnessScreens.swift`) |
 /// | `-AkifiUIHarnessSweep <name>` | Transactions / Assistant / Auth / onboarding screens and sheets (`UIHarnessSweepScreen` in `UIHarnessSweepScreens.swift`) |
+/// | `-AkifiUIHarnessHome <state>` | Home before data: noTransactions, empty, loading (`UIHarnessFirstRun` in `UIHarnessOnboarding.swift`) |
 /// | `-AkifiUIHarnessCapture <dir> -AkifiUIHarnessPlan name@look,…` | the app snapshots each planned `UIHarnessSweepScreen` into `<dir>` itself |
 /// | `-AkifiUIHarnessQuickEntry <state>` | quick-entry sheet with a Russian fixture: empty, typed, voice (`UIHarnessQuickEntry`) |
 /// | `-AkifiUIHarnessWidgets` | UUID-id accounts + «Повторить» history written into the App Group snapshot, for the real widgets (`UIHarnessWidgets`); `-AkifiUIHarnessWidgetsMany` adds five more accounts |
@@ -102,6 +103,9 @@ enum UIHarness {
         if let tab = initialTab {
             app.pendingDeepLink = .tab(tab)
         }
+        // Loaded (no session finishes a load here) + `-AkifiUIHarnessHome`
+        // first-run states (UIHarnessOnboarding.swift).
+        UIHarnessFirstRun.prepare(app)
         return app
     }
 
