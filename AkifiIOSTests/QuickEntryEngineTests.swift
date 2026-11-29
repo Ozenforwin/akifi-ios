@@ -199,6 +199,44 @@ final class QuickEntryEngineTests: XCTestCase {
         }
     }
 
+    func testAPaymentSourceIsWrittenLikeTheFormWritesIt() throws {
+        // «Оплачено с» (an Apple Pay card): the expense on the target with
+        // its own account as the source; same currency — no source leg.
+        let entry = draft("кофе 300")
+        let same = try QuickEntrySubmitter.makeInput(
+            draft: entry, account: QE.cash, userId: "u", rates: [:], categories: [QE.cafe], paymentSource: QE.sber
+        )
+        XCTAssertEqual(same.account_id, "acc-cash")
+        XCTAssertEqual(same.payment_source_account_id, "acc-sber")
+        XCTAssertNil(same.source_amount)
+        XCTAssertNil(same.source_currency)
+
+        // A source in another currency: its transfer-out leg in that
+        // currency (1 USD = 100 RUB → 300 ₽ = 3 $).
+        let cross = try QuickEntrySubmitter.makeInput(
+            draft: entry, account: QE.cash, userId: "u", rates: ["USD": 1, "RUB": 100], categories: [QE.cafe], paymentSource: QE.usd
+        )
+        XCTAssertEqual(cross.payment_source_account_id, "acc-usd")
+        XCTAssertEqual(cross.source_amount, 3)
+        XCTAssertEqual(cross.source_currency, "USD")
+        XCTAssertThrowsError(try QuickEntrySubmitter.makeInput(
+            draft: entry, account: QE.cash, userId: "u", rates: [:], categories: [QE.cafe], paymentSource: QE.usd
+        ), "no rate: refused, never a 1:1 leg") { XCTAssertTrue($0 is MissingFXRateError) }
+
+        // The account itself, or an income: no source.
+        let itself = try QuickEntrySubmitter.makeInput(
+            draft: entry, account: QE.cash, userId: "u", rates: [:], categories: [QE.cafe], paymentSource: QE.cash
+        )
+        XCTAssertNil(itself.payment_source_account_id)
+        var income = draft("зарплата 1000")
+        income.type = .income
+        income.categoryId = nil
+        let incomeInput = try QuickEntrySubmitter.makeInput(
+            draft: income, account: QE.cash, userId: "u", rates: [:], categories: [], paymentSource: QE.sber
+        )
+        XCTAssertNil(incomeInput.payment_source_account_id)
+    }
+
     func testAmountIsRoundedForTheEntryCurrency() throws {
         var vnd = draft("фо 50000.6 VND")
         vnd.accountId = "acc-vnd"

@@ -251,7 +251,12 @@ struct UIHarnessCoverScreenView: View {
             NavigationStack { ReportsView() }
         case .payments:
             NavigationStack { PendingPaymentsView(showsClose: true) }
-                .onAppear { Self.seedPayments() }
+                .onAppear {
+                    // The shared account's rows make it shared; «Visa
+                    // Platinum» was filed there from my card before.
+                    Self.seedSharedRows(app.dataStore)
+                    Self.seedPayments()
+                }
                 .task {
                     // `-AkifiUIHarnessToast`: the saved toast over the inbox,
                     // as after «Записать» (no session here to really save).
@@ -370,6 +375,14 @@ struct UIHarnessCoverScreenView: View {
                                  date: now.addingTimeInterval(-3_600 * 2), rawAmount: "$12.50"))
         store.add(PendingPayment(amount: 81_000, currencyCode: "VND", merchant: "Highlands Coffee", card: "Mastercard",
                                  date: now.addingTimeInterval(-600), rawAmount: "₫81,000"))
+        // «Visa Platinum» goes on the shared account, paid from my card
+        // («Оплачено с»), as filed last time.
+        CardAccountMemory.remember(card: "Visa Platinum", accountId: UIHarnessCovers.sharedAccountId, paymentSourceId: "demo-acc-1")
+        // Never filed: one the merchant's kind places, one that asks.
+        store.add(PendingPayment(amount: 3_697_432, currencyCode: "VND", merchant: "Lotte Mart Da Nang", card: "Visa Platinum",
+                                 date: now.addingTimeInterval(-300), rawAmount: "3 697 432 ₫"))
+        store.add(PendingPayment(amount: 120_000, currencyCode: "VND", merchant: "Nguyen Van A Store", card: "Visa Platinum",
+                                 date: now.addingTimeInterval(-120), rawAmount: "120 000 ₫"))
     }
 
     /// A tour manager with three lessons gone through (its own defaults).

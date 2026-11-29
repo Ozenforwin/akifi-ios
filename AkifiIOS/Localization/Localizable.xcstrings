@@ -5698,19 +5698,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Akifi picked the category and account from your entries. Tap Edit to change them first."
+            "value" : "Akifi picked the category and account from your entries and the merchant's name. Tap Edit to change them first."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Akifi eligió la categoría y la cuenta según tus registros. Toca Editar para cambiarlas antes."
+            "value" : "Akifi eligió la categoría y la cuenta según tus registros y el nombre del comercio. Toca Editar para cambiarlas antes."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Категорию и счёт Akifi подставил по вашим записям. «Изменить» — чтобы поправить перед записью."
+            "value" : "Категорию и счёт Akifi подставил по вашим записям и названию продавца. «Изменить» — чтобы поправить перед записью."
           }
         }
       }
@@ -56089,6 +56089,99 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "payments.section.footer.pick" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New merchant? Choose a category and Akifi will remember it for next time. Tap Edit to change anything first."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Comercio nuevo? Elige una categoría y Akifi la recordará para la próxima vez. Toca Editar para cambiar algo antes."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый продавец — выберите категорию, и Akifi запомнит её для следующих оплат. «Изменить» — чтобы поправить перед записью."
+          }
+        }
+      }
+    },
+    "payments.pickCategory" : {
+      "comment" : "Primary button of an Apple Pay payment without a category: opens a menu of categories; a pick files the payment.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Category"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categoría"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Категория"
+          }
+        }
+      }
+    },
+    "payments.pickCategory.frequent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frequent"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frecuentes"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Часто"
+          }
+        }
+      }
+    },
+    "payments.pickCategory.all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All categories"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las categorías"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все категории"
           }
         }
       }

@@ -188,6 +188,18 @@ extension PrimitiveButtonStyle where Self == AkifiButtonStyle {
 }
 
 extension View {
+    /// A `Menu` whose label looks like the primary button (`.glassProminent`
+    /// on iOS 26+, `.borderedProminent` before) — for a menu that is the
+    /// main action of its row («Выбрать категорию» in «Новые оплаты»).
+    @ViewBuilder
+    func akifiPrimaryMenuButton() -> some View {
+        if #available(iOS 26.0, *) {
+            self.menuStyle(.button).buttonStyle(.glassProminent)
+        } else {
+            self.menuStyle(.button).buttonStyle(.borderedProminent)
+        }
+    }
+
     /// A `Menu` whose label looks like the secondary button (`.glass` on
     /// iOS 26+, `.bordered` before). A `Menu` ignores custom button styles
     /// such as `AkifiButtonStyle`, so it gets the system styles directly —

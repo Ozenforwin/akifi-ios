@@ -8,6 +8,7 @@ import AppIntents
 struct PendingPaymentsView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Presented as a sheet (Home): a close button.
     var showsClose = false
 
@@ -20,6 +21,10 @@ struct PendingPaymentsView: View {
     var body: some View {
         let context = QuickEntryContext(dataStore: appViewModel.dataStore, currencyManager: appViewModel.currencyManager)
         let items = store.items
+        let shared = sharedAccountIds(context)
+        let plans = Dictionary(items.map { ($0.id, PendingPaymentPlanner.plan(for: $0, context: context, sharedAccountIds: shared)) },
+                               uniquingKeysWith: { first, _ in first })
+        let needsCategory = plans.values.contains { $0.categoryOrigin == .none }
         List {
             Section {
                 PendingPaymentsHeaderCard(count: items.count, totalText: totalText(items))
@@ -39,7 +44,7 @@ struct PendingPaymentsView: View {
             } else {
                 Section {
                     ForEach(items) { payment in
-                        row(payment, context: context)
+                        row(payment, plan: plans[payment.id] ?? PendingPaymentPlanner.plan(for: payment, context: context, sharedAccountIds: shared), context: context)
                             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                 Button(role: .destructive) {
                                     HapticManager.medium()
@@ -52,13 +57,18 @@ struct PendingPaymentsView: View {
                 } header: {
                     Text(String(localized: "payments.section.waiting"))
                 } footer: {
-                    Text(String(localized: "payments.section.footer"))
+                    // Says where the categories came from only when they did:
+                    // a new merchant asks for one instead (device feedback
+                    // 2026-11-29 — «Lotte Mart» showed «Без категории» under
+                    // «Akifi подставил по вашим записям»).
+                    Text(needsCategory ? String(localized: "payments.section.footer.pick") : String(localized: "payments.section.footer"))
                 }
 
-                if items.count > 1, items.allSatisfy({ PendingPaymentPlanner.draft(for: $0, context: context).isReadyToSave }) {
+                // «Записать все» never files a payment without a category.
+                if items.count > 1, plans.values.allSatisfy({ $0.draft.isReadyToSave && $0.draft.categoryId != nil }) {
                     Section {
                         Button {
-                            Task { await recordAll(items, context: context) }
+                            Task { await recordAll(items, plans: plans) }
                         } label: {
                             Text(String(format: String(localized: "payments.recordAll"), items.count))
                                 .font(.headline)
@@ -107,13 +117,18 @@ struct PendingPaymentsView: View {
             TransactionFormView(
                 categories: appViewModel.dataStore.displayCategories,
                 accounts: appViewModel.dataStore.accounts,
-                prefill: PendingPaymentPlanner.formPrefill(for: payment, context: context)
+                prefill: PendingPaymentPlanner.formPrefill(for: payment, context: context, sharedAccountIds: sharedAccountIds(context))
             ) {
                 store.remove(payment.id)
                 await appViewModel.dataStore.loadAll()
             }
             // «Отменить» in the saved toast puts the payment back.
             .onUndoSave { store.add(payment) }
+            // What the card was filed as this time — account and «Оплачено
+            // с» — is what «Записать» does next time.
+            .onCreateSave { accountId, source in
+                CardAccountMemory.remember(card: payment.card, accountId: accountId, paymentSourceId: source)
+            }
         }
         .onAppear { store.reload() }
         // This sheet stays open after «Записать»: the toast shows here.
@@ -122,57 +137,59 @@ struct PendingPaymentsView: View {
 
     // MARK: Row
 
-    private func row(_ payment: PendingPayment, context: QuickEntryContext) -> some View {
-        let draft = PendingPaymentPlanner.draft(for: payment, context: context)
+    private func row(_ payment: PendingPayment, plan: PendingPaymentPlanner.Plan, context: QuickEntryContext) -> some View {
+        let draft = plan.draft
         let category = context.displayCategory(draft.categoryId)
         let account = context.account(draft.accountId)
         let isSaving = saving.contains(payment.id)
+        let isLarge = dynamicTypeSize.isAccessibilitySize
+        // At accessibility sizes the two buttons stack, full width.
+        let buttons = isLarge ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
-                Text(category?.icon ?? "💳")
-                    .font(.title3)
-                    .frame(width: 40, height: 40)
-                    .background(Color(hex: category?.color ?? "#94A3B8").opacity(0.15), in: Circle())
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(payment.merchant ?? String(localized: "payments.noMerchant"))
-                        .font(.headline)
-                        .lineLimit(1)
-                    Text([category?.name ?? String(localized: "payments.noCategory"), account?.name].compactMap { $0 }.joined(separator: " · "))
+                categoryBadge(category)
+                VStack(alignment: .leading, spacing: 3) {
+                    // Only the merchant shares a line with the amount; the
+                    // lines under it get the full width (a VND amount used
+                    // to cut all three).
+                    titleLine(
+                        payment.merchant ?? String(localized: "payments.noMerchant"),
+                        amount: CurrencyManager.signed(amountText(payment, account: account), prefix: "-")
+                    )
+                    Text(detailLine(category: category, account: account, source: context.account(plan.paymentSourceId)))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        // «… · из IBT BANK» may need a second line.
+                        .lineLimit(isLarge ? 4 : 2)
                     Text([AppDateFormatters.dayMonth.string(from: payment.date) + ", " + AppDateFormatters.shortTime.string(from: payment.date), payment.card]
                         .compactMap { $0 }.joined(separator: " · "))
                         .font(.caption)
                         .foregroundStyle(.tertiary)
-                        .lineLimit(1)
+                        .lineLimit(isLarge ? 3 : 1)
                 }
-                Spacer(minLength: 8)
-                Text(CurrencyManager.signed(amountText(payment, account: account), prefix: "-"))
-                    .font(.subheadline.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(Color.expense)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
             }
             .accessibilityElement(children: .combine)
 
-            HStack(spacing: 8) {
-                Button {
-                    Task { await record(payment, draft: draft) }
-                } label: {
-                    Group {
-                        if isSaving {
-                            ProgressView()
-                        } else {
-                            Text(String(localized: "payments.record"))
+            buttons {
+                if category == nil, draft.isReadyToSave {
+                    // A new merchant: one tap picks the category and files.
+                    categoryMenu(payment, draft: draft, paymentSourceId: plan.paymentSourceId, context: context, isSaving: isSaving)
+                } else {
+                    Button {
+                        Task { await record(payment, draft: draft, paymentSourceId: plan.paymentSourceId) }
+                    } label: {
+                        Group {
+                            if isSaving {
+                                ProgressView()
+                            } else {
+                                Text(String(localized: "payments.record"))
+                            }
                         }
+                        .frame(maxWidth: .infinity, minHeight: Self.actionMinHeight)
                     }
-                    .frame(maxWidth: .infinity, minHeight: Self.actionMinHeight)
+                    .buttonStyle(.akifiPrimary)
+                    .disabled(!draft.isReadyToSave || isSaving)
                 }
-                .buttonStyle(.akifiPrimary)
-                .disabled(!draft.isReadyToSave || isSaving)
 
                 Button {
                     editing = payment
@@ -187,7 +204,130 @@ struct PendingPaymentsView: View {
             .controlSize(.regular)
         }
         .padding(.vertical, 4)
+        // The same separator inset whether the badge is an emoji or «?»
+        // (List lines it up with the row's first Text otherwise).
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
     }
+
+    /// The category's icon; «?» when the payment still needs one.
+    @ViewBuilder
+    private func categoryBadge(_ category: Category?) -> some View {
+        Group {
+            if let category {
+                Text(category.icon)
+                    .font(.title3)
+            } else {
+                Image(systemName: "questionmark")
+                    .font(.headline.weight(.semibold))
+                    .foregroundStyle(Color.warning)
+            }
+        }
+        .frame(width: 40, height: 40)
+        .background((category.map { Color(hex: $0.color) } ?? Color.warning).opacity(0.15), in: Circle())
+        .accessibilityHidden(true)
+    }
+
+    /// Merchant (up to two lines) and the amount, which is never cut; at
+    /// accessibility sizes the amount goes under the merchant.
+    @ViewBuilder
+    private func titleLine(_ title: String, amount: String) -> some View {
+        let amountText = Text(amount)
+            .font(.subheadline.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(Color.expense)
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.headline)
+                    .lineLimit(3)
+                amountText
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(title)
+                    .font(.headline)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                amountText
+                    .fixedSize()
+            }
+        }
+    }
+
+    /// «Продукты · Семейный · из IBT BANK»; «Без категории» in the warning
+    /// colour.
+    private func detailLine(category: Category?, account: Account?, source: Account?) -> AttributedString {
+        var line = AttributedString(category?.name ?? String(localized: "payments.noCategory"))
+        if category == nil { line.foregroundColor = Color.warning }
+        if let name = account?.name { line += AttributedString(" · " + name) }
+        if let source {
+            line += AttributedString(" · " + String(format: String(localized: "tx.row.from"), source.name))
+        }
+        return line
+    }
+
+    /// Accounts shared with someone — where «Оплачено с» applies.
+    private func sharedAccountIds(_ context: QuickEntryContext) -> Set<String> {
+        let store = appViewModel.dataStore
+        return Set(store.accounts.filter {
+            AccountSharingIndex.isShared($0, dataStore: store, currentUserId: context.currentUserId)
+        }.map(\.id))
+    }
+
+    /// «Выбрать категорию»: the categories this payment most likely goes
+    /// to, then all of them; a pick files the payment right away.
+    private func categoryMenu(_ payment: PendingPayment, draft: QuickEntryDraft, paymentSourceId: String?, context: QuickEntryContext, isSaving: Bool) -> some View {
+        let all = context.displayCategories(for: .expense)
+        let byId = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let likely = draft.suggestions.compactMap { byId[$0.categoryId] }
+        return Menu {
+            if all.count <= Self.inlineCategoryLimit {
+                // Few categories: all of them, the likely ones first.
+                let rest = all.filter { cat in !likely.contains { $0.id == cat.id } }
+                ForEach(likely + rest) { categoryButton($0, payment: payment, paymentSourceId: paymentSourceId, context: context) }
+            } else {
+                Section(String(localized: "payments.pickCategory.frequent")) {
+                    ForEach(likely.isEmpty ? Array(all.prefix(5)) : likely) { categoryButton($0, payment: payment, paymentSourceId: paymentSourceId, context: context) }
+                }
+                Menu(String(localized: "payments.pickCategory.all")) {
+                    ForEach(all) { categoryButton($0, payment: payment, paymentSourceId: paymentSourceId, context: context) }
+                }
+            }
+        } label: {
+            Group {
+                if isSaving {
+                    ProgressView()
+                } else {
+                    // One line, as tall as «Изменить»; the chevron says it's a menu.
+                    HStack(spacing: 4) {
+                        Text(String(localized: "payments.pickCategory"))
+                            .lineLimit(1)
+                        Image(systemName: "chevron.down")
+                            .font(.caption.weight(.semibold))
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: Self.actionMinHeight)
+        }
+        .akifiPrimaryMenuButton()
+        .disabled(isSaving)
+    }
+
+    private func categoryButton(_ category: Category, payment: PendingPayment, paymentSourceId: String?, context: QuickEntryContext) -> some View {
+        Button {
+            let draft = PendingPaymentPlanner.draft(for: payment, categoryId: category.id, context: context)
+            Task { await record(payment, draft: draft, paymentSourceId: paymentSourceId) }
+        } label: {
+            Text(verbatim: "\(category.icon) \(category.name)")
+        }
+    }
+
+    /// Up to this many categories go straight into the menu; more get a
+    /// «Часто» section and an «Все категории» submenu.
+    private static let inlineCategoryLimit = 8
 
     private func amountText(_ payment: PendingPayment, account: Account?) -> String {
         let currency = payment.currencyCode.flatMap { Currency(code: $0) } ?? account?.currencyCode ?? appViewModel.currencyManager.dataCurrency
@@ -209,9 +349,11 @@ struct PendingPaymentsView: View {
     private static let actionMinHeight: CGFloat = 30
 
     /// «Записать»: books one payment; «Записано: Кафе 300 ₽ · Отменить».
-    private func record(_ payment: PendingPayment, draft: QuickEntryDraft) async {
+    /// With «Оплачено с» it is the expense and its auto-transfer; «Отменить»
+    /// takes the whole triplet back.
+    private func record(_ payment: PendingPayment, draft: QuickEntryDraft, paymentSourceId: String?) async {
         guard draft.isReadyToSave else { editing = payment; return }
-        guard let created = await file(payment, draft: draft) else {
+        guard let created = await file(payment, draft: draft, paymentSourceId: paymentSourceId) else {
             HapticManager.error()
             return
         }
@@ -227,11 +369,11 @@ struct PendingPaymentsView: View {
 
     /// «Записать все»: one success haptic and one toast for the lot (it
     /// used to buzz once per payment). «Отменить» takes them all back.
-    private func recordAll(_ items: [PendingPayment], context: QuickEntryContext) async {
+    private func recordAll(_ items: [PendingPayment], plans: [PendingPayment.ID: PendingPaymentPlanner.Plan]) async {
         var filed: [(payment: PendingPayment, id: String)] = []
         for payment in items {
-            let draft = PendingPaymentPlanner.draft(for: payment, context: context)
-            guard draft.isReadyToSave, let created = await file(payment, draft: draft) else { break }
+            guard let plan = plans[payment.id], plan.draft.isReadyToSave,
+                  let created = await file(payment, draft: plan.draft, paymentSourceId: plan.paymentSourceId) else { break }
             filed.append((payment, created.id))
         }
         guard !filed.isEmpty else {
@@ -250,13 +392,13 @@ struct PendingPaymentsView: View {
 
     /// Writes one payment like quick entry does and takes it out of the
     /// inbox. Nil (and the error shown) when the save failed.
-    private func file(_ payment: PendingPayment, draft: QuickEntryDraft) async -> Transaction? {
+    private func file(_ payment: PendingPayment, draft: QuickEntryDraft, paymentSourceId: String?) async -> Transaction? {
         saving.insert(payment.id)
         defer { saving.remove(payment.id) }
         do {
             let submitter = QuickEntrySubmitter(dataStore: appViewModel.dataStore, currencyManager: appViewModel.currencyManager)
-            let created = try await submitter.submit(draft)
-            CardAccountMemory.remember(card: payment.card, accountId: draft.accountId)
+            let created = try await submitter.submit(draft, paymentSourceId: paymentSourceId)
+            CardAccountMemory.remember(card: payment.card, accountId: draft.accountId, paymentSourceId: paymentSourceId)
             withAnimation { store.remove(payment.id) }
             errorMessage = nil
             return created

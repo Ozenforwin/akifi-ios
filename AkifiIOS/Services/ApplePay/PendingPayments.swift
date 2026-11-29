@@ -175,14 +175,52 @@ final class PendingPaymentsStore {
 
 /// Which account a Wallet card books to: what the user chose last time
 /// for that card, else an account whose name the card's name contains.
+/// And «Оплачено с» (device feedback 2026-11-29): the family card's
+/// payments go on the shared «Семейный», paid from the own «IBT BANK» —
+/// filed that way once, the next «Записать» repeats the auto-transfer.
+/// Whatever the user files last for the card wins, a plain expense too (so
+/// a source dropped in the form never comes back by itself).
 enum CardAccountMemory {
     static let key = "applePay.cardAccounts"
+    /// Card → `["account": target id, "source": «Оплачено с» id]`.
+    static let sourceKey = "applePay.cardPaymentSources"
 
-    static func remember(card: String?, accountId: String?, defaults: UserDefaults = .standard) {
+    static func remember(card: String?, accountId: String?, paymentSourceId: String? = nil, defaults: UserDefaults = .standard) {
         guard let card = PendingPayment.clean(card)?.lowercased(), let accountId else { return }
         var map = defaults.dictionary(forKey: key) as? [String: String] ?? [:]
         map[card] = accountId
         defaults.set(map, forKey: key)
+
+        var sources = defaults.dictionary(forKey: sourceKey) as? [String: [String: String]] ?? [:]
+        if let paymentSourceId, paymentSourceId != accountId {
+            sources[card] = ["account": accountId, "source": paymentSourceId]
+        } else {
+            sources[card] = nil
+        }
+        defaults.set(sources, forKey: sourceKey)
+    }
+
+    /// «Оплачено с» for a payment of `card` booked to `accountId`: the own
+    /// account the user paid that card's payments from last time — only for
+    /// the same target, a shared one (where the form offers the choice), and
+    /// while the source is still an own money account.
+    static func paymentSourceId(
+        for card: String?,
+        accountId: String?,
+        context: QuickEntryContext,
+        sharedAccountIds: Set<String>,
+        defaults: UserDefaults = .standard
+    ) -> String? {
+        guard let card = PendingPayment.clean(card)?.lowercased(), let accountId,
+              let entry = (defaults.dictionary(forKey: sourceKey) as? [String: [String: String]])?[card],
+              entry["account"] == accountId,
+              let sourceId = entry["source"], sourceId != accountId,
+              sharedAccountIds.contains(accountId),
+              let source = context.account(sourceId),
+              source.isMoneyAccount,
+              let me = context.currentUserId, source.userId == me
+        else { return nil }
+        return sourceId
     }
 
     static func accountId(for card: String?, context: QuickEntryContext, defaults: UserDefaults = .standard) -> String? {
@@ -198,11 +236,78 @@ enum CardAccountMemory {
 }
 
 enum PendingPaymentPlanner {
+    /// Where a prepared payment's category came from — what the inbox may
+    /// claim about it.
+    enum CategoryOrigin: Equatable, Sendable {
+        /// The user's own entries (this merchant before, or a category the
+        /// merchant's name names).
+        case records
+        /// The kind of place the merchant is (`MerchantCategoryGuess`).
+        case merchantKind
+        /// Nothing fits: the user picks one.
+        case none
+    }
+
+    struct Plan {
+        let draft: QuickEntryDraft
+        let categoryOrigin: CategoryOrigin
+        /// «Оплачено с» remembered for the card (`CardAccountMemory`).
+        var paymentSourceId: String?
+    }
+
     /// The transaction a payment becomes: an expense of its amount in its
     /// currency on the card's account (or the usual default), dated when
     /// it was paid, described by the merchant, filed where that merchant
-    /// and amount usually go.
+    /// and amount usually go — or, for a merchant never filed before, where
+    /// its kind of place goes («… Mart» → «Продукты»).
+    /// `sharedAccountIds` — accounts shared with someone (where «Оплачено
+    /// с» applies; `AccountSharingIndex`).
+    static func plan(
+        for payment: PendingPayment,
+        context: QuickEntryContext,
+        sharedAccountIds: Set<String> = [],
+        defaults: UserDefaults = .standard,
+        now: Date = Date()
+    ) -> Plan {
+        var plan = categorized(payment, context: context, defaults: defaults, now: now)
+        if plan.draft.type == .expense {
+            plan.paymentSourceId = CardAccountMemory.paymentSourceId(
+                for: payment.card, accountId: plan.draft.accountId, context: context,
+                sharedAccountIds: sharedAccountIds, defaults: defaults
+            )
+        }
+        return plan
+    }
+
+    private static func categorized(_ payment: PendingPayment, context: QuickEntryContext, defaults: UserDefaults, now: Date) -> Plan {
+        let automatic = draft(for: payment, context: context, category: .automatic, defaults: defaults, now: now)
+        if automatic.categoryId != nil { return Plan(draft: automatic, categoryOrigin: .records) }
+        guard let guessed = MerchantCategoryGuess.categoryId(merchant: payment.merchant, categories: context.displayCategories(for: .expense)) else {
+            return Plan(draft: automatic, categoryOrigin: .none)
+        }
+        return Plan(
+            draft: draft(for: payment, context: context, category: .category(guessed), defaults: defaults, now: now),
+            categoryOrigin: .merchantKind
+        )
+    }
+
     static func draft(for payment: PendingPayment, context: QuickEntryContext, defaults: UserDefaults = .standard, now: Date = Date()) -> QuickEntryDraft {
+        plan(for: payment, context: context, defaults: defaults, now: now).draft
+    }
+
+    /// The same payment filed under the category the user picked in the
+    /// inbox («Выбрать категорию»).
+    static func draft(for payment: PendingPayment, categoryId: String, context: QuickEntryContext, defaults: UserDefaults = .standard, now: Date = Date()) -> QuickEntryDraft {
+        draft(for: payment, context: context, category: .category(categoryId), defaults: defaults, now: now)
+    }
+
+    private static func draft(
+        for payment: PendingPayment,
+        context: QuickEntryContext,
+        category: QuickEntryOverrides.CategoryChoice,
+        defaults: UserDefaults,
+        now: Date
+    ) -> QuickEntryDraft {
         let merchant = PendingPayment.clean(payment.merchant) ?? ""
         let currency = payment.currencyCode.flatMap { Currency(code: $0)?.code }
         return QuickEntryEngine.draft(
@@ -214,7 +319,7 @@ enum PendingPaymentPlanner {
                 currencyCode: currency,
                 currencyDefault: currency.map { .code($0) } ?? .account,
                 accountId: CardAccountMemory.accountId(for: payment.card, context: context, defaults: defaults),
-                category: .automatic,
+                category: category,
                 date: payment.date,
                 description: merchant
             ),
@@ -223,9 +328,17 @@ enum PendingPaymentPlanner {
         )
     }
 
-    /// The full form, prefilled the same way («Изменить»).
-    static func formPrefill(for payment: PendingPayment, context: QuickEntryContext, defaults: UserDefaults = .standard, now: Date = Date()) -> TransactionFormPrefill {
-        let draft = draft(for: payment, context: context, defaults: defaults, now: now)
+    /// The full form, prefilled the same way («Изменить»), «Оплачено с»
+    /// included.
+    static func formPrefill(
+        for payment: PendingPayment,
+        context: QuickEntryContext,
+        sharedAccountIds: Set<String> = [],
+        defaults: UserDefaults = .standard,
+        now: Date = Date()
+    ) -> TransactionFormPrefill {
+        let plan = plan(for: payment, context: context, sharedAccountIds: sharedAccountIds, defaults: defaults, now: now)
+        let draft = plan.draft
         let accountCurrency = context.account(draft.accountId)?.currency.uppercased() ?? context.fallbackCurrency
         let entry = draft.currencyCode.uppercased()
         return TransactionFormPrefill(
@@ -235,7 +348,8 @@ enum PendingPaymentPlanner {
             accountId: draft.accountId,
             categoryId: draft.categoryId,
             date: payment.date,
-            description: draft.description
+            description: draft.description,
+            paymentSourceId: plan.paymentSourceId
         )
     }
 }

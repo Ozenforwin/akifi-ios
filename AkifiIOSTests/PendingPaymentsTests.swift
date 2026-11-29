@@ -148,6 +148,95 @@ final class PendingPaymentsTests: XCTestCase {
         XCTAssertEqual(prefill.date, paid)
         XCTAssertEqual(prefill.description, "Starbucks")
     }
+
+    // MARK: Category origin (device feedback 2026-11-29)
+
+    func testTheInboxKnowsWhereEachCategoryCameFrom() {
+        // Filed before: the user's own entries.
+        let starbucks = PendingPayment(amount: 5, currencyCode: "USD", merchant: "Starbucks", card: nil, date: QE.now, rawAmount: "$5.00")
+        let known = PendingPaymentPlanner.plan(for: starbucks, context: context, defaults: defaults, now: QE.now)
+        XCTAssertEqual(known.categoryOrigin, .records)
+        XCTAssertEqual(known.draft.categoryId, "cat-cafe")
+
+        // Never filed, but a supermarket: «Продукты».
+        let lotte = PendingPayment(amount: 3_697_432, currencyCode: "VND", merchant: "Lotte Mart Da Nang", card: "Visa Platinum",
+                                   date: QE.now, rawAmount: "3 697 432 ₫")
+        let guessed = PendingPaymentPlanner.plan(for: lotte, context: context, defaults: defaults, now: QE.now)
+        XCTAssertEqual(guessed.categoryOrigin, .merchantKind)
+        XCTAssertEqual(guessed.draft.categoryId, "cat-food")
+        XCTAssertTrue(guessed.draft.isReadyToSave)
+        XCTAssertEqual(PendingPaymentPlanner.formPrefill(for: lotte, context: context, defaults: defaults, now: QE.now).categoryId, "cat-food",
+                       "«Изменить» opens with the same guess")
+
+        // Nothing says what it is: no category, the user picks one.
+        let stranger = PendingPayment(amount: 120_000, currencyCode: "VND", merchant: "Nguyen Van A", card: nil, date: QE.now, rawAmount: "120 000 ₫")
+        let open = PendingPaymentPlanner.plan(for: stranger, context: context, defaults: defaults, now: QE.now)
+        XCTAssertEqual(open.categoryOrigin, .none)
+        XCTAssertNil(open.draft.categoryId)
+    }
+
+    func testTheUsersOwnFilingBeatsTheMerchantsKind() {
+        // «Lotte Mart» once went to «Кафе» (its food court): that sticks.
+        let ctx = QE.context(transactions: [
+            QE.tx("l1", "Lotte Mart Da Nang", amount: 300000, category: "cat-cafe", raw: "2026-11-25T12:00:00"),
+        ])
+        let lotte = PendingPayment(amount: 150_000, currencyCode: "VND", merchant: "Lotte Mart Da Nang", card: nil, date: QE.now, rawAmount: "150 000 ₫")
+        let plan = PendingPaymentPlanner.plan(for: lotte, context: ctx, defaults: defaults, now: QE.now)
+        XCTAssertEqual(plan.categoryOrigin, .records)
+        XCTAssertEqual(plan.draft.categoryId, "cat-cafe")
+    }
+
+    // MARK: «Оплачено с» per card (device feedback 2026-11-29)
+
+    func testTheCardRepeatsThePaymentSourceItWasFiledWith() {
+        let shared: Set<String> = ["acc-card"]
+        let payment = PendingPayment(amount: 3_697_432, currencyCode: "VND", merchant: "Lotte Mart Da Nang", card: "Visa Platinum",
+                                     date: QE.now, rawAmount: "3 697 432 ₫")
+        XCTAssertNil(PendingPaymentPlanner.plan(for: payment, context: context, sharedAccountIds: shared, defaults: defaults, now: QE.now).paymentSourceId,
+                     "nothing remembered yet: a plain expense")
+
+        // Filed once on the shared card account, paid from the own «Сбер».
+        CardAccountMemory.remember(card: "Visa Platinum", accountId: "acc-card", paymentSourceId: "acc-sber", defaults: defaults)
+        let plan = PendingPaymentPlanner.plan(for: payment, context: context, sharedAccountIds: shared, defaults: defaults, now: QE.now)
+        XCTAssertEqual(plan.draft.accountId, "acc-card")
+        XCTAssertEqual(plan.paymentSourceId, "acc-sber")
+        XCTAssertEqual(PendingPaymentPlanner.formPrefill(for: payment, context: context, sharedAccountIds: shared, defaults: defaults, now: QE.now).paymentSourceId,
+                       "acc-sber", "«Изменить» opens with it too")
+
+        // Not shared (any more): no «Оплачено с», as in the form.
+        XCTAssertNil(PendingPaymentPlanner.plan(for: payment, context: context, sharedAccountIds: [], defaults: defaults, now: QE.now).paymentSourceId)
+
+        // The last filing wins: a plain expense forgets the source.
+        CardAccountMemory.remember(card: "Visa Platinum", accountId: "acc-card", paymentSourceId: nil, defaults: defaults)
+        XCTAssertNil(PendingPaymentPlanner.plan(for: payment, context: context, sharedAccountIds: shared, defaults: defaults, now: QE.now).paymentSourceId)
+    }
+
+    func testARememberedSourceOnlyGoesWithItsOwnTargetAndOwner() {
+        let shared: Set<String> = ["acc-card", "acc-cash"]
+        let ctx = QE.context(accounts: [QE.card, QE.cash, QE.sber, QE.account("acc-partner", "Партнёр", userId: QE.partner)])
+        CardAccountMemory.remember(card: "Visa", accountId: "acc-card", paymentSourceId: "acc-sber", defaults: defaults)
+        // Another target than the one it was remembered for.
+        XCTAssertNil(CardAccountMemory.paymentSourceId(for: "Visa", accountId: "acc-cash", context: ctx, sharedAccountIds: shared, defaults: defaults))
+        XCTAssertEqual(CardAccountMemory.paymentSourceId(for: " visa ", accountId: "acc-card", context: ctx, sharedAccountIds: shared, defaults: defaults), "acc-sber")
+        // A partner's account is never «my» source; a gone one is dropped.
+        CardAccountMemory.remember(card: "Visa", accountId: "acc-card", paymentSourceId: "acc-partner", defaults: defaults)
+        XCTAssertNil(CardAccountMemory.paymentSourceId(for: "Visa", accountId: "acc-card", context: ctx, sharedAccountIds: shared, defaults: defaults))
+        CardAccountMemory.remember(card: "Visa", accountId: "acc-card", paymentSourceId: "acc-gone", defaults: defaults)
+        XCTAssertNil(CardAccountMemory.paymentSourceId(for: "Visa", accountId: "acc-card", context: ctx, sharedAccountIds: shared, defaults: defaults))
+        // The account itself is not a source.
+        CardAccountMemory.remember(card: "Visa", accountId: "acc-card", paymentSourceId: "acc-card", defaults: defaults)
+        XCTAssertNil(CardAccountMemory.paymentSourceId(for: "Visa", accountId: "acc-card", context: ctx, sharedAccountIds: shared, defaults: defaults))
+    }
+
+    func testAPickedCategoryFilesThePaymentThere() {
+        let stranger = PendingPayment(amount: 120_000, currencyCode: "VND", merchant: "Nguyen Van A", card: nil, date: QE.now, rawAmount: "120 000 ₫")
+        let draft = PendingPaymentPlanner.draft(for: stranger, categoryId: "cat-taxi", context: context, defaults: defaults, now: QE.now)
+        XCTAssertEqual(draft.categoryId, "cat-taxi")
+        XCTAssertEqual(draft.amount, 120_000)
+        XCTAssertEqual(draft.currencyCode, "VND")
+        XCTAssertEqual(draft.description, "Nguyen Van A")
+        XCTAssertTrue(draft.isReadyToSave)
+    }
 }
 
 /// The Apple Pay setup steps follow the system: iOS 27 has no

@@ -14,6 +14,9 @@ struct TransactionFormPrefill: Equatable, Sendable {
     var categoryId: String?
     var date: Date
     var description: String
+    /// «Оплачено с» (an Apple Pay card remembered with one) — applied only
+    /// where the form offers the choice (`resolvedPaymentSource`).
+    var paymentSourceId: String? = nil
 }
 
 struct TransactionFormView: View {
@@ -27,6 +30,9 @@ struct TransactionFormView: View {
     /// Extra work when «Отменить» in the saved toast takes the new row back
     /// (an Apple Pay payment returns to its inbox) — see `onUndoSave`.
     private var onUndo: (@MainActor () -> Void)?
+    /// A new row was saved: its account and «Оплачено с» (nil for a plain
+    /// expense) — see `onCreateSave`.
+    private var onCreated: (@MainActor (_ accountId: String?, _ paymentSourceId: String?) -> Void)?
 
     @State private var calculatorState = CalculatorState()
     @State private var description = ""
@@ -119,6 +125,9 @@ struct TransactionFormView: View {
             _calculatorState = State(initialValue: calculator)
         }
         prefillCurrency = prefill.currencyCode.flatMap(CurrencyCode.init(code:))
+        if let source = prefill.paymentSourceId {
+            _selectedPaymentSourceId = State(initialValue: source)
+        }
     }
 
     init(categories: [Category], accounts: [Account], editingTransaction: Transaction? = nil, defaultType: TransactionType? = nil, defaultCategoryId: String? = nil, defaultAccountId: String? = nil, onSave: @escaping () async -> Void) {
@@ -158,6 +167,14 @@ struct TransactionFormView: View {
     func onUndoSave(_ action: @escaping @MainActor () -> Void) -> TransactionFormView {
         var form = self
         form.onUndo = action
+        return form
+    }
+
+    /// `action` runs after a NEW row is saved, with the account it went to
+    /// and its «Оплачено с» (what an Apple Pay card should repeat next time).
+    func onCreateSave(_ action: @escaping @MainActor (_ accountId: String?, _ paymentSourceId: String?) -> Void) -> TransactionFormView {
+        var form = self
+        form.onCreated = action
         return form
     }
 
@@ -1270,6 +1287,7 @@ struct TransactionFormView: View {
                     personal_debt_user_id: resolvedPersonalMark
                 )
                 created = try await appViewModel.dataStore.addTransaction(input)
+                onCreated?(selectedAccountId, resolvedPaymentSource)
                 // No auto-upsert of payment-source defaults — managed
                 // explicitly via Settings → Payment defaults to avoid
                 // the "removed it in Settings but it keeps coming back"
