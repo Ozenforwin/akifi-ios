@@ -206,6 +206,15 @@ enum AppDateFormatters {
     /// "d MMM yyyy" localized from a template.
     static let dayMonthYear: DateFormatter = display { $0.setLocalizedDateFormatFromTemplate("d MMM yyyy") }
 
+    /// «пт» — the subscriptions' week strip.
+    static let weekdayShort: DateFormatter = display { $0.dateFormat = "EEEEEE" }
+
+    /// «27» — the day of the month alone (the week strip).
+    static let dayOfMonth: DateFormatter = display { $0.dateFormat = "d" }
+
+    /// «27 ноября» — a day with its month, no weekday.
+    static let dayMonthLong: DateFormatter = display { $0.setLocalizedDateFormatFromTemplate("d MMMM") }
+
     /// «пятница, 27 ноября» — a day heading of the operation lists.
     static let weekdayDayMonth: DateFormatter = display { $0.setLocalizedDateFormatFromTemplate("EEEE d MMMM") }
 

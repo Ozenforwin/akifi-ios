@@ -21,7 +21,7 @@ enum UIHarnessSweepScreen: String, CaseIterable {
     // Tab roots
     case tabTransactions, tabAssistant
     // Sheets over the signed-in tabs
-    case invite, inviteCode, filters, subscriptionForm, categoryPicker
+    case invite, inviteCode, filters, subscriptionForm, subscriptionEdit, subscriptionDetail, budgetForm, budgetEdit, budgetDetail, categoryPicker
     case transactionDetail, homeSearch, feedback
     // Assistant with a fixture conversation (and its sheets)
     case assistantChat, chatEnd, actionPreview, aiConsent
@@ -179,6 +179,34 @@ struct UIHarnessSweepScreenView: View {
         case .subscriptionForm:
             tabs.sheet(isPresented: $sheetShown) {
                 SubscriptionFormView {}
+            }
+        case .subscriptionEdit:
+            tabs.sheet(isPresented: $sheetShown) {
+                if let sub = app.dataStore.subscriptions.first {
+                    SubscriptionFormView(subscription: sub) {}
+                }
+            }
+        case .budgetForm:
+            tabs.sheet(isPresented: $sheetShown) {
+                BudgetFormView(categories: app.dataStore.displayCategories, accounts: app.dataStore.accounts) {}
+            }
+        case .budgetEdit:
+            tabs.sheet(isPresented: $sheetShown) {
+                if let budget = app.dataStore.budgets.first {
+                    BudgetFormView(categories: app.dataStore.displayCategories, accounts: app.dataStore.accounts, editingBudget: budget) {}
+                }
+            }
+        case .budgetDetail:
+            tabs.sheet(isPresented: $sheetShown) {
+                if let item = BudgetsViewModel().sortedBudgets(dataStore: app.dataStore).first {
+                    BudgetTransactionsSheet(budget: item.budget, resolved: item.resolved)
+                }
+            }
+        case .subscriptionDetail:
+            tabs.sheet(isPresented: $sheetShown) {
+                if let sub = app.dataStore.subscriptions.first {
+                    SubscriptionDetailView(subscriptionId: sub.id, initial: sub)
+                }
             }
         case .categoryPicker:
             tabs.sheet(isPresented: $sheetShown) {

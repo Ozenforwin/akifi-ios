@@ -15,13 +15,30 @@ struct BudgetsTabView: View {
         }
     }
 
+    /// `.budgets`; the screenshot harness may open «Подписки»
+    /// (`-AkifiUIHarnessBudgetsSegment subscriptions`).
+    private static var initialSegment: Segment {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-AkifiUIHarnessBudgetsSegment"), i + 1 < args.count,
+           let segment = Segment(rawValue: args[i + 1]) {
+            return segment
+        }
+        #endif
+        return .budgets
+    }
+
     @Environment(AppViewModel.self) private var appViewModel
     @State private var viewModel = BudgetsViewModel()
-    @State private var segment: Segment = .budgets
+    @State private var segment: Segment = Self.initialSegment
     /// The tour: its budgets / subscriptions steps open their segment.
     @Environment(SpotlightManager.self) private var spotlight: SpotlightManager?
     @State private var showSubscriptionForm = false
     @State private var editingSubscription: SubscriptionTracker?
+    /// A tapped subscription's card (it used to open the edit form).
+    @State private var viewingSubscription: SubscriptionTracker?
+    /// The archive is folded away until asked for.
+    @State private var showsSubscriptionArchive = false
     @State private var subscriptionsVM = SubscriptionsViewModel()
     @State private var sharingBudget: Budget?
     @State private var historyBudget: BudgetHistoryTarget?
@@ -32,7 +49,6 @@ struct BudgetsTabView: View {
     @State private var pendingArchiveSubscription: SubscriptionTracker?
     /// A failed archive (it used to be swallowed by `try?`).
     @State private var actionError: String?
-    @ScaledMetric(relativeTo: .body) private var subscriptionIconSize: CGFloat = 40
 
     /// Metrics travel with the budget so the sheet's header matches the
     /// card that was tapped without recomputing them.
@@ -66,16 +82,13 @@ struct BudgetsTabView: View {
         )
     }
 
-    /// Monthly-equivalent commitment of the active subscriptions, in base
-    /// currency kopecks (the display currency conversion happens in
-    /// `formatAmount`). Mixed-currency lists must be FX-normalized before
-    /// summing — see `BudgetMath.activeSubscriptionsMonthlyTotalInBase`.
-    private var activeSubscriptionsMonthlyTotal: Int64 {
-        BudgetMath.activeSubscriptionsMonthlyTotalInBase(
-            subscriptions: subscriptionsContent == .demo ? DemoData.subscriptions : dataStore.subscriptions,
-            currencyContext: dataStore.currencyContext
-        )
+    /// Totals, this month, the next seven days and the soonest-first
+    /// groups (`SubscriptionOverview`), FX-normalized into the base currency.
+    private func subscriptionOverview(_ subscriptions: [SubscriptionTracker]) -> SubscriptionOverview {
+        SubscriptionOverview.make(subscriptions, currency: dataStore.currencyContext)
     }
+
+    private var subscriptionMoney: SubscriptionMoney { SubscriptionMoney(currencyManager: appViewModel.currencyManager) }
 
     var body: some View {
         // Server numbers when available (identical for every member of a
@@ -189,6 +202,9 @@ struct BudgetsTabView: View {
                 SubscriptionFormView(subscription: sub) {
                     await dataStore.loadAll()
                 }
+            }
+            .sheet(item: $viewingSubscription) { sub in
+                SubscriptionDetailView(subscriptionId: sub.id, initial: sub)
             }
             .sheet(item: $sharingBudget) { budget in
                 ShareBudgetView(budget: budget)
@@ -397,46 +413,27 @@ struct BudgetsTabView: View {
     @ViewBuilder
     private var subscriptionsSection: some View {
         Section {
-            if activeSubscriptionsMonthlyTotal > 0 {
-                Text(String(localized: "subscriptions.monthlyTotal.\(appViewModel.currencyManager.formatAmount(activeSubscriptionsMonthlyTotal.displayAmount, wholeUnits: true))"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 4)
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
-            }
-
             switch subscriptionsContent {
             case .demo:
-                // Demo subscriptions with single blur overlay
-                VStack(spacing: 8) {
-                    ForEach(DemoData.subscriptions) { sub in
-                        subscriptionRow(sub)
-                    }
-                }
-                .demoBlur(
-                    hint: String(localized: "welcome.subscriptionHint"),
-                    buttonTitle: String(localized: "subscriptions.add")
-                ) { showSubscriptionForm = true }
-                .spotlight(.subscriptions)
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                .listRowBackground(Color.clear)
+                // The demo, blurred, with its summary (single overlay).
+                subscriptionsOverviewBlock(DemoData.subscriptions, interactive: false)
+                    .demoBlur(
+                        hint: String(localized: "welcome.subscriptionHint"),
+                        buttonTitle: String(localized: "subscriptions.add")
+                    ) { showSubscriptionForm = true }
+                    .spotlight(.subscriptions)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                    .listRowBackground(Color.clear)
             case .loading:
-                // Subscription rows in their real shape, redacted, until the
-                // first answer (it was a spinner).
-                VStack(spacing: 8) {
-                    ForEach(DemoData.subscriptions) { sub in
-                        subscriptionRow(sub)
-                    }
-                }
-                .akifiSkeleton(true)
-                .spotlight(.subscriptions)
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                .listRowBackground(Color.clear)
+                // The screen in its real shape, redacted, until the first
+                // answer (it was a spinner).
+                subscriptionsOverviewBlock(DemoData.subscriptions, interactive: false)
+                    .akifiSkeleton(true)
+                    .spotlight(.subscriptions)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                    .listRowBackground(Color.clear)
             case .empty:
                 EmptyStateView(
                     title: String(localized: "subscriptions.empty.title"),
@@ -448,36 +445,111 @@ struct BudgetsTabView: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
             case .list:
-                // The tour points at the first subscription.
-                let firstSubscriptionId = subscriptionsByStatus.first { !$0.items.isEmpty }?.items.first?.id
-                ForEach(subscriptionsByStatus, id: \.status) { group in
-                    if !group.items.isEmpty {
-                        Text(group.title)
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.top, 4)
-                            .accessibilityAddTraits(.isHeader)
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
-                            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 0, trailing: 16))
-                        ForEach(group.items) { sub in
-                            subscriptionListRow(sub, isFirst: sub.id == firstSubscriptionId)
-                        }
-                    }
+                subscriptionsList(subscriptionOverview(dataStore.subscriptions))
+            }
+        }
+    }
+
+    /// The summary card and the week — over the demo or the skeleton.
+    private func subscriptionsOverviewBlock(_ subscriptions: [SubscriptionTracker], interactive: Bool) -> some View {
+        let overview = subscriptionOverview(subscriptions)
+        let byId = Dictionary(subscriptions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return VStack(spacing: 12) {
+            SubscriptionsSummaryCard(overview: overview, money: subscriptionMoney)
+            SubscriptionsWeekStrip(week: overview.week, subscriptions: byId, money: subscriptionMoney)
+            ForEach(overview.groups.flatMap(\.items)) { sub in
+                subscriptionRowView(sub)
+            }
+        }
+        .allowsHitTesting(interactive)
+    }
+
+    /// Summary, the next seven days, then the active ones soonest first
+    /// (with each group's total), the paused ones, and the archive folded.
+    @ViewBuilder
+    private func subscriptionsList(_ overview: SubscriptionOverview) -> some View {
+        let byId = Dictionary(dataStore.subscriptions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        if overview.activeCount > 0 {
+            SubscriptionsSummaryCard(overview: overview, money: subscriptionMoney)
+                .subscriptionListRow(top: 4)
+            SubscriptionsWeekStrip(week: overview.week, subscriptions: byId, money: subscriptionMoney)
+                .subscriptionListRow()
+        }
+        // The tour points at the first subscription.
+        let firstId = (overview.groups.first?.items.first ?? overview.paused.first ?? overview.archived.first)?.id
+        ForEach(overview.groups) { group in
+            SubscriptionGroupHeader(title: horizonTitle(group.horizon), total: subscriptionMoney.base(group.totalBase))
+                .subscriptionListRow(top: 10, bottom: 0)
+            ForEach(group.items) { sub in
+                subscriptionListRow(sub, isFirst: sub.id == firstId)
+            }
+        }
+        if !overview.paused.isEmpty {
+            SubscriptionGroupHeader(title: String(localized: "subscriptions.section.paused"), total: nil)
+                .subscriptionListRow(top: 10, bottom: 0)
+            ForEach(overview.paused) { sub in
+                subscriptionListRow(sub, isFirst: sub.id == firstId)
+            }
+        }
+        if !overview.archived.isEmpty {
+            Button {
+                withAnimation(.snappy) { showsSubscriptionArchive.toggle() }
+            } label: {
+                HStack {
+                    Text(String(localized: "subscriptions.section.archive"))
+                        .font(.footnote.weight(.semibold))
+                    Text(verbatim: "\(overview.archived.count)")
+                        .font(.footnote)
+                        .monospacedDigit()
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .rotationEffect(.degrees(showsSubscriptionArchive ? 0 : -90))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(.secondary)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(showsSubscriptionArchive ? String(localized: "common.expanded") : String(localized: "common.collapsed"))
+            .subscriptionListRow(top: 6, bottom: 0)
+            if showsSubscriptionArchive {
+                ForEach(overview.archived) { sub in
+                    subscriptionListRow(sub, isFirst: sub.id == firstId)
                 }
             }
         }
     }
 
+    private func horizonTitle(_ horizon: SubscriptionOverview.Horizon) -> String {
+        switch horizon {
+        case .soon: String(localized: "subscriptions.group.soon")
+        case .month: String(localized: "subscriptions.group.month")
+        case .later: String(localized: "subscriptions.group.later")
+        }
+    }
+
+    private func subscriptionRowView(_ sub: SubscriptionTracker) -> some View {
+        let calendar = AppDateFormatters.localCalendar
+        let category = sub.categoryId.flatMap { id in dataStore.displayCategories.first { $0.id == id } }
+        return SubscriptionListRowView(
+            subscription: sub,
+            nextDate: SubscriptionOverview.nextCharge(of: sub, today: calendar.startOfDay(for: Date()), calendar: calendar),
+            categoryName: category.map { "\($0.icon) \($0.name)" },
+            money: subscriptionMoney
+        )
+    }
+
     private func subscriptionListRow(_ sub: SubscriptionTracker, isFirst: Bool) -> some View {
         Button {
-            editingSubscription = sub
+            viewingSubscription = sub
         } label: {
-            subscriptionRow(sub)
+            subscriptionRowView(sub)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityHint(String(localized: "subscriptions.row.hint"))
         .spotlight(isFirst ? .subscriptions : nil)
         .opacity(sub.status == .cancelled ? 0.55 : 1.0)
         .listRowSeparator(.hidden)
@@ -516,133 +588,14 @@ struct BudgetsTabView: View {
         }
         await dataStore.loadAll()
     }
+}
 
-    // MARK: - Subscription grouping by status
-
-    private struct SubscriptionGroup {
-        let status: SubscriptionTrackerStatus
-        let title: String
-        let items: [SubscriptionTracker]
-    }
-
-    private var subscriptionsByStatus: [SubscriptionGroup] {
-        let active = dataStore.subscriptions.filter { $0.status == .active }
-        let paused = dataStore.subscriptions.filter { $0.status == .paused }
-        let archive = dataStore.subscriptions.filter { $0.status == .cancelled }
-        return [
-            SubscriptionGroup(status: .active, title: String(localized: "subscriptions.section.active"), items: active),
-            SubscriptionGroup(status: .paused, title: String(localized: "subscriptions.section.paused"), items: paused),
-            SubscriptionGroup(status: .cancelled, title: String(localized: "subscriptions.section.archive"), items: archive)
-        ]
-    }
-
-    // MARK: - Subscription row
-
-    private func subscriptionRow(_ sub: SubscriptionTracker) -> some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 12) {
-                Circle()
-                    .fill(Color(hex: sub.iconColor ?? "#60A5FA"))
-                    .frame(width: subscriptionIconSize, height: subscriptionIconSize)
-                    .overlay {
-                        Text(String(sub.serviceName.prefix(1)).uppercased())
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(.white)
-                    }
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(sub.serviceName)
-                            .font(.subheadline.weight(.medium))
-                        if sub.status != .active {
-                            Image(systemName: sub.status.systemImage)
-                                .font(.caption2)
-                                .foregroundStyle(sub.status == .paused ? Color.warning : .secondary)
-                        }
-                    }
-                    Text(periodLabel(sub.billingPeriod))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer()
-
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(formatSubscriptionAmount(sub))
-                        .font(.subheadline.weight(.semibold))
-                        .monospacedDigit()
-                    let days = sub.daysRemaining
-                    Text(subscriptionDueLabel(sub))
-                        .font(.caption)
-                        .foregroundStyle(days <= 3 ? Color.expense : .secondary)
-                }
-            }
-
-            // Billing-cycle progress: the system bar, solid colour (was a
-            // hand-made gradient bar).
-            ProgressView(value: min(max(sub.cycleProgress, 0), 1))
-                .tint(progressColor(daysRemaining: sub.daysRemaining))
-                .accessibilityHidden(true)
-        }
-        .akifiCard(.compact)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func progressColor(daysRemaining: Int) -> Color {
-        if daysRemaining <= 2 { return Color.expense }
-        if daysRemaining <= 7 { return Color.warning }
-        return Color.accent
-    }
-
-    // One formatter per precision, not one per subscription row per render (P5).
-    private static let wholeAmountFormatter: NumberFormatter = {
-        let f = NumberFormatter()
-        f.numberStyle = .decimal
-        f.maximumFractionDigits = 0
-        f.minimumFractionDigits = 0
-        return f
-    }()
-
-    private static let centsAmountFormatter: NumberFormatter = {
-        let f = NumberFormatter()
-        f.numberStyle = .decimal
-        f.maximumFractionDigits = 2
-        f.minimumFractionDigits = 2
-        return f
-    }()
-
-    private func formatSubscriptionAmount(_ sub: SubscriptionTracker) -> String {
-        let amount = sub.amount.displayAmount
-        let cur = sub.currency?.uppercased() ?? "RUB"
-        let symbol: String = switch cur {
-        case "USD": "$"; case "EUR": "€"; case "RUB": "₽"
-        case "VND": "₫"; case "THB": "฿"; case "IDR": "Rp"
-        default: cur
-        }
-        let whole = cur == "RUB" || cur == "VND" || cur == "THB" || cur == "IDR"
-        let formatter = whole ? Self.wholeAmountFormatter : Self.centsAmountFormatter
-        let formatted = formatter.string(from: amount as NSDecimalNumber) ?? "0"
-        return "\(formatted) \(symbol)"
-    }
-
-    private func subscriptionDueLabel(_ sub: SubscriptionTracker) -> String {
-        if sub.isOverdue {
-            return String(localized: "subscriptions.overdue.\(sub.daysOverdue)")
-        }
-        let days = sub.daysRemaining
-        return days == 0
-            ? String(localized: "subscriptions.today")
-            : String(localized: "subscriptions.inDays.\(days)")
-    }
-
-    private func periodLabel(_ period: BillingPeriod) -> String {
-        switch period {
-        case .weekly: String(localized: "period.weekly")
-        case .monthly: String(localized: "period.monthly")
-        case .quarterly: String(localized: "period.quarterly")
-        case .yearly: String(localized: "period.yearly")
-        case .custom: String(localized: "period.custom")
-        }
+private extension View {
+    /// A full-width row of the subscriptions list: no separator, no
+    /// background, the list's side insets.
+    func subscriptionListRow(top: CGFloat = 4, bottom: CGFloat = 4) -> some View {
+        listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: top, leading: 16, bottom: bottom, trailing: 16))
+            .listRowBackground(Color.clear)
     }
 }

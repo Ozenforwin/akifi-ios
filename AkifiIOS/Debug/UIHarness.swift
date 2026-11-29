@@ -71,7 +71,7 @@ enum UIHarness {
         store.transactions = (DemoData.transactions + extraTransactions())
             .sorted { $0.date > $1.date }
         store.budgets = [DemoData.budget]
-        store.subscriptions = DemoData.subscriptions
+        store.subscriptions = DemoData.subscriptions + harnessSubscriptions()
         // `-AkifiUIHarnessBudgets two` adds a second budget (the summary
         // line); `empty` clears budgets and subscriptions (empty states).
         switch arguments.firstIndex(of: "-AkifiUIHarnessBudgets").flatMap({ arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }) {
@@ -128,6 +128,29 @@ enum UIHarness {
     }
 
     /// Enough rows for the lists to scroll.
+    /// More kinds of subscriptions for the «Подписки» screenshots: one in
+    /// dollars on an account, a yearly one, one paused, one archived.
+    private static func harnessSubscriptions() -> [SubscriptionTracker] {
+        let cal = AppDateFormatters.localCalendar
+        func day(_ offset: Int) -> String {
+            AppDateFormatters.isoDate.string(from: cal.date(byAdding: .day, value: offset, to: Date())!)
+        }
+        return [
+            SubscriptionTracker(id: "demo-sub-4", userId: "demo", serviceName: "ChatGPT Plus", amount: 20_00, currency: "USD",
+                                billingPeriod: .monthly, startDate: day(-29), nextPaymentDate: day(1), categoryId: "demo-cat-4",
+                                accountId: "demo-acc-1", reminderDays: 1, iconColor: "#10A37F"),
+            SubscriptionTracker(id: "demo-sub-5", userId: "demo", serviceName: "Яндекс Плюс", amount: 3_990_00, currency: "RUB",
+                                billingPeriod: .yearly, startDate: day(-200), nextPaymentDate: day(165), categoryId: "demo-cat-4",
+                                reminderDays: 7, iconColor: "#FC3F1D"),
+            SubscriptionTracker(id: "demo-sub-6", userId: "demo", serviceName: "Okko", amount: 399_00, currency: "RUB",
+                                billingPeriod: .monthly, startDate: day(-40), nextPaymentDate: day(20), reminderDays: 1,
+                                iconColor: "#7B61FF", status: .paused),
+            SubscriptionTracker(id: "demo-sub-7", userId: "demo", serviceName: "Иви", amount: 399_00, currency: "RUB",
+                                billingPeriod: .monthly, startDate: day(-120), nextPaymentDate: day(-60), reminderDays: 1,
+                                iconColor: "#EA003D", isActive: false, status: .cancelled),
+        ]
+    }
+
     private static func extraTransactions() -> [Transaction] {
         let categories = ["demo-cat-1", "demo-cat-2", "demo-cat-3", "demo-cat-4", "demo-cat-5"]
         return (0..<30).map { i in
