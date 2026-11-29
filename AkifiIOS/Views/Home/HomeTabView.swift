@@ -21,6 +21,7 @@ struct HomeTabView: View {
     @State private var showAddTransaction = false
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var dataStore: DataStore { appViewModel.dataStore }
     /// Static, not an instance stored on the view: a class instance in a
@@ -123,10 +124,14 @@ struct HomeTabView: View {
             // stay pinned under the title (Vladimir, 2026-11-29). An overlay,
             // not a safe-area inset: the content must not jump when it shows.
             .scrollIndicators(.hidden)
+            // The large coloured sums of the month card showed through the
+            // collapsed glass header (UX audit, 2026-11-29): iOS 26's hard
+            // scroll edge keeps the title bar legible.
+            .akifiHardScrollEdge(.top)
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 HomePinnedAccountBar.isPinned(offset: geometry.contentOffset.y + geometry.contentInsets.top)
             } action: { _, pinned in
-                withAnimation(.snappy(duration: 0.3)) { showsPinnedAccount = pinned }
+                withAkifiMotion(.reveal, reduceMotion: reduceMotion) { showsPinnedAccount = pinned }
             }
             .overlay(alignment: .top) {
                 if showsPinnedAccount, !isNewUser, let account = selectedAccount {
@@ -136,7 +141,8 @@ struct HomeTabView: View {
                     }
                     .padding(.horizontal)
                     .padding(.top, 6)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    // Slides down from the bar; fades with Reduce Motion.
+                    .akifiTransition(from: .top)
                 }
             }
             .background(Color(.systemGroupedBackground))
@@ -156,7 +162,7 @@ struct HomeTabView: View {
                 guard phase == .active else { return }
                 Task { await dataStore.accountMembership.refresh(viewerId: dataStore.profile?.id) }
             }
-            .animation(.easeOut(duration: 0.4), value: isNewUser)
+            .akifiAnimation(.fade, value: isNewUser)
             .navigationTitle(String(localized: "tab.home"))
             .navigationBarTitleDisplayMode(.large)
             .toolbar {

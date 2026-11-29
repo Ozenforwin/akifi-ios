@@ -6,6 +6,7 @@ struct InsightCardsView: View {
     /// Persistent set of insight IDs the user has dismissed.
     /// Stored as a newline-separated string so it survives relaunches.
     @AppStorage("dismissedInsights") private var dismissedRaw = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var dismissedSet: Set<String> {
         Set(dismissedRaw.split(separator: "\n").map(String.init))
@@ -87,9 +88,11 @@ struct InsightCardsView: View {
                     InsightCardView(insight: insight, onDismiss: {
                         dismiss(insight)
                     })
-                    .transition(.asymmetric(
+                    // Leaves the way the swipe sends it — to the left (it used
+                    // to fly right after a swipe left); fades with Reduce Motion.
+                    .transition(reduceMotion ? .opacity : .asymmetric(
                         insertion: .opacity,
-                        removal: .move(edge: .trailing).combined(with: .opacity)
+                        removal: .move(edge: .leading).combined(with: .opacity)
                     ))
                 }
 
@@ -112,7 +115,7 @@ struct InsightCardsView: View {
 
     private func expandToggle(title: String, systemImage: String, action: @escaping () -> Void) -> some View {
         Button {
-            withAnimation(.easeInOut(duration: 0.25)) { action() }
+            withAkifiMotion(.reveal, reduceMotion: reduceMotion) { action() }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: systemImage)
@@ -173,17 +176,107 @@ struct InsightCardsView: View {
     }
 }
 
+/// How an insight card is coloured — display only, the engine's kinds stay
+/// as they are. Pure, unit-tested.
+///
+/// UX audit, 2026-11-29: «Крупная трата: Shopping — 12 % месячных расходов»
+/// is a plain fact, yet it came on an alarm-red card. Red stays for what
+/// went over (a month dearer than the last); budget and subscription
+/// warnings keep amber, good news green, facts are neutral.
+enum InsightTone: Equatable {
+    case positive
+    case caution
+    case alarm
+    case info
+
+    static func of(_ kind: InsightEngine.Kind) -> InsightTone {
+        switch kind {
+        case .expensesTrendDown, .savingsMilestone: .positive
+        case .monthMoreExpensive: .alarm
+        case .bigSingleExpense: .info
+        case .expensesTrendUp, .budgetWarning, .subscriptionApproaching,
+             .noTransactionsRecent, .topCategoryHeavy, .subscriptionsEatBudget: .caution
+        }
+    }
+
+    /// The icon tile and the sparkle.
+    var color: Color {
+        switch self {
+        case .positive: Color.income
+        case .caution: Color.warning
+        case .alarm: Color.expense
+        case .info: Color.accent
+        }
+    }
+
+    /// The wash over the whole card; a fact gets the plain card.
+    var cardTint: Color? { self == .info ? nil : color }
+}
+
 struct InsightCardView: View {
     let insight: InsightEngine.Insight
     var onDismiss: (() -> Void)? = nil
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var dragOffset: CGFloat = 0
     @ScaledMetric(relativeTo: .body) private var iconTileSize: CGFloat = 36
+
+    /// Accessibility sizes: the tile and ✕ on a row above the text, which
+    /// gets the card's whole width (at AX3 the title broke mid-word).
+    private var isAccessibilitySize: Bool { dynamicTypeSize.isAccessibilitySize }
 
     private let dismissThreshold: CGFloat = 100
 
     private var swipeProgress: CGFloat {
         min(1.0, abs(dragOffset) / dismissThreshold)
+    }
+
+    private var tone: InsightTone { .of(insight.kind) }
+
+    private var emojiTile: some View {
+        Text(insight.emoji)
+            .font(.title3)
+            .frame(width: isAccessibilitySize ? min(iconTileSize, 56) : iconTileSize,
+                   height: isAccessibilitySize ? min(iconTileSize, 56) : iconTileSize)
+            .background(tone.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .accessibilityHidden(true)
+    }
+
+    private var texts: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(insight.title)
+                    .font(.subheadline.weight(.semibold))
+                Image(systemName: "sparkles")
+                    .font(.caption2)
+                    .foregroundStyle(tone.color)
+                    .accessibilityHidden(true)
+            }
+            Text(insight.subtitle)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(isAccessibilitySize ? nil : 2)
+        }
+    }
+
+    @ViewBuilder
+    private var dismissButton: some View {
+        if let onDismiss {
+            Button {
+                HapticManager.light()
+                withAkifiMotion(.commit, reduceMotion: reduceMotion) { onDismiss() }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .padding(.trailing, -8)
+            .buttonStyle(.plain)
+            .accessibilityLabel(String(localized: "insights.dismiss"))
+        }
     }
 
     var body: some View {
@@ -205,85 +298,58 @@ struct InsightCardView: View {
                 )
                 .opacity(dragOffset < 0 ? 1 : 0)
 
-            // A plain content card; the insight's kind colour (warning,
-            // positive, …) tints only the icon tile and the sparkle — no
-            // tinted fill, no gradient border.
-            HStack(spacing: 12) {
-                Text(insight.emoji)
-                    .font(.title3)
-                    .frame(width: iconTileSize, height: iconTileSize)
-                    .background(insight.kind.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
-                        Text(insight.title)
-                            .font(.subheadline.weight(.semibold))
-                        Image(systemName: "sparkles")
-                            .font(.caption2)
-                            .foregroundStyle(insight.kind.color)
-                            .accessibilityHidden(true)
+            // A content card washed in the tone's colour, which also marks
+            // the icon tile and the sparkle; a plain fact stays neutral.
+            Group {
+                if isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 12) {
+                            emojiTile
+                            Spacer(minLength: 0)
+                            dismissButton
+                        }
+                        texts
                     }
-                    Text(insight.subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
-
-                Spacer(minLength: 0)
-
-                // A visible way out (the swipe stays).
-                if let onDismiss {
-                    Button {
-                        HapticManager.light()
-                        withAnimation(.easeOut(duration: 0.2)) { onDismiss() }
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                            .frame(width: 32, height: 44)
-                            .contentShape(Rectangle())
+                } else {
+                    HStack(spacing: 12) {
+                        emojiTile
+                        texts
+                        Spacer(minLength: 0)
+                        // A visible way out (the swipe stays).
+                        dismissButton
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(String(localized: "insights.dismiss"))
                 }
             }
-            // The kind's colour washes the whole card (a warning reads as
-            // one before its text does).
-            .akifiCard(tint: insight.kind.color)
+            // The tone's colour washes the whole card (a warning reads as
+            // one before its text does); a plain fact stays neutral.
+            .akifiCard(tint: tone.cardTint)
             .offset(x: dragOffset)
         }
         .opacity(1.0 - min(abs(dragOffset) / 400.0, 0.4))
         // UIKit-backed pan recogniser: only starts on predominantly-horizontal
-        // drags and cooperates with the outer ScrollView's vertical pan via
-        // `shouldRecognizeSimultaneouslyWith`. This is the only reliable way
-        // to get swipe-to-dismiss inside a vertical scroller in SwiftUI.
-        .overlay(
-            HorizontalSwipeGesture(
-                onChanged: { dx in
-                    dragOffset = min(0, dx)
-                },
-                onEnded: { dx in
-                    if -dx > dismissThreshold {
-                        withAnimation(.easeOut(duration: 0.2)) {
-                            dragOffset = -500
-                        }
-                        HapticManager.light()
-                        onDismiss?()
-                    } else {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                            dragOffset = 0
-                        }
-                    }
+        // drags and cooperates with the outer ScrollView's vertical pan.
+        // Attached as a gesture, not laid over the card as a UIKit view: the
+        // overlay swallowed the taps on ✕ (UX audit, 2026-11-29).
+        .gesture(HorizontalPanGesture(isEnabled: onDismiss != nil) { dx in
+            dragOffset = min(0, dx)
+        } onEnded: { end in
+            if !end.cancelled, -end.translation > dismissThreshold {
+                HapticManager.light()
+                // The card carries on to the left and leaves the list in
+                // one movement (its removal slides left too).
+                withAkifiMotion(.commit, reduceMotion: reduceMotion) {
+                    dragOffset = -500
+                    onDismiss?()
                 }
-            )
-            .allowsHitTesting(true)
-        )
+            } else {
+                withAkifiMotion(.settle, reduceMotion: reduceMotion) { dragOffset = 0 }
+            }
+        })
         .contextMenu {
             if let onDismiss {
                 Button(role: .destructive) {
                     HapticManager.light()
-                    onDismiss()
+                    withAkifiMotion(.commit, reduceMotion: reduceMotion) { onDismiss() }
                 } label: {
                     Label(String(localized: "insights.dismiss"), systemImage: "xmark.circle")
                 }

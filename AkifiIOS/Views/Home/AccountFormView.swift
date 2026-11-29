@@ -28,11 +28,25 @@ struct AccountFormView: View {
     @State private var cardTexture: String?
     /// What `prefill()` loaded — unchanged on save → not sent.
     @State private var prefilledAppearance = AccountRepository.CardAppearance()
+    /// The form as it opened — anything different asks before it is thrown
+    /// away (UX audit, 2026-11-29: a swipe down lost every edit).
+    @State private var initialSnapshot: Snapshot?
+    @State private var showDiscardConfirmation = false
+    /// The balance field shows its digits grouped («412 350») until it is
+    /// being edited.
+    @FocusState private var isBalanceFocused: Bool
 
     private let accountRepo = AccountRepository()
 
     private let icons = ["💳", "🏦", "💰", "👛", "💵", "🪙", "💎", "🏠", "🚗", "✈️", "🎓", "📱"]
-    private let colors = ["#4ADE80", "#60A5FA", "#F472B6", "#FBBF24", "#A78BFA", "#FB923C", "#F87171", "#34D399", "#38BDF8", "#C084FC"]
+    /// The colours with their names (VoiceOver reads the name).
+    static let palette: [(hex: String, nameKey: String)] = [
+        ("#4ADE80", "account.color.green"), ("#60A5FA", "account.color.blue"),
+        ("#F472B6", "account.color.pink"), ("#FBBF24", "account.color.yellow"),
+        ("#A78BFA", "account.color.violet"), ("#FB923C", "account.color.orange"),
+        ("#F87171", "account.color.red"), ("#34D399", "account.color.emerald"),
+        ("#38BDF8", "account.color.sky"), ("#C084FC", "account.color.lilac"),
+    ]
 
     private var isEditing: Bool { editingAccount != nil }
 
@@ -55,7 +69,7 @@ struct AccountFormView: View {
                         .accessibilityValue(Text(verbatim: draftAccount.name))
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
-                        .animation(.easeInOut(duration: 0.2), value: draftAccount.color)
+                        .akifiAnimation(.fade, value: draftAccount.color)
                 }
 
                 Section(String(localized: "common.name")) {
@@ -64,8 +78,10 @@ struct AccountFormView: View {
 
                 Section {
                     HStack {
-                        TextField("0", text: $initialBalanceText)
+                        TextField("0", text: balanceFieldText)
                             .keyboardType(.decimalPad)
+                            .focused($isBalanceFocused)
+                            .monospacedDigit()
                         Text(selectedCurrency.symbol)
                             .foregroundStyle(.secondary)
                     }
@@ -127,40 +143,20 @@ struct AccountFormView: View {
                     }
                 }
 
+                // Buttons, not tap gestures (UX audit, 2026-11-29): VoiceOver
+                // can pick an icon or a colour, and hears which one is chosen.
                 Section(String(localized: "categories.icon")) {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
                         ForEach(icons, id: \.self) { icon in
-                            Text(icon)
-                                .font(.title)
-                                .frame(width: 48, height: 48)
-                                .background(selectedIcon == icon ? Color(hex: selectedColor).opacity(0.3) : .clear)
-                                .clipShape(Circle())
-                                .overlay { Circle().stroke(selectedIcon == icon ? Color(hex: selectedColor) : .clear, lineWidth: 2) }
-                                .onTapGesture {
-                                    if selectedIcon != icon { HapticManager.selection() }
-                                    selectedIcon = icon
-                                }
+                            iconButton(icon)
                         }
                     }
                 }
 
                 Section(String(localized: "categories.color")) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 12) {
-                        ForEach(colors, id: \.self) { color in
-                            Circle()
-                                .fill(Color(hex: color))
-                                .frame(width: 36, height: 36)
-                                .overlay {
-                                    if selectedColor == color {
-                                        Image(systemName: "checkmark")
-                                            .font(.caption.bold())
-                                            .foregroundStyle(.white)
-                                    }
-                                }
-                                .onTapGesture {
-                                    if selectedColor != color { HapticManager.selection() }
-                                    selectedColor = color
-                                }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 8) {
+                        ForEach(Self.palette, id: \.hex) { color in
+                            colorButton(hex: color.hex, name: String(localized: String.LocalizationValue(color.nameKey)))
                         }
                     }
                 }
@@ -249,11 +245,30 @@ struct AccountFormView: View {
                 }
             }
             .accountCoverFlow(coverFlow, account: editingAccount)
-            .navigationTitle(isEditing ? String(localized: "account.edit") : String(localized: "account.new"))
+            // «Изменить счёт»: «Редактировать счёт» was cut to «Редактирова…»
+            // between the two toolbar buttons.
+            .navigationTitle(isEditing ? String(localized: "account.editTitle") : String(localized: "account.new"))
             .navigationBarTitleDisplayMode(.inline)
+            // Edits are not lost to a swipe down: it is off while there are
+            // any, and «Отмена» asks first.
+            .interactiveDismissDisabled(isDirty)
+            .confirmationDialog(
+                String(localized: "account.discard.title"),
+                isPresented: $showDiscardConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button(String(localized: "account.discard.confirm"), role: .destructive) { dismiss() }
+                Button(String(localized: "account.discard.keep"), role: .cancel) { }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "common.cancel")) { dismiss() }
+                    Button(String(localized: "common.cancel")) {
+                        if isDirty {
+                            showDiscardConfirmation = true
+                        } else {
+                            dismiss()
+                        }
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(isEditing ? String(localized: "common.save") : String(localized: "common.create")) {
@@ -262,8 +277,120 @@ struct AccountFormView: View {
                     .disabled(name.isEmpty || isSaving)
                 }
             }
-            .onAppear { prefill() }
+            .onAppear {
+                guard initialSnapshot == nil else { return }
+                prefill()
+                initialSnapshot = currentSnapshot
+            }
         }
+    }
+
+    // MARK: - Icon and colour choices
+
+    private func iconButton(_ icon: String) -> some View {
+        let isSelected = selectedIcon == icon
+        return Button {
+            if !isSelected { HapticManager.selection() }
+            selectedIcon = icon
+        } label: {
+            Text(icon)
+                .font(.title)
+                .frame(width: 48, height: 48)
+                .background(isSelected ? Color(hex: selectedColor).opacity(0.3) : .clear)
+                .clipShape(Circle())
+                .overlay { Circle().stroke(isSelected ? Color(hex: selectedColor) : .clear, lineWidth: 2) }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// A 36 pt swatch in a 44 pt target, named for VoiceOver.
+    private func colorButton(hex: String, name: String) -> some View {
+        let isSelected = selectedColor == hex
+        return Button {
+            if !isSelected { HapticManager.selection() }
+            selectedColor = hex
+        } label: {
+            Circle()
+                .fill(Color(hex: hex))
+                .frame(width: 36, height: 36)
+                .overlay {
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            .font(.caption.bold())
+                            .foregroundStyle(.white)
+                    }
+                }
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    // MARK: - Balance field
+
+    /// Raw while typing; «412 350» otherwise.
+    private var balanceFieldText: Binding<String> {
+        Binding(
+            get: { isBalanceFocused ? initialBalanceText : Self.groupedBalanceText(initialBalanceText) },
+            set: { newValue in
+                // Only typing writes; the grouped form is display only.
+                guard isBalanceFocused else { return }
+                initialBalanceText = newValue
+            }
+        )
+    }
+
+    /// «412350» → «412 350», «640.55» → «640,55» (the locale's separators,
+    /// the fraction digits as typed). Anything that is not a plain number
+    /// comes back unchanged. Display only: the field's text — what is
+    /// saved — stays the raw digits.
+    static func groupedBalanceText(_ raw: String, locale: Locale = .current) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespaces)
+        guard trimmed.wholeMatch(of: /-?\d+([.,]\d{0,2})?/) != nil else { return raw }
+        let normalized = trimmed.replacingOccurrences(of: ",", with: ".")
+        guard let value = Decimal(string: normalized, locale: Locale(identifier: "en_US_POSIX")) else { return raw }
+        let fractionDigits = normalized.split(separator: ".", omittingEmptySubsequences: false).dropFirst().first?.count ?? 0
+        let formatter = NumberFormatter()
+        formatter.locale = locale
+        formatter.numberStyle = .decimal
+        formatter.usesGroupingSeparator = true
+        formatter.minimumFractionDigits = fractionDigits
+        formatter.maximumFractionDigits = fractionDigits
+        return formatter.string(from: value as NSDecimalNumber) ?? raw
+    }
+
+    // MARK: - Unsaved changes
+
+    /// What the user can change in the form (the cover applies at once and
+    /// is not part of it).
+    struct Snapshot: Equatable {
+        var name: String
+        var icon: String
+        var color: String
+        var currency: String
+        var balanceText: String
+        var tint: Int
+        var texture: String?
+    }
+
+    private var currentSnapshot: Snapshot {
+        Snapshot(
+            name: name, icon: selectedIcon, color: selectedColor, currency: selectedCurrency.code,
+            balanceText: initialBalanceText, tint: Int(cardTint.rounded()), texture: cardTexture
+        )
+    }
+
+    private var isDirty: Bool { Self.hasUnsavedChanges(initial: initialSnapshot, current: currentSnapshot) }
+
+    /// Unsaved edits: anything differs from how the form opened (nothing
+    /// before it has opened). Pure, unit-tested.
+    static func hasUnsavedChanges(initial: Snapshot?, current: Snapshot) -> Bool {
+        guard let initial else { return false }
+        return initial != current
     }
 
     // MARK: - Card appearance

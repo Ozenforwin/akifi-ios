@@ -125,11 +125,15 @@ struct MonthFlowCard: View {
     /// 0…1: how much of the bar is revealed.
     @State private var fill: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Accessibility sizes: income over expense, each the card's full width
+    /// (side by side at AX3 the labels broke mid-word — «До-ходы» — and the
+    /// sums were cut).
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private func playFill() {
         guard !reduceMotion else { fill = 1; return }
         fill = 0
-        withAnimation(.spring(response: 0.75, dampingFraction: 0.82).delay(0.08)) { fill = 1 }
+        withAnimation(AkifiMotion.reveal.animation(reduceMotion: reduceMotion).delay(0.08)) { fill = 1 }
     }
 
     /// Income's share of the month's turnover; nil for an empty month.
@@ -149,7 +153,7 @@ struct MonthFlowCard: View {
                     Text(verbatim: netText)
                         .font(.subheadline.weight(.semibold))
                         .monospacedDigit()
-                        .foregroundStyle(netIsNegative ? Color.expense : Color.income)
+                        .foregroundStyle(AmountTone.color(for: netText, meaning: netIsNegative ? Color.expense : Color.income))
                         .contentTransition(.numericText())
                 }
             }
@@ -169,7 +173,7 @@ struct MonthFlowCard: View {
                         Capsule().fill(Color(.tertiarySystemFill))
                     }
                 }
-                .animation(.snappy, value: incomeShare)
+                .akifiAnimation(.settle, value: incomeShare)
                 // The colours sweep in over a grey track.
                 .mask(alignment: .leading) {
                     Capsule().frame(width: max(geo.size.width * fill, 0))
@@ -181,17 +185,24 @@ struct MonthFlowCard: View {
             .onAppear { playFill() }
             .onChange(of: scope) { playFill() }
 
-            HStack(alignment: .top, spacing: 12) {
-                column(String(localized: "common.incomes"), incomeText, icon: "arrow.up.right", color: .income, alignment: .leading)
-                Spacer(minLength: 8)
-                column(String(localized: "common.expenses"), expenseText, icon: "arrow.down.left", color: .expense, alignment: .trailing)
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    column(String(localized: "common.incomes"), incomeText, icon: "arrow.up.right", color: .income, alignment: .leading)
+                    column(String(localized: "common.expenses"), expenseText, icon: "arrow.down.left", color: .expense, alignment: .leading)
+                }
+            } else {
+                HStack(alignment: .top, spacing: 12) {
+                    column(String(localized: "common.incomes"), incomeText, icon: "arrow.up.right", color: .income, alignment: .leading)
+                    Spacer(minLength: 8)
+                    column(String(localized: "common.expenses"), expenseText, icon: "arrow.down.left", color: .expense, alignment: .trailing)
+                }
             }
         }
         .akifiCard()
         // The sums roll to the new account's numbers.
-        .animation(.snappy(duration: 0.45), value: incomeText)
-        .animation(.snappy(duration: 0.45), value: expenseText)
-        .animation(.snappy(duration: 0.45), value: netText)
+        .akifiAnimation(.settle, value: incomeText)
+        .akifiAnimation(.settle, value: expenseText)
+        .akifiAnimation(.settle, value: netText)
         .accessibilityElement(children: .combine)
     }
 
@@ -204,7 +215,8 @@ struct MonthFlowCard: View {
             Text(verbatim: amount)
                 .font(.title3.weight(.semibold))
                 .monospacedDigit()
-                .foregroundStyle(color)
+                // «0 ₽» is neither income nor expense: neutral.
+                .foregroundStyle(AmountTone.color(for: amount, meaning: color))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .contentTransition(.numericText())
@@ -217,6 +229,7 @@ struct MonthFlowCard: View {
 /// A tap goes back to the top.
 struct HomePinnedAccountBar: View {
     @Environment(AppViewModel.self) private var appViewModel
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let account: Account
     var onTap: () -> Void
 
@@ -239,12 +252,16 @@ struct HomePinnedAccountBar: View {
                     Text(account.name)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
-                    if !hidden {
+                    // The month's sums need room the capped bar doesn't
+                    // have at accessibility sizes (they read «+150 0…»).
+                    if !hidden, !dynamicTypeSize.isAccessibilitySize {
+                        let income = CurrencyManager.signed(cm.formatTotal(flow.income.displayAmount), prefix: "+")
+                        let expense = CurrencyManager.signed(cm.formatTotal(flow.expense.displayAmount), prefix: "-")
                         HStack(spacing: 8) {
-                            Text(verbatim: CurrencyManager.signed(cm.formatTotal(flow.income.displayAmount), prefix: "+"))
-                                .foregroundStyle(Color.income)
-                            Text(verbatim: CurrencyManager.signed(cm.formatTotal(flow.expense.displayAmount), prefix: "-"))
-                                .foregroundStyle(Color.expense)
+                            Text(verbatim: income)
+                                .foregroundStyle(AmountTone.color(for: income, meaning: Color.income))
+                            Text(verbatim: expense)
+                                .foregroundStyle(AmountTone.color(for: expense, meaning: Color.expense))
                         }
                         .font(.caption)
                         .monospacedDigit()
@@ -265,6 +282,9 @@ struct HomePinnedAccountBar: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        // Chrome under the title, like the bars: it stops growing at the
+        // largest standard size (at AX3 it read «Cha… 14…»).
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityElement(children: .combine)
         .accessibilityHint(String(localized: "home.pinned.hint"))
     }

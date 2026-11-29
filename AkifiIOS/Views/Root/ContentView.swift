@@ -246,11 +246,19 @@ struct MainTabView: View {
                 .zIndex(4)
             }
 
-            // Top banners (non-modal, below overlays): offline state, data
-            // problems (Y7) and the subscription auto-match undo. Small glass
-            // capsules, stacked, never overlapping.
-            topBanners
-                .zIndex(2)
+            // Banners (non-modal, below overlays): offline state, data
+            // problems (Y7), the subscription auto-match undo and the quick
+            // entry toast. Small glass capsules, stacked, never overlapping —
+            // just above the «+», so they never cover a title or a toolbar
+            // (UX audit, 2026-11-29: «Не всё обновилось…» lay over «Главная»).
+            // The keyboard's safe area stays: with it up they ride above it.
+            GeometryReader { root in
+                banners
+                    .padding(.bottom, bannerBottomInset(rootFrame: root.frame(in: .global)))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            }
+            .ignoresSafeArea(.container, edges: .bottom)
+            .zIndex(2)
 
             if showTourIntro {
                 tourIntro
@@ -480,17 +488,65 @@ struct MainTabView: View {
         )
     }
 
-    // MARK: - Top banners
+    // MARK: - Banners
+
+    /// Bottom of the banner stack: just above the «+» (above where it
+    /// would be on the Assistant tab — over the composer), or a little
+    /// above the keyboard while one is up.
+    private func bannerBottomInset(rootFrame: CGRect) -> CGFloat {
+        AkifiChrome.bannerBottomInset(
+            buttonBottomInset: isKeyboardVisible ? nil : addButtonBottomInset(rootFrame: rootFrame),
+            buttonSize: FABView.mainButtonSize
+        )
+    }
 
     @ViewBuilder
-    private var topBanners: some View {
+    private var banners: some View {
         let isOffline = !NetworkMonitor.shared.isConnected
         let dataIssue = appViewModel.dataStore.issue
         let match = appViewModel.dataStore.pendingAutoMatch
         let saved = quickEntry.toast
-        if isOffline || dataIssue != nil || match != nil || saved != nil {
-            VStack(spacing: 8) {
-                if let saved {
+        // Always there (empty: no size), so the first banner's arrival
+        // animates too — the animations sit on a view that stays.
+        VStack(spacing: 8) {
+            if isOffline {
+                OfflineBanner(pendingCount: appViewModel.dataStore.offlineQueue.pendingCount)
+                    .akifiTransition(from: .bottom)
+            }
+            if let dataIssue {
+                DataIssueBanner(
+                    issue: dataIssue,
+                    onRetry: {
+                        let dataStore = appViewModel.dataStore
+                        switch dataIssue.kind {
+                        case .load: return { Task { await dataStore.loadAll() } }
+                        case .unsynced: return { Task { await dataStore.retryUnsyncedOperations() } }
+                        case .mutation: return nil
+                        }
+                    }(),
+                    onDismiss: { appViewModel.dataStore.dismissIssue() }
+                )
+                .id(dataIssue.id)
+                .akifiTransition(from: .bottom)
+            }
+            if let match {
+                SubscriptionMatchBanner(
+                    match: match,
+                    onUndo: {
+                        Task { await appViewModel.dataStore.undoAutoMatch() }
+                    },
+                    onDismiss: {
+                        appViewModel.dataStore.clearPendingAutoMatch(id: match.id)
+                    }
+                )
+                .id(match.id)
+                .akifiTransition(from: .bottom)
+            }
+            // The quick-entry toast lowest, next to the «+» it came from.
+            // Wrapped, so the slide is the stack's (from below), not the
+            // toast's own.
+            if let saved {
+                VStack {
                     QuickEntrySavedToast(
                         saved: saved,
                         onUndo: {
@@ -499,50 +555,15 @@ struct MainTabView: View {
                         },
                         onDismiss: { quickEntry.dismissToast(id: saved.id) }
                     )
-                    .id(saved.id)
                 }
-                if isOffline {
-                    OfflineBanner(pendingCount: appViewModel.dataStore.offlineQueue.pendingCount)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                }
-                if let dataIssue {
-                    DataIssueBanner(
-                        issue: dataIssue,
-                        onRetry: {
-                            let dataStore = appViewModel.dataStore
-                            switch dataIssue.kind {
-                            case .load: return { Task { await dataStore.loadAll() } }
-                            case .unsynced: return { Task { await dataStore.retryUnsyncedOperations() } }
-                            case .mutation: return nil
-                            }
-                        }(),
-                        onDismiss: { appViewModel.dataStore.dismissIssue() }
-                    )
-                    .id(dataIssue.id)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                }
-                if let match {
-                    SubscriptionMatchBanner(
-                        match: match,
-                        onUndo: {
-                            Task { await appViewModel.dataStore.undoAutoMatch() }
-                        },
-                        onDismiss: {
-                            appViewModel.dataStore.clearPendingAutoMatch(id: match.id)
-                        }
-                    )
-                    .id(match.id)
-                }
-                Spacer()
+                .id(saved.id)
+                .akifiTransition(from: .bottom)
             }
-            // Below the navigation bar's control row: a banner must never
-            // cover the toolbar buttons (profile, currency, filters).
-            .padding(.top, AkifiChrome.bannerTopInset)
-            .animation(.easeInOut(duration: 0.25), value: match)
-            .animation(.easeInOut(duration: 0.25), value: saved)
-            .animation(.easeInOut(duration: 0.25), value: dataIssue)
-            .animation(.easeInOut, value: isOffline)
         }
+        .akifiAnimation(.reveal, value: match)
+        .akifiAnimation(.reveal, value: saved)
+        .akifiAnimation(.reveal, value: dataIssue)
+        .akifiAnimation(.reveal, value: isOffline)
     }
 
     // MARK: - Actions

@@ -13,6 +13,7 @@
 		00B1E91673A614C185F581C1 /* PortfolioDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4195AEAB432FB6E58C1AC129 /* PortfolioDashboardView.swift */; };
 		028543D9E00C20F9F5182F7D /* ChallengeProgressEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA6DFEEE8D7227448497DDFC /* ChallengeProgressEngine.swift */; };
 		02EA7206C2463E795C1706A0 /* QuickEntryIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6553F5DAA87B17842AE337A /* QuickEntryIntents.swift */; };
+		03334624A24072C6901FB679 /* AccountAvailableToday.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56A392C767447B0E462BDBF9 /* AccountAvailableToday.swift */; };
 		0345570121348BC01B535E8F /* SavingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F136560E724B698AAFBBF9A /* SavingsViewModel.swift */; };
 		037F74E16EED11EBA74137A0 /* AccountCoverFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0634A7DF47E575ADDA2FD53 /* AccountCoverFlowTests.swift */; };
 		03AE2F2D28E362CDBD3F8A80 /* SharedSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D532321AAF411E4966F3DFF /* SharedSnapshotStore.swift */; };
@@ -81,6 +82,7 @@
 		2352BEDF92FD34BB5AE4B7A2 /* NetWorthViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A1D54EB55EB0F852C79B23E /* NetWorthViewModel.swift */; };
 		235459051E6A483CA586161B /* DataStoreLoading.swift in Sources */ = {isa = PBXBuildFile; fileRef = D238444C6A3AD2F2B00077C1 /* DataStoreLoading.swift */; };
 		2365B1E791A0E9CF11D16E87 /* DepositContributionRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = B36A5AF8401D69D7641CDAAB /* DepositContributionRepository.swift */; };
+		240E74E4BAED42673F394192 /* HomeCardsAndMotionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA39FF56024993CEAB05A74 /* HomeCardsAndMotionTests.swift */; };
 		245963B835F5EF841894F000 /* QuickEntryFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0B0B68B01596972EC915CB /* QuickEntryFixtures.swift */; };
 		24AC6FFD81D2D8F662D005C0 /* DerivedDataCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C8523CF1003941DDDCD746F /* DerivedDataCache.swift */; };
 		24DD3ABB6ED5C17A6881B75C /* JournalPhotoViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02FC0E5C5BCB68145AA9F62B /* JournalPhotoViewer.swift */; };
@@ -237,6 +239,7 @@
 		71CA2F5DD3B83EAF8D03DE55 /* FIREProjectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B100671DEFA1BB219EE226E /* FIREProjectorTests.swift */; };
 		725FBEB673715D69A1E5ADD2 /* TransactionFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AF8EE63CEF3E3AC9EA19D10 /* TransactionFormView.swift */; };
 		752433A42494D2CD41CA1D27 /* TransactionDayGrouping.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6633B27B4F20DFC65872DEDD /* TransactionDayGrouping.swift */; };
+		7538603969712AC3FB9F67DA /* AmountTone.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E9D0B0085AF87F98B7F5AFA /* AmountTone.swift */; };
 		7746F84A7DDCC74B98F3DB1E /* AkifiWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D8E2ABC33018E55DDC64961 /* AkifiWidget.swift */; };
 		7754A82C7D65813E847EC063 /* AccountCoverStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04F8C17DB5AE045F28A863F8 /* AccountCoverStoreTests.swift */; };
 		77AC442125862429C497E531 /* SnapshotEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBEF2406001DE5A935AD314B /* SnapshotEntry.swift */; };
@@ -469,6 +472,7 @@
 		EA9BA674478771B64B3E7CDA /* TutorialView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBDDFE8F03F43A6881B188EE /* TutorialView.swift */; };
 		EABF9430D7D93E4004AD3770 /* Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = F548FDEE64F06C210D42CBDA /* Profile.swift */; };
 		EB0FB8AD7F18907F030A6AB8 /* ActiveCurrencyPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0486BF93797DCCFBF5882C2A /* ActiveCurrencyPicker.swift */; };
+		EB877A05FA20DE66122FB6AA /* AkifiMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F46FBD95B78D3280B15FADD /* AkifiMotion.swift */; };
 		EB951E3BD36BAB55FBE57468 /* ShareConversationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E59DC81DB3B2EDB1356AD8F /* ShareConversationSheet.swift */; };
 		EBA923FDEBF7B8719FB6B953 /* AccountRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63C07ED176280108B620D58C /* AccountRepository.swift */; };
 		EBCB39ECF003DADD9FDCE904 /* UserAccountDefaultsRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F984590947A492712553196 /* UserAccountDefaultsRepository.swift */; };
@@ -622,6 +626,7 @@
 		2EC32AA8A0B18132980012FA /* AkifiWidgetExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = AkifiWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		2EE410C427EC7280B21ECFE8 /* ExportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportView.swift; sourceTree = "<group>"; };
 		2F44AB10468C45342AFCA1A9 /* InterestCalculatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterestCalculatorTests.swift; sourceTree = "<group>"; };
+		2F46FBD95B78D3280B15FADD /* AkifiMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AkifiMotion.swift; sourceTree = "<group>"; };
 		307E7B894F071E133D716B0F /* DailyLimitProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyLimitProvider.swift; sourceTree = "<group>"; };
 		31AA3877A2A8E8EE321BC019 /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppViewModel.swift; sourceTree = "<group>"; };
 		3259F808C98167F12596768E /* DebtComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebtComponents.swift; sourceTree = "<group>"; };
@@ -645,6 +650,7 @@
 		3E07DA1D8857910DD1CD2E7D /* SubscriptionFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionFormView.swift; sourceTree = "<group>"; };
 		3E75DC6B77C6308D5F85C412 /* InvestmentHoldingFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvestmentHoldingFormView.swift; sourceTree = "<group>"; };
 		3E7F48005E2AB0060F49BA4E /* QuickEntryPredictorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickEntryPredictorTests.swift; sourceTree = "<group>"; };
+		3E9D0B0085AF87F98B7F5AFA /* AmountTone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AmountTone.swift; sourceTree = "<group>"; };
 		3EEBA976854BFFF8A2E80543 /* BudgetHealthSummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetHealthSummaryView.swift; sourceTree = "<group>"; };
 		3F104B9BB35135F40A40F1C3 /* QuickEntryEntities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickEntryEntities.swift; sourceTree = "<group>"; };
 		3F69F936E961B25928FDD8C4 /* S15AssistantLinkPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = S15AssistantLinkPolicyTests.swift; sourceTree = "<group>"; };
@@ -694,6 +700,7 @@
 		5656863DA0BB761890744ECF /* akifi_logo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = akifi_logo.png; sourceTree = "<group>"; };
 		567D5995531EED9D6710C099 /* DepositDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DepositDetailView.swift; sourceTree = "<group>"; };
 		56A15637E167CC2411D19BF7 /* RebalanceHintView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RebalanceHintView.swift; sourceTree = "<group>"; };
+		56A392C767447B0E462BDBF9 /* AccountAvailableToday.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountAvailableToday.swift; sourceTree = "<group>"; };
 		56C8AAD5C285993C54E141A4 /* JournalViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalViewModel.swift; sourceTree = "<group>"; };
 		5843BF36ADEA0472A81EA3AC /* QuickEntryLaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickEntryLaunch.swift; sourceTree = "<group>"; };
 		58DA3537C7226B6FD07F7776 /* UIHarnessQuickEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIHarnessQuickEntry.swift; sourceTree = "<group>"; };
@@ -832,6 +839,7 @@
 		9D3C0355EB751BBDFF729503 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		9D81416DF845627EFBC97F9F /* GlassSweepTransactionsAssistantAuthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassSweepTransactionsAssistantAuthTests.swift; sourceTree = "<group>"; };
 		9DE8D1CB7AD218C241D29AAD /* ShareAccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareAccountView.swift; sourceTree = "<group>"; };
+		9FA39FF56024993CEAB05A74 /* HomeCardsAndMotionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeCardsAndMotionTests.swift; sourceTree = "<group>"; };
 		A01CAF74EBA3295E4D4B8CB3 /* KeyedEncodingContainer+Nullable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KeyedEncodingContainer+Nullable.swift"; sourceTree = "<group>"; };
 		A08EFE33C2EF72AF0E9AD5B5 /* StreakTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreakTracker.swift; sourceTree = "<group>"; };
 		A2564C622783A034FD1403F1 /* SubscriptionDateEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionDateEngineTests.swift; sourceTree = "<group>"; };
@@ -1409,6 +1417,8 @@
 			children = (
 				75D6FF01BADE41749CBA25B7 /* AccountCardColor.swift */,
 				6BB03DE31D513973DD4BF4A1 /* AccountCoverBackdrop.swift */,
+				2F46FBD95B78D3280B15FADD /* AkifiMotion.swift */,
+				3E9D0B0085AF87F98B7F5AFA /* AmountTone.swift */,
 				2283251309FC14663C7274BD /* DonutHit.swift */,
 				5F5228193793179DCFCE29AE /* Glass.swift */,
 			);
@@ -1559,6 +1569,7 @@
 				0B100671DEFA1BB219EE226E /* FIREProjectorTests.swift */,
 				43D9B2D3489763BDB683717F /* GlassSweepHomeAnalyticsBudgetsTests.swift */,
 				9D81416DF845627EFBC97F9F /* GlassSweepTransactionsAssistantAuthTests.swift */,
+				9FA39FF56024993CEAB05A74 /* HomeCardsAndMotionTests.swift */,
 				2F44AB10468C45342AFCA1A9 /* InterestCalculatorTests.swift */,
 				71826AE4565E1435632DCB02 /* KeyboardTapDismissTests.swift */,
 				6FC888D1AF5A413541D3E232 /* LiquidGlassFoundationTests.swift */,
@@ -1796,6 +1807,7 @@
 		DB2554E46BD1ED54965B714C /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				56A392C767447B0E462BDBF9 /* AccountAvailableToday.swift */,
 				D63B3DB0614F3B33EF1E76CA /* AccountMembershipStore.swift */,
 				B08F2857D3E8BBB14DB05136 /* AccountSharingIndex.swift */,
 				996D94DFE32B0A163A431CB4 /* AIConsentStore.swift */,
@@ -2140,6 +2152,7 @@
 				D8A5DB36EC95A58D446B22A5 /* FeatureStreamFixesTests.swift in Sources */,
 				CC1690A1FBEF60D120A866A5 /* GlassSweepHomeAnalyticsBudgetsTests.swift in Sources */,
 				06306A351EAA24C82DAD4EA6 /* GlassSweepTransactionsAssistantAuthTests.swift in Sources */,
+				240E74E4BAED42673F394192 /* HomeCardsAndMotionTests.swift in Sources */,
 				CCCBA83E77B7B80A10B9820F /* InterestCalculatorTests.swift in Sources */,
 				E894114CB9DD63D39F7A66C3 /* KeyboardTapDismissTests.swift in Sources */,
 				4B2D1DACFD28DEEF2123CE8D /* LiquidGlassFoundationTests.swift in Sources */,
@@ -2244,6 +2257,7 @@
 				DF46766C21FC5B46B9335070 /* AISettingsView.swift in Sources */,
 				2BB2291443EA46A40588E63E /* AcceptInviteView.swift in Sources */,
 				E1A7BB737C6BDB410DA975D5 /* Account.swift in Sources */,
+				03334624A24072C6901FB679 /* AccountAvailableToday.swift in Sources */,
 				96C585C3F719700BA40532DA /* AccountCardColor.swift in Sources */,
 				1093E196331C14FF439E48D9 /* AccountCardLook.swift in Sources */,
 				46BB4A88B6171524048E702F /* AccountCarouselView.swift in Sources */,
@@ -2280,7 +2294,9 @@
 				DEB248C77832EDC9BB12515B /* AkiWidgetModel.swift in Sources */,
 				9DC85966AA3946685DD87E73 /* AkiWidgetViews.swift in Sources */,
 				C52AC774F4405C0A1A0752A1 /* AkifiApp.swift in Sources */,
+				EB877A05FA20DE66122FB6AA /* AkifiMotion.swift in Sources */,
 				36A4CA7D49F32A1F1FFF59D2 /* AllAccountsWidgetViews.swift in Sources */,
+				7538603969712AC3FB9F67DA /* AmountTone.swift in Sources */,
 				7A3143046E804BF4A4584BA1 /* AnalyticsService.swift in Sources */,
 				CB1C1B40C1567F2BA436364E /* AnalyticsTabState.swift in Sources */,
 				E45A0B3830B992820C3B6BAF /* AnalyticsTabView.swift in Sources */,

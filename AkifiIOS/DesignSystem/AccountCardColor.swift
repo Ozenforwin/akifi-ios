@@ -257,7 +257,14 @@ extension View {
 /// A short arc of light running round a shape's outline — the «Новый счёт»
 /// card's call to action (Vladimir, 2026-11-29: «добавь анимацию свечения
 /// по кругу, чтобы она шла по обводке»). The one sanctioned animated
-/// gradient (design doc §9); Reduce Motion keeps the plain outline.
+/// gradient (design doc §9).
+///
+/// It redraws a blurred stroke for every frame it runs, so it runs as
+/// little as it can (UX audit, 2026-11-29: it spun at 120 Hz forever on
+/// Home's empty state and whenever the card was in front): at most
+/// 30 frames a second, and only while the card is on screen — not scrolled
+/// out of its scroll view, not on a hidden tab, not with the app in the
+/// background. Reduce Motion: none — the card's static outline stays.
 struct RunningGlowBorder<S: InsettableShape>: View {
     let shape: S
     var color: Color = .accent
@@ -266,36 +273,71 @@ struct RunningGlowBorder<S: InsettableShape>: View {
     var period: Double = 3.2
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    /// In the window (`onAppear` / `onDisappear` — a tab switched away
+    /// disappears) …
+    @State private var isOnScreen = false
+    /// … and inside its scroll view's visible area.
+    @State private var isScrolledIntoView = true
+
+    /// 30 fps: the arc moves ~3.5° a frame on a 3.2 s lap — smooth to the
+    /// eye at a quarter of the 120 Hz work.
+    static var frameInterval: Double { 1.0 / 30 }
+
+    /// Whether the light should be moving now.
+    nonisolated static func runs(reduceMotion: Bool, onScreen: Bool, scrolledIntoView: Bool, sceneActive: Bool) -> Bool {
+        !reduceMotion && onScreen && scrolledIntoView && sceneActive
+    }
+
+    /// Where the arc starts at `time`, degrees.
+    nonisolated static func phase(at time: TimeInterval, period: Double) -> Double {
+        guard period > 0, time.isFinite else { return 0 }
+        return time.truncatingRemainder(dividingBy: period) / period * 360
+    }
+
+    private var runs: Bool {
+        Self.runs(reduceMotion: reduceMotion, onScreen: isOnScreen, scrolledIntoView: isScrolledIntoView, sceneActive: scenePhase == .active)
+    }
 
     var body: some View {
-        if reduceMotion {
-            EmptyView()
-        } else {
-            TimelineView(.animation) { context in
-                let t = context.date.timeIntervalSinceReferenceDate
-                let phase = (t.truncatingRemainder(dividingBy: period)) / period * 360
-                let gradient = AngularGradient(
-                    gradient: Gradient(stops: [
-                        .init(color: color.opacity(0), location: 0),
-                        .init(color: color.opacity(0), location: 0.70),
-                        .init(color: color, location: 0.88),
-                        .init(color: color.opacity(0), location: 1),
-                    ]),
-                    center: .center,
-                    startAngle: .degrees(phase),
-                    endAngle: .degrees(phase + 360)
-                )
-                ZStack {
-                    // A soft halo under a crisp line.
-                    shape.strokeBorder(gradient, lineWidth: lineWidth * 3).blur(radius: 6)
-                    shape.strokeBorder(gradient, lineWidth: lineWidth)
+        Group {
+            if reduceMotion {
+                // The card's own static outline stays (design doc §9).
+                EmptyView()
+            } else {
+                TimelineView(.animation(minimumInterval: Self.frameInterval, paused: !runs)) { context in
+                    arc(phase: Self.phase(at: context.date.timeIntervalSinceReferenceDate, period: period))
                 }
-                // The halo stays inside the card: the carousel clips to a
-                // rectangle and cut the outer half with straight edges.
-                .clipShape(shape)
             }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
         }
+        .onAppear { isOnScreen = true }
+        .onDisappear { isOnScreen = false }
+        .onScrollVisibilityChange(threshold: 0.01) { visible in
+            isScrolledIntoView = visible
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func arc(phase: Double) -> some View {
+        let gradient = AngularGradient(
+            gradient: Gradient(stops: [
+                .init(color: color.opacity(0), location: 0),
+                .init(color: color.opacity(0), location: 0.70),
+                .init(color: color, location: 0.88),
+                .init(color: color.opacity(0), location: 1),
+            ]),
+            center: .center,
+            startAngle: .degrees(phase),
+            endAngle: .degrees(phase + 360)
+        )
+        return ZStack {
+            // A soft halo under a crisp line.
+            shape.strokeBorder(gradient, lineWidth: lineWidth * 3).blur(radius: 6)
+            shape.strokeBorder(gradient, lineWidth: lineWidth)
+        }
+        // The halo stays inside the card: the carousel clips to a
+        // rectangle and cut the outer half with straight edges.
+        .clipShape(shape)
     }
 }

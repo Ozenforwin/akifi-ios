@@ -60,12 +60,12 @@ struct RecentTransactionsView: View {
                 .accessibilityAddTraits(.isHeader)
 
             if transactions.isEmpty {
-                ContentUnavailableView(
-                    String(localized: "home.noTransactions"),
+                // Аки instead of a tray symbol (Vladimir, UX audit 2026-11-29).
+                EmptyStateView(
+                    title: String(localized: "home.noTransactions"),
                     systemImage: "tray",
-                    description: Text(String(localized: "home.addFirstTransaction"))
+                    description: String(localized: "home.addFirstTransaction")
                 )
-                .frame(maxWidth: .infinity)
                 .akifiCard()
             } else {
                 let rows = Array(transactions.prefix(Self.maxRows))

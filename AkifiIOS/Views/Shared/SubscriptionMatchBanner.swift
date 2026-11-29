@@ -60,7 +60,8 @@ struct SubscriptionMatchBanner: View {
             .accessibilityHidden(true)
         }
         .akifiGlassBanner(contentInsets: EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 8))
-        .transition(.move(edge: .top).combined(with: .opacity))
+        // The transition is the banner stack's (`MainTabView`): it knows
+        // where the stack sits and whether to slide or fade.
         // One timer per match (V9). The old `.task` ignored cancellation:
         // when a second match replaced the first, the first banner's
         // cancelled sleep returned at once and its `onDismiss` cleared the

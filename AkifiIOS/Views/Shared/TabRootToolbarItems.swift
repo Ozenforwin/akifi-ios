@@ -106,13 +106,21 @@ struct DisplayCurrencyMenu: View {
                 )
             }
         } label: {
-            Text(verbatim: selected.symbol)
-                .font(.body.weight(.semibold))
-                .monospacedDigit()
-                .frame(minWidth: 28, minHeight: 28)
+            // «₽ ▾»: the chevron says it opens a choice (UX audit,
+            // 2026-11-29: a bare «₽» read as a decoration).
+            HStack(spacing: 3) {
+                Text(verbatim: selected.symbol)
+                    .font(.body.weight(.semibold))
+                    .monospacedDigit()
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+            .frame(minWidth: 28, minHeight: 28)
         }
-        .accessibilityLabel(String(localized: "common.currency"))
+        .accessibilityLabel(String(localized: "settings.displayCurrency"))
         .accessibilityValue(Text(verbatim: selected.code))
+        .accessibilityHint(String(localized: "home.currency.hint"))
         .sheet(isPresented: $showFullPicker, onDismiss: {
             if fullPickerSelection != appViewModel.currencyManager.selectedCurrency {
                 appViewModel.currencyManager.selectedCurrency = fullPickerSelection

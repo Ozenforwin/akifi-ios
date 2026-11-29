@@ -16,6 +16,9 @@ struct AddAccountCard: View {
 
     @ScaledMetric(relativeTo: .title3) private var tileSize: CGFloat = 40
     @ScaledMetric(relativeTo: .body) private var contentMinHeight: CGFloat = 158
+    /// Accessibility text sizes: as tall as the content, like the account
+    /// cards (`AccountCardView`).
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let shape = RoundedRectangle(cornerRadius: CardStyle.Size.regular.cornerRadius, style: .continuous)
 
@@ -30,7 +33,7 @@ struct AddAccountCard: View {
     nonisolated static func showsGlow(peeking: Bool, glows: Bool) -> Bool { !peeking && glows }
 
     var body: some View {
-        BankCardProportionLayout(aspect: AccountCoverCrop.cardAspect) {
+        BankCardProportionLayout(aspect: AccountCoverCrop.cardAspect, keepsProportion: !dynamicTypeSize.isAccessibilitySize) {
             content
                 .padding(CardStyle.Size.regular.defaultPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -99,7 +102,7 @@ struct AddAccountCard: View {
                     .minimumScaleFactor(0.6)
             }
         }
-        .frame(minHeight: contentMinHeight, alignment: .topLeading)
+        .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? nil : contentMinHeight, alignment: .topLeading)
         .opacity(peeking ? 0 : 1)
         .overlay(alignment: .topLeading) {
             if peeking {
