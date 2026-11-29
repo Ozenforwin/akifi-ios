@@ -112,8 +112,12 @@ struct PendingPaymentsView: View {
                 store.remove(payment.id)
                 await appViewModel.dataStore.loadAll()
             }
+            // «Отменить» in the saved toast puts the payment back.
+            .onUndoSave { store.add(payment) }
         }
         .onAppear { store.reload() }
+        // This sheet stays open after «Записать»: the toast shows here.
+        .undoToastHost()
     }
 
     // MARK: Row
@@ -165,7 +169,7 @@ struct PendingPaymentsView: View {
                             Text(String(localized: "payments.record"))
                         }
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, minHeight: Self.actionMinHeight)
                 }
                 .buttonStyle(.akifiPrimary)
                 .disabled(!draft.isReadyToSave || isSaving)
@@ -174,12 +178,13 @@ struct PendingPaymentsView: View {
                     editing = payment
                 } label: {
                     Text(String(localized: "payments.edit"))
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, minHeight: Self.actionMinHeight)
                 }
                 .buttonStyle(.akifiSecondary)
                 .disabled(isSaving)
             }
-            .controlSize(.small)
+            // Full-height targets (they were `.small`, ~28 pt).
+            .controlSize(.regular)
         }
         .padding(.vertical, 4)
     }
@@ -199,27 +204,65 @@ struct PendingPaymentsView: View {
 
     // MARK: Filing
 
+    /// Row height of «Записать» / «Изменить» inside the button's own
+    /// padding: the buttons end up ≥ 44 pt.
+    private static let actionMinHeight: CGFloat = 30
+
+    /// «Записать»: books one payment; «Записано: Кафе 300 ₽ · Отменить».
     private func record(_ payment: PendingPayment, draft: QuickEntryDraft) async {
         guard draft.isReadyToSave else { editing = payment; return }
+        guard let created = await file(payment, draft: draft) else {
+            HapticManager.error()
+            return
+        }
+        HapticManager.success()
+        let context = QuickEntryContext(dataStore: appViewModel.dataStore, currencyManager: appViewModel.currencyManager)
+        UndoToastCenter.shared.showSaved(
+            label: QuickEntrySheetModel.label(for: draft, context: context),
+            transactionIds: [created.id],
+            dataStore: appViewModel.dataStore,
+            onUndo: { store.add(payment) }
+        )
+    }
+
+    /// «Записать все»: one success haptic and one toast for the lot (it
+    /// used to buzz once per payment). «Отменить» takes them all back.
+    private func recordAll(_ items: [PendingPayment], context: QuickEntryContext) async {
+        var filed: [(payment: PendingPayment, id: String)] = []
+        for payment in items {
+            let draft = PendingPaymentPlanner.draft(for: payment, context: context)
+            guard draft.isReadyToSave, let created = await file(payment, draft: draft) else { break }
+            filed.append((payment, created.id))
+        }
+        guard !filed.isEmpty else {
+            HapticManager.error()
+            return
+        }
+        // Some went, then one failed (its error is shown): a warning.
+        if errorMessage == nil { HapticManager.success() } else { HapticManager.warning() }
+        UndoToastCenter.shared.showSaved(
+            text: String(localized: "payments.toast.recorded \(filed.count)"),
+            transactionIds: filed.map(\.id),
+            dataStore: appViewModel.dataStore,
+            onUndo: { for item in filed { store.add(item.payment) } }
+        )
+    }
+
+    /// Writes one payment like quick entry does and takes it out of the
+    /// inbox. Nil (and the error shown) when the save failed.
+    private func file(_ payment: PendingPayment, draft: QuickEntryDraft) async -> Transaction? {
         saving.insert(payment.id)
         defer { saving.remove(payment.id) }
         do {
             let submitter = QuickEntrySubmitter(dataStore: appViewModel.dataStore, currencyManager: appViewModel.currencyManager)
-            _ = try await submitter.submit(draft)
+            let created = try await submitter.submit(draft)
             CardAccountMemory.remember(card: payment.card, accountId: draft.accountId)
-            HapticManager.success()
             withAnimation { store.remove(payment.id) }
             errorMessage = nil
+            return created
         } catch {
-            HapticManager.error()
             errorMessage = FormErrorMessage.text(for: error)
-        }
-    }
-
-    private func recordAll(_ items: [PendingPayment], context: QuickEntryContext) async {
-        for payment in items {
-            await record(payment, draft: PendingPaymentPlanner.draft(for: payment, context: context))
-            if errorMessage != nil { break }
+            return nil
         }
     }
 }

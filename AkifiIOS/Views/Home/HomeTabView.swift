@@ -354,7 +354,7 @@ struct HomeTabView: View {
             .demoBlur(
                 hint: String(localized: "welcome.summaryHint"),
                 buttonTitle: String(localized: "welcome.addTransaction")
-            ) { showAddTransaction = true }
+            ) { QuickEntryInbox.shared.submit(QuickEntryRequest(mode: .expense, source: .addButton)) }
         } else {
             SummaryCardsView(
                 transactions: dataStore.transactions,
@@ -376,15 +376,18 @@ struct HomeTabView: View {
             .demoBlur(
                 hint: String(localized: "welcome.transactionsHint"),
                 buttonTitle: String(localized: "welcome.addTransaction")
-            ) { showAddTransaction = true }
+            ) { QuickEntryInbox.shared.submit(QuickEntryRequest(mode: .expense, source: .addButton)) }
         } else {
+            // A swiped-away row is gone at once; the delete itself waits
+            // for its «Удалено · Отменить» toast.
+            let hidden = UndoToastCenter.shared.hiddenTransactionIds
             RecentTransactionsView(
-                transactions: recentTransactionsForAccount,
+                transactions: hidden.isEmpty ? recentTransactionsForAccount : recentTransactionsForAccount.filter { !hidden.contains($0.id) },
                 categories: dataStore.categories,
                 scopeAccountId: selectedAccount?.id,
                 onEdit: { tx in editingTransaction = tx },
                 onDelete: { tx in
-                    Task { await dataStore.deleteTransaction(tx) }
+                    UndoToastCenter.shared.deleteRow(tx, dataStore: dataStore, currencyManager: appViewModel.currencyManager)
                 }
             )
         }

@@ -50,7 +50,7 @@ struct TransactionsMiniDashboardView: View {
                     AxisGridLine()
                     AxisValueLabel {
                         if let v = value.as(Double.self) {
-                            Text(abbreviate(v))
+                            Text(Self.axisLabel(v))
                                 .font(.caption2)
                         }
                     }
@@ -86,10 +86,10 @@ struct TransactionsMiniDashboardView: View {
         .akifiCard()
     }
 
-    private func abbreviate(_ value: Double) -> String {
-        if value >= 1_000_000 { return "\(Int(value / 1_000_000))M" }
-        if value >= 1_000 { return "\(Int(value / 1_000))k" }
-        return "\(Int(value))"
+    /// «150 тыс.» / «150K» / «150 mil»: the axis in the app's language
+    /// (it said «150k» in every language).
+    static func axisLabel(_ value: Double, locale: Locale = AppLanguage.locale) -> String {
+        value.formatted(.number.notation(.compactName).precision(.significantDigits(1...3)).locale(locale))
     }
 
     /// Last six calendar months (oldest first) of non-transfer income /

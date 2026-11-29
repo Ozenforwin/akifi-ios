@@ -1,6 +1,9 @@
 import SwiftUI
-import UIKit
 
+/// The amount keypad of the forms (transaction, transfer, budget). «OK»
+/// commits the expression («1500+250» → «1 750») and hands the result to
+/// `onComplete` — a form then folds the keypad away. Key haptics go
+/// through `HapticManager` (Settings → «Вибрация»).
 struct CalculatorKeyboardView: View {
     @Bindable var state: CalculatorState
     var onComplete: ((Decimal) -> Void)?
@@ -12,12 +15,12 @@ struct CalculatorKeyboardView: View {
             // Display
             VStack(alignment: .trailing, spacing: 4) {
                 if state.hasExpression {
-                    Text(state.expression)
+                    Text(CalculatorDisplay.grouped(state.expression))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                Text(state.displayValue)
+                Text(CalculatorDisplay.grouped(state.displayValue))
                     .font(.system(.largeTitle, design: .rounded, weight: .medium).monospacedDigit())
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -31,8 +34,8 @@ struct CalculatorKeyboardView: View {
             VStack(spacing: spacing) {
                 // Row 1: C, ⌫, ÷, ×
                 HStack(spacing: spacing) {
-                    calcButton("C", style: .destructive) { state.handleClear() }
-                    calcButton("⌫", style: .action) { state.handleBackspace() }
+                    calcButton("C", style: .destructive, label: String(localized: "calculator.clear")) { state.handleClear() }
+                    calcButton("⌫", style: .action, label: String(localized: "calculator.backspace")) { state.handleBackspace() }
                     calcButton("÷", style: .operator) { state.handleOperator(.divide) }
                     calcButton("×", style: .operator) { state.handleOperator(.multiply) }
                 }
@@ -66,12 +69,7 @@ struct CalculatorKeyboardView: View {
                     calcButton("00", style: .digit) { state.handleDigit("00") }
                     calcButton("0", style: .digit) { state.handleDigit("0") }
                     calcButton(",", style: .digit) { state.handleDecimal() }
-                    calcButton("OK", style: .confirm) {
-                        if let result = state.getResult() {
-                            onComplete?(result)
-                            haptic(.medium)
-                        }
-                    }
+                    calcButton("OK", style: .confirm) { commit() }
                 }
             }
             .padding(.horizontal, 12)
@@ -80,9 +78,19 @@ struct CalculatorKeyboardView: View {
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    private func calcButton(_ title: String, style: CalcButtonStyle, action: @escaping () -> Void) -> some View {
+    /// «OK»: the expression's result becomes the amount. Nothing typed (or
+    /// an expression that doesn't compute, «5÷0») keeps the keypad open.
+    private func commit() {
+        state.handleEquals()
+        guard let result = state.getResult() else { return }
+        onComplete?(result)
+    }
+
+    /// `label`: what VoiceOver says for a symbol key («C», «⌫»).
+    private func calcButton(_ title: String, style: CalcButtonStyle, label: String? = nil, action: @escaping () -> Void) -> some View {
         Button {
-            haptic(style == .equals || style == .confirm ? .medium : .light)
+            // One haptic per key, through the app's switch.
+            HapticManager.play(style == .equals || style == .confirm ? .medium : .light)
             action()
         } label: {
             Text(title)
@@ -96,10 +104,41 @@ struct CalculatorKeyboardView: View {
                 .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(CalcButtonPressStyle())
+        .accessibilityLabel(label.map { Text($0) } ?? Text(verbatim: title))
     }
+}
 
-    private func haptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
-        UIImpactFeedbackGenerator(style: style).impactOccurred()
+/// The keypad folded after «OK»: the amount (in threes) on the keypad's
+/// own plate; a tap opens the keypad again.
+struct FoldedAmountRow: View {
+    let text: String
+    let onEdit: () -> Void
+
+    var body: some View {
+        let amount = CalculatorDisplay.grouped(text)
+        Button(action: onEdit) {
+            HStack(spacing: 12) {
+                Image(systemName: "pencil")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.accent)
+                    .accessibilityHidden(true)
+                Spacer(minLength: 8)
+                Text(amount)
+                    .font(.system(.largeTitle, design: .rounded, weight: .medium).monospacedDigit())
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: "common.amount"))
+        .accessibilityValue(amount)
+        .accessibilityHint(String(localized: "calculator.edit.hint"))
     }
 }
 

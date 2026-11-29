@@ -108,7 +108,8 @@ struct QuickEntrySheet: View {
             isPresented: Binding(get: { largeExpense != nil }, set: { if !$0 { largeExpense = nil } }),
             presenting: largeExpense
         ) { _ in
-            Button(String(localized: "transaction.confirmLargeExpense.confirm"), role: .destructive) {
+            // Not `.destructive`: a red «Сохранить» read as «Удалить».
+            Button(String(localized: "transaction.confirmLargeExpense.confirm")) {
                 Task { await save(confirmed: true) }
             }
             Button(String(localized: "transaction.confirmLargeExpense.cancel"), role: .cancel) {}

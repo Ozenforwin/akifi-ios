@@ -330,6 +330,12 @@ final class QuickEntrySheetModel {
         )
     }
 
+    /// «Перевод»: the transfer form with what the sheet has — the amount,
+    /// the account (now the source), the date, the words.
+    var transferPrefill: TransferFormPrefill {
+        TransferFormPrefill.from(draft: draft, accountCurrency: account?.currency)
+    }
+
     // MARK: - Edits
 
     /// The Расход / Доход control.
