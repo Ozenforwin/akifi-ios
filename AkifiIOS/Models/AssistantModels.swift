@@ -122,6 +122,11 @@ struct ActionPayload: Codable, Sendable {
     let goalName: String?
     let targetAmount: Double?
 
+    /// `smart_budget_create`: the proposed budgets, in the order of the
+    /// answer's «→» facts. The checkboxes in the answer narrow this list
+    /// (`SmartBudgetSelection`).
+    var budgets: [SmartBudgetItem]? = nil
+
     enum CodingKeys: String, CodingKey {
         case txIds = "tx_ids"
         case category, merchant
@@ -138,6 +143,35 @@ struct ActionPayload: Codable, Sendable {
         case goalId = "goal_id"
         case goalName = "goal_name"
         case targetAmount = "target_amount"
+        case budgets
+    }
+}
+
+/// One budget the assistant proposes (`smart_budget_create`), as the server
+/// builds it: `{category_id, category_name, amount}`. Decoding never fails —
+/// a malformed item must not take the whole answer down with it.
+struct SmartBudgetItem: Codable, Sendable, Equatable {
+    let categoryId: String?
+    let categoryName: String?
+    let amount: Double?
+
+    init(categoryId: String?, categoryName: String?, amount: Double?) {
+        self.categoryId = categoryId
+        self.categoryName = categoryName
+        self.amount = amount
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        categoryId = try? c.decodeIfPresent(String.self, forKey: .categoryId)
+        categoryName = try? c.decodeIfPresent(String.self, forKey: .categoryName)
+        amount = try? c.decodeIfPresent(Double.self, forKey: .amount)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case categoryId = "category_id"
+        case categoryName = "category_name"
+        case amount
     }
 }
 
@@ -427,7 +461,7 @@ enum FeedbackReason: String, CaseIterable, Sendable {
 
 // MARK: - AI User Settings
 
-struct AIUserSettings: Codable, Sendable {
+struct AIUserSettings: Codable, Sendable, Equatable {
     var tone: AITone
     var digestOptIn: Bool
     var quietHoursStart: Int?
@@ -576,6 +610,19 @@ struct ChatMessage: Identifiable, Sendable {
     var explainability: String?
     var actionPreview: ActionPreviewState?
     var actionResult: ActionResultState?
+    /// User messages only: whether the question reached the assistant.
+    var sendState: SendState = .sent
+
+    /// A user message that got no answer can be sent again («Повторить»).
+    enum SendState: Sendable, Equatable {
+        case sent
+        /// The request failed; `reason` is shown under the bubble.
+        case failed(reason: String)
+        /// The user stopped waiting for the answer.
+        case stopped
+
+        var canRetry: Bool { self != .sent }
+    }
 
     struct ActionPreviewState: Sendable {
         let action: AssistantAction

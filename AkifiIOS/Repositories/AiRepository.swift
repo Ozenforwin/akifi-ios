@@ -2,7 +2,47 @@ import Foundation
 import Supabase
 import Functions
 
-final class AiRepository: Sendable {
+/// What `AssistantViewModel` needs from the server. A protocol so the chat's
+/// send / stop / retry / action state machine runs in tests without a network.
+protocol AssistantBackend: Sendable {
+    func fetchConversations() async throws -> [AiConversation]
+    func fetchLastConversationPreview(maxAgeHours: Int) async throws -> ConversationPreview?
+    func archiveConversation(id: String) async throws
+    func fetchMessages(conversationId: String) async throws -> [AiMessage]
+    func sendMessage(
+        conversationId: String?,
+        content: String,
+        context: AssistantContext?,
+        recentMessages: [[String: String]]?
+    ) async throws -> AssistantResponse
+    func previewAction(
+        conversationId: String,
+        messageId: String,
+        action: AssistantAction,
+        payloadOverride: ActionPayload?
+    ) async throws -> ActionResponse
+    func confirmAction(
+        conversationId: String,
+        messageId: String,
+        actionRunId: String,
+        action: AssistantAction
+    ) async throws -> ActionResponse
+    func transcribeAudio(data: Data, mimeType: String) async throws -> String
+    func submitFeedback(requestId: String, score: Int, reason: String?) async throws
+    func logAnalyticsEvent(event: String, metadata: [String: String]?) async
+}
+
+extension AssistantBackend {
+    func logAnalyticsEvent(event: String) async {
+        await logAnalyticsEvent(event: event, metadata: nil)
+    }
+
+    func fetchLastConversationPreview() async throws -> ConversationPreview? {
+        try await fetchLastConversationPreview(maxAgeHours: 24 * 7)
+    }
+}
+
+final class AiRepository: AssistantBackend {
     private let supabase = SupabaseManager.shared.client
 
     // MARK: - Conversations
@@ -47,7 +87,7 @@ final class AiRepository: Sendable {
         guard let conv = conversations.first else { return nil }
 
         if let updated = conv.updatedAt,
-           let updatedDate = ISO8601DateFormatter.shared.date(from: updated),
+           let updatedDate = AppDateFormatters.parseTimestamp(updated),
            Date().timeIntervalSince(updatedDate) > Double(maxAgeHours) * 3600 {
             return nil
         }
@@ -258,21 +298,42 @@ final class AiRepository: Sendable {
 
     // MARK: - Action Preview & Execute
 
+    /// `payloadOverride`: the action's payload as the user narrowed it
+    /// (only the ticked smart budgets). The server previews and stores
+    /// exactly that payload; without it the server takes the message's own.
     func previewAction(
         conversationId: String,
         messageId: String,
-        action: AssistantAction
+        action: AssistantAction,
+        payloadOverride: ActionPayload?
     ) async throws -> ActionResponse {
         try await supabase.functions.invoke(
             "assistant-action",
-            options: .init(body: [
-                "conversation_id": conversationId,
-                "message_id": messageId,
-                "action_type": action.type.rawValue,
-                "mode": "preview",
-                "source": "ios"
-            ])
+            options: .init(body: PreviewActionBody(
+                conversationId: conversationId,
+                messageId: messageId,
+                actionType: action.type.rawValue,
+                actionPayload: payloadOverride
+            ))
         )
+    }
+
+    /// The preview request. `action_payload` is left out when nil.
+    struct PreviewActionBody: Encodable, Sendable {
+        let conversationId: String
+        let messageId: String
+        let actionType: String
+        let actionPayload: ActionPayload?
+        var mode = "preview"
+        var source = "ios"
+
+        enum CodingKeys: String, CodingKey {
+            case conversationId = "conversation_id"
+            case messageId = "message_id"
+            case actionType = "action_type"
+            case actionPayload = "action_payload"
+            case mode, source
+        }
     }
 
     func confirmAction(
@@ -380,12 +441,10 @@ final class AiRepository: Sendable {
             "digest_opt_in": AnyJSON(booleanLiteral: settings.digestOptIn),
             "timezone": AnyJSON(stringLiteral: settings.timezone ?? TimeZone.current.identifier)
         ]
-        if let start = settings.quietHoursStart {
-            data["quiet_hours_start"] = AnyJSON(integerLiteral: start)
-        }
-        if let end = settings.quietHoursEnd {
-            data["quiet_hours_end"] = AnyJSON(integerLiteral: end)
-        }
+        // Explicit nulls: an upsert leaves a column it isn't given untouched,
+        // so switching «Тихие часы» off would never reach the server.
+        data["quiet_hours_start"] = settings.quietHoursStart.map { AnyJSON(integerLiteral: $0) } ?? .null
+        data["quiet_hours_end"] = settings.quietHoursEnd.map { AnyJSON(integerLiteral: $0) } ?? .null
         try await supabase
             .from("ai_user_settings")
             .upsert(data)

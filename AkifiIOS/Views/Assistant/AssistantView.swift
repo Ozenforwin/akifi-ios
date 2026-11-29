@@ -1,13 +1,19 @@
 import SwiftUI
+import UIKit
 
 struct AssistantView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Bindable var viewModel: AssistantViewModel
     @State private var showFeedbackSheet = false
     @State private var feedbackMessage: ChatMessage?
     @State private var feedbackReason: FeedbackReason = .notHelpful
     @State private var feedbackCustomText = ""
     @State private var showShareSheet = false
+    /// The end of the chat is on screen; otherwise «К последнему» shows.
+    @State private var isNearBottom = true
 
     /// The close (×) button — only when presented modally. As the Assistant
     /// tab (1.6) there is nothing to dismiss.
@@ -16,11 +22,18 @@ struct AssistantView: View {
     /// Callback for navigation actions from the assistant
     var onNavigate: ((NavigationTarget) -> Void)?
 
+    private static let typingId = "typing"
+    private static let endId = "chat-end"
+
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(spacing: 12) {
+                    // A plain VStack: a chat is short, and exact heights keep
+                    // `scrollTo` and «К последнему» honest — the lazy stack's
+                    // estimates left a blank screen after an animated scroll
+                    // at accessibility text sizes.
+                    VStack(spacing: 12) {
                         if viewModel.chatMessages.isEmpty && !viewModel.isProcessing {
                             AssistantWelcomeView(
                                 onPromptSelected: { prompt in
@@ -37,31 +50,12 @@ struct AssistantView: View {
                         }
 
                         ForEach(viewModel.chatMessages) { message in
-                            MessageBubbleView(
-                                message: message,
-                                onAction: { action in
-                                    Task {
-                                        await viewModel.requestActionPreview(action, messageId: message.messageId)
-                                    }
-                                },
-                                onRecommendedAction: { rec in
-                                    handleRecommendedAction(rec)
-                                },
-                                onThumbsUp: {
-                                    Task { await viewModel.submitPositiveFeedback(for: message) }
-                                },
-                                onThumbsDown: {
-                                    feedbackMessage = message
-                                    feedbackReason = .notHelpful
-                                    feedbackCustomText = ""
-                                    showFeedbackSheet = true
-                                }
-                            )
-                            .id(message.id)
-                            .transition(.asymmetric(
-                                insertion: .move(edge: .bottom).combined(with: .opacity),
-                                removal: .opacity
-                            ))
+                            bubble(for: message)
+                                .id(message.id)
+                                .transition(reduceMotion ? .opacity : .asymmetric(
+                                    insertion: .move(edge: .bottom).combined(with: .opacity),
+                                    removal: .opacity
+                                ))
                         }
 
                         if viewModel.isProcessing {
@@ -69,31 +63,71 @@ struct AssistantView: View {
                                 TypingIndicatorView()
                                 Spacer()
                             }
-                            .id("typing")
+                            .id(Self.typingId)
                         }
+
+                        // The end of the chat, always there: a stable
+                        // target for «scroll to the latest».
+                        Color.clear
+                            .frame(height: 1)
+                            .id(Self.endId)
+                            .accessibilityHidden(true)
                     }
                     .padding(.horizontal)
                     .padding(.vertical, 8)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    // The viewport in content coordinates, minus what the
+                    // composer and the tab bar cover.
+                    let visibleBottom = geometry.visibleRect.maxY - geometry.contentInsets.bottom
+                    return visibleBottom >= geometry.contentSize.height - 80
+                } action: { _, nearBottom in
+                    // Only the «К последнему» button animates, not the list.
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+                        isNearBottom = nearBottom
+                    }
+                }
                 // Bubbles and cards are content on the grouped background;
                 // the composer floats over it (Messages-style, 1.6).
                 .background(Color(.systemGroupedBackground))
+                .overlay(alignment: .bottom) {
+                    if !isNearBottom && !viewModel.chatMessages.isEmpty {
+                        jumpToLatestButton(proxy)
+                            .padding(.bottom, 8)
+                            .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
+                    }
+                }
                 .akifiSafeAreaBar(edge: .bottom) { composer }
-                .onChange(of: viewModel.chatMessages.count) {
-                    withAnimation(.easeOut(duration: 0.3)) {
-                        if let last = viewModel.chatMessages.last {
-                            proxy.scrollTo(last.id, anchor: .bottom)
-                        }
+                // A new answer opens at its first line (long answers read
+                // top-down); the user's own question scrolls into view.
+                .onChange(of: viewModel.chatMessages.last?.id) {
+                    guard let last = viewModel.chatMessages.last else { return }
+                    // A question on its way: the typing indicator below it
+                    // is the target (one scroll, not two racing ones).
+                    if last.role == .user && viewModel.isProcessing { return }
+                    let anchor: UnitPoint = last.role == .assistant ? .top : .bottom
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) {
+                        proxy.scrollTo(last.id, anchor: anchor)
                     }
                 }
                 .onChange(of: viewModel.isProcessing) {
-                    if viewModel.isProcessing {
-                        withAnimation {
-                            proxy.scrollTo("typing", anchor: .bottom)
-                        }
+                    guard viewModel.isProcessing else { return }
+                    // Next run-loop turn: the typing row inserted by this
+                    // very change is laid out by then.
+                    Task { @MainActor in
+                        scrollToLatest(proxy, onlyIfFollowing: false)
                     }
                 }
+                // «Остановлено» / the failure with «Повторить» grows the
+                // last question: keep it in view.
+                .onChange(of: viewModel.chatMessages.last?.sendState) {
+                    scrollToLatest(proxy, onlyIfFollowing: false)
+                }
+                // A hint or an error makes the composer taller: someone
+                // reading the end keeps seeing it.
+                .onChange(of: viewModel.error) { scrollToLatest(proxy, onlyIfFollowing: true) }
+                .onChange(of: viewModel.microphoneDenied) { scrollToLatest(proxy, onlyIfFollowing: true) }
             }
             .navigationTitle(String(localized: "assistant.title"))
             // A tab root gets the large title; the modal sheet stays inline.
@@ -117,10 +151,12 @@ struct AssistantView: View {
                             Label(String(localized: "assistant.history"), systemImage: "clock")
                         }
                         if viewModel.currentConversation != nil {
+                            // Invites another Akifi user by email — not the
+                            // system share sheet, so not its icon.
                             Button {
                                 showShareSheet = true
                             } label: {
-                                Label(String(localized: "assistant.share"), systemImage: "square.and.arrow.up")
+                                Label(String(localized: "assistant.share"), systemImage: "person.badge.plus")
                             }
                         }
                     } label: {
@@ -148,7 +184,9 @@ struct AssistantView: View {
                     onDecline: { viewModel.declineAIConsent() }
                 )
             }
-            .sheet(isPresented: $viewModel.showActionPreview) {
+            .sheet(isPresented: $viewModel.showActionPreview, onDismiss: {
+                viewModel.cancelAction()
+            }) {
                 if let action = viewModel.pendingAction,
                    let preview = viewModel.pendingActionPreview {
                     ActionPreviewSheet(
@@ -162,6 +200,8 @@ struct AssistantView: View {
                             viewModel.cancelAction()
                         }
                     )
+                    // The sheet stays until the confirm has its answer.
+                    .interactiveDismissDisabled(viewModel.actionProcessing)
                 }
             }
             .sheet(isPresented: $showFeedbackSheet) {
@@ -188,6 +228,60 @@ struct AssistantView: View {
         }
     }
 
+    private func bubble(for message: ChatMessage) -> some View {
+        MessageBubbleView(
+            message: message,
+            selectedBudgets: viewModel.selectedBudgets(for: message),
+            isActionBusy: viewModel.isActionBusy(for: message),
+            canRetry: !viewModel.isProcessing,
+            onAction: { action in
+                Task {
+                    await viewModel.requestActionPreview(action, messageId: message.messageId)
+                }
+            },
+            onRecommendedAction: { rec in
+                handleRecommendedAction(rec)
+            },
+            onThumbsUp: {
+                Task { await viewModel.submitPositiveFeedback(for: message) }
+            },
+            onThumbsDown: {
+                feedbackMessage = message
+                feedbackReason = .notHelpful
+                feedbackCustomText = ""
+                showFeedbackSheet = true
+            },
+            onToggleBudget: { index in
+                viewModel.toggleBudget(index, in: message)
+            },
+            onRetry: {
+                Task { await viewModel.retry(messageId: message.id) }
+            }
+        )
+    }
+
+    /// The end of the chat (below the typing indicator / last message).
+    private func scrollToLatest(_ proxy: ScrollViewProxy, onlyIfFollowing: Bool) {
+        guard !onlyIfFollowing || isNearBottom else { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) {
+            proxy.scrollTo(Self.endId, anchor: .bottom)
+        }
+    }
+
+    /// «К последнему»: back to the end of the chat after scrolling up.
+    private func jumpToLatestButton(_ proxy: ScrollViewProxy) -> some View {
+        Button {
+            scrollToLatest(proxy, onlyIfFollowing: false)
+        } label: {
+            Image(systemName: "arrow.down")
+                .font(.body.weight(.semibold))
+                .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.akifiSecondary)
+        .buttonBorderShape(.circle)
+        .accessibilityLabel(String(localized: "assistant.jumpToLatest"))
+    }
+
     /// Follow-up suggestions, the last error and the input capsule — the
     /// floating controls layer at the bottom of the chat.
     private var composer: some View {
@@ -205,11 +299,17 @@ struct AssistantView: View {
                             }
                             .buttonStyle(.akifiSecondary)
                             .buttonBorderShape(.capsule)
+                            // One question at a time.
+                            .disabled(viewModel.isProcessing)
                         }
                     }
                     .padding(.horizontal)
                     .padding(.vertical, 2)
                 }
+            }
+
+            if viewModel.microphoneDenied {
+                microphoneDeniedBanner
             }
 
             if let error = viewModel.error {
@@ -218,7 +318,7 @@ struct AssistantView: View {
                     .foregroundStyle(.red)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .akifiGlassBanner()
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
 
             AssistantInputBar(
@@ -228,12 +328,41 @@ struct AssistantView: View {
                 isTranscribing: viewModel.isTranscribing,
                 recordingDuration: viewModel.recordingDuration,
                 onSend: { Task { await viewModel.send() } },
-                onStartRecording: { viewModel.startRecording() },
-                onStopRecording: { Task { await viewModel.stopRecordingAndSend() } },
+                onStop: { viewModel.stopReply() },
+                onStartRecording: { Task { await viewModel.startRecording() } },
+                onStopRecording: { Task { await viewModel.stopRecordingAndTranscribe() } },
                 onCancelRecording: { viewModel.cancelRecording() }
             )
         }
         .padding(.top, 8)
+    }
+
+    /// Voice needs the microphone: say so and offer the way to turn it on.
+    /// Stacked at accessibility text sizes.
+    private var microphoneDeniedBanner: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
+        return layout {
+            Label {
+                Text(String(localized: "quickEntry.sheet.voice.deniedMicrophone"))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "mic.slash")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.warning)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button(String(localized: "assistant.voice.openSettings")) {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+            .font(.footnote.weight(.semibold))
+            .buttonStyle(.borderless)
+            .frame(minHeight: 44)
+        }
+        .akifiGlassBanner()
     }
 
     private func handleRecommendedAction(_ rec: RecommendedAction) {
@@ -365,7 +494,7 @@ struct ContinueLastChatCard: View {
                             .foregroundStyle(.primary)
                         Spacer()
                         if let updated = preview.conversation.updatedAt,
-                           let date = ISO8601DateFormatter.shared.date(from: updated) {
+                           let date = AppDateFormatters.parseTimestamp(updated) {
                             Text(date, style: .relative)
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
@@ -401,7 +530,8 @@ struct ContinueLastChatCard: View {
 
 /// The composer: one glass capsule floating at the bottom of the chat
 /// (like Messages on iOS 26) holding the text field and the send / voice
-/// button; while recording it shows the timer between cancel and send.
+/// button; while an answer is pending that button is «Остановить»; while
+/// recording it shows the timer between cancel and «done».
 struct AssistantInputBar: View {
     @Binding var text: String
     let isProcessing: Bool
@@ -409,6 +539,7 @@ struct AssistantInputBar: View {
     let isTranscribing: Bool
     let recordingDuration: TimeInterval
     let onSend: () -> Void
+    var onStop: () -> Void = {}
     let onStartRecording: () -> Void
     let onStopRecording: () -> Void
     let onCancelRecording: () -> Void
@@ -441,15 +572,25 @@ struct AssistantInputBar: View {
                     .padding(.vertical, 11)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                if hasText || isProcessing {
-                    Button(action: onSend) {
-                        Image(systemName: isProcessing ? "stop.circle.fill" : "arrow.up.circle.fill")
+                if isProcessing {
+                    // A real stop: cancels the request (the next question
+                    // can be typed meanwhile and sent after).
+                    Button(action: onStop) {
+                        Image(systemName: "stop.circle.fill")
                             .font(.title2)
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(.white, Color.accent)
                             .frame(width: 44, height: 44)
                     }
-                    .disabled(!hasText && !isProcessing)
+                    .accessibilityLabel(String(localized: "assistant.stop"))
+                } else if hasText {
+                    Button(action: onSend) {
+                        Image(systemName: "arrow.up.circle.fill")
+                            .font(.title2)
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.white, Color.accent)
+                            .frame(width: 44, height: 44)
+                    }
                     .accessibilityLabel(String(localized: "common.send"))
                 } else {
                     Button(action: onStartRecording) {
@@ -494,14 +635,15 @@ struct AssistantInputBar: View {
 
             Spacer()
 
+            // Ends the recording; the transcript lands in the field for review.
             Button(action: onStopRecording) {
-                Image(systemName: "arrow.up.circle.fill")
+                Image(systemName: "checkmark.circle.fill")
                     .font(.title2)
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(.white, Color.accent)
                     .frame(width: 44, height: 44)
             }
-            .accessibilityLabel(String(localized: "common.send"))
+            .accessibilityLabel(String(localized: "assistant.voice.done"))
         }
     }
 
@@ -515,6 +657,7 @@ struct AssistantInputBar: View {
 // MARK: - Typing Indicator
 
 struct TypingIndicatorView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var animating = false
 
     var body: some View {
@@ -523,9 +666,11 @@ struct TypingIndicatorView: View {
                 Circle()
                     .fill(.secondary)
                     .frame(width: 6, height: 6)
-                    .scaleEffect(animating ? 1.0 : 0.5)
+                    // Reduce Motion: three still dots, fading left to right.
+                    .scaleEffect(reduceMotion ? 1 : (animating ? 1.0 : 0.5))
+                    .opacity(reduceMotion ? 1 - Double(index) * 0.3 : 1)
                     .animation(
-                        .easeInOut(duration: 0.6)
+                        reduceMotion ? nil : .easeInOut(duration: 0.6)
                             .repeatForever()
                             .delay(Double(index) * 0.2),
                         value: animating
@@ -537,7 +682,8 @@ struct TypingIndicatorView: View {
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement()
         .accessibilityLabel(String(localized: "common.loading"))
-        .onAppear { animating = true }
+        .onAppear { animating = !reduceMotion }
+        .onChange(of: reduceMotion) { animating = !reduceMotion }
     }
 }
 
@@ -551,7 +697,7 @@ struct ConversationListView: View {
         NavigationStack {
             List {
                 if viewModel.conversations.isEmpty {
-                    ContentUnavailableView(String(localized: "assistant.noConversations"), systemImage: "bubble.left.and.bubble.right")
+                    emptyState
                 } else {
                     ForEach(viewModel.conversations) { conversation in
                         Button {
@@ -564,8 +710,8 @@ struct ConversationListView: View {
                                 Text(conversation.title ?? String(localized: "assistant.newConversation"))
                                     .font(.subheadline.weight(.medium))
                                     .foregroundStyle(.primary)
-                                if let date = conversation.updatedAt ?? conversation.createdAt {
-                                    Text(date.prefix(10))
+                                if let date = AssistantHistoryDate.label(conversation.updatedAt ?? conversation.createdAt) {
+                                    Text(date)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
@@ -591,6 +737,31 @@ struct ConversationListView: View {
             .task {
                 await viewModel.loadConversations()
             }
+        }
+    }
+
+    /// No list yet: a spinner while loading (no flash of «Нет бесед»), the
+    /// failure with «Повторить», or the real empty state.
+    @ViewBuilder
+    private var emptyState: some View {
+        switch viewModel.conversationsState {
+        case .idle, .loading:
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: 120)
+                .listRowBackground(Color.clear)
+        case .failed:
+            ContentUnavailableView {
+                Label(String(localized: "assistant.history.loadFailed"), systemImage: "exclamationmark.icloud")
+            } actions: {
+                Button(String(localized: "assistant.retry")) {
+                    Task { await viewModel.loadConversations() }
+                }
+                .buttonStyle(.akifiSecondary)
+            }
+            .listRowBackground(Color.clear)
+        case .loaded:
+            ContentUnavailableView(String(localized: "assistant.noConversations"), systemImage: "bubble.left.and.bubble.right")
+                .listRowBackground(Color.clear)
         }
     }
 }
