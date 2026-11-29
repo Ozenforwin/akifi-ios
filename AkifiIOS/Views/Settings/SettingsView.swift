@@ -5,6 +5,7 @@ struct SettingsView: View {
     @AppStorage("appLanguage") private var appLanguage = "system"
     @State private var showDeleteConfirmation = false
     @State private var showReceiptScanner = false
+    @State private var showPriceScan = false
     @State private var showDeleteFinalConfirmation = false
     @State private var deleteError: String?
     @State private var showSignOutPendingWarning = false
@@ -198,6 +199,13 @@ struct SettingsView: View {
                 } label: {
                     SettingsRow(icon: "doc.text.viewfinder", color: .orange, title: String(localized: "settings.scanReceipt"))
                 }
+
+                Button {
+                    AnalyticsService.logEvent("price_scan_opened", params: ["source": "settings"])
+                    showPriceScan = true
+                } label: {
+                    SettingsRow(icon: "dollarsign.arrow.circlepath", color: .teal, title: String(localized: "priceScan.entry.title"))
+                }
             }
 
             Section(String(localized: "settings.section.progress")) {
@@ -351,6 +359,9 @@ struct SettingsView: View {
             Button(String(localized: "common.ok")) { deleteError = nil }
         } message: {
             Text(deleteError ?? "")
+        }
+        .fullScreenCover(isPresented: $showPriceScan) {
+            PriceScanView()
         }
         .sheet(isPresented: $showReceiptScanner) {
             ReceiptScannerView {

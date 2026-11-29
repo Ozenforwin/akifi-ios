@@ -14,6 +14,9 @@ struct ReceiptScannerView: View {
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var showCamera = false
     @State private var showDiscardConfirm = false
+    /// «Пересчитать цены камерой»: the live price camera, from the same
+    /// place the receipt camera is.
+    @State private var showPriceScan = false
 
     init(model: ReceiptScanViewModel = ReceiptScanViewModel(), onComplete: @escaping () async -> Void) {
         _model = State(initialValue: model)
@@ -133,6 +136,17 @@ struct ReceiptScannerView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.akifiSecondary)
+
+                Button {
+                    AnalyticsService.logEvent("price_scan_opened", params: ["source": "receipt"])
+                    showPriceScan = true
+                } label: {
+                    Label(String(localized: "priceScan.entry.button"), systemImage: "dollarsign.arrow.circlepath")
+                        .font(.subheadline.weight(.medium))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderless)
+                .tint(Color.accent)
             }
             .controlSize(.large)
             .padding(.horizontal)
@@ -145,6 +159,9 @@ struct ReceiptScannerView: View {
             }
         }
         .padding(.bottom, 40)
+        .fullScreenCover(isPresented: $showPriceScan) {
+            PriceScanView()
+        }
     }
 
     // MARK: - Camera

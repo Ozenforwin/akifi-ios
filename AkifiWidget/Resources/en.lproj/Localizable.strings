@@ -166,3 +166,10 @@
 "aki.inline.overspend" = "Used up · over by %@";
 "aki.lock.exhausted" = "Daily amount used up";
 "aki.lock.overspend" = "over";
+
+/* «Пересчёт цен» control (PriceScanControl / OpenPriceScanIntent) */
+"priceScan.intent.open.title" = "Convert prices";
+"priceScan.intent.open.description" = "Opens the camera that shows prices in your currency";
+"control.priceScan.label" = "Prices";
+"control.priceScan.displayName" = "Price converter";
+"control.priceScan.description" = "The camera shows prices in your currency";

@@ -28,19 +28,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Akifi uses the camera to scan receipts and automatically create transactions"
+            "value" : "Akifi uses the camera to scan receipts and to show price tags in your currency"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Akifi usa la cámara para escanear recibos y crear transacciones automáticamente"
+            "value" : "Akifi usa la cámara para escanear recibos y mostrar los precios de las etiquetas en tu moneda"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Akifi использует камеру, чтобы сканировать чеки и автоматически создавать операции"
+            "value" : "Akifi использует камеру, чтобы сканировать чеки и показывать цены на ценниках в вашей валюте"
           }
         }
       }
@@ -151,6 +151,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Доход"
+          }
+        }
+      }
+    },
+    "Пересчёт цен" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Price converter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversor de precios"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пересчёт цен"
           }
         }
       }

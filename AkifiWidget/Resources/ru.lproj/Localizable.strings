@@ -166,3 +166,10 @@
 "aki.inline.overspend" = "Норма исчерпана · перерасход %@";
 "aki.lock.exhausted" = "Норма исчерпана";
 "aki.lock.overspend" = "перерасход";
+
+/* «Пересчёт цен» control (PriceScanControl / OpenPriceScanIntent) */
+"priceScan.intent.open.title" = "Пересчитать цены";
+"priceScan.intent.open.description" = "Открывает камеру, которая показывает цены в вашей валюте";
+"control.priceScan.label" = "Цены";
+"control.priceScan.displayName" = "Пересчёт цен";
+"control.priceScan.description" = "Камера показывает цены в вашей валюте";

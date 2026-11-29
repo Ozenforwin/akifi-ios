@@ -118,6 +118,8 @@ final class AppViewModel {
     func open(_ url: URL) {
         // akifi://quick-add?… waits in QuickEntryInbox for the signed-in UI.
         if QuickEntryInbox.shared.open(url) { return }
+        // akifi://price-scan (Control Center) — the camera, once signed in.
+        if PriceScanInbox.shared.open(url) { return }
         guard let link = DeepLink.parse(url) else { return }
         switch link {
         case .authCallback(let callback):
@@ -330,6 +332,7 @@ final class AppViewModel {
         pendingDeepLink = nil
         pendingHomeAccountId = nil
         QuickEntryInbox.shared.reset()
+        PriceScanInbox.shared.reset()
         // Apple Pay payments waiting to be filed belong to this user.
         PendingPaymentsStore.shared.removeAll()
         // In-flight work of the previous user finishes on its own; the data

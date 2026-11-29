@@ -34,6 +34,8 @@ enum UIHarnessSweepScreen: String, CaseIterable {
     // Receipt scanner (UIHarnessReceipt.swift, stream S8)
     case receiptStage2, receiptStage5, receiptResult, receiptMismatch, receiptSplit, receiptFallback
     case receiptDetails, receiptLive, receiptLiveOffline
+    // «Пересчёт цен» over a drawn shelf (UIHarnessPriceScan.swift)
+    case priceScan, priceScanSelected, priceScanDenied
 
     static var requested: UIHarnessSweepScreen? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -260,6 +262,8 @@ struct UIHarnessSweepScreenView: View {
         case .receiptStage2, .receiptStage5, .receiptResult, .receiptMismatch, .receiptSplit,
              .receiptFallback, .receiptDetails, .receiptLive, .receiptLiveOffline:
             UIHarnessReceiptScreen(screen: screen)
+        case .priceScan, .priceScanSelected, .priceScanDenied:
+            UIHarnessPriceScanScreen(screen: screen)
         }
     }
 }

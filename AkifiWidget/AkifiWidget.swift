@@ -20,5 +20,6 @@ struct AkifiWidgetBundle: WidgetBundle {
         DaySummaryWidget()
         TodayWidget()
         QuickEntryControl()
+        PriceScanControl()
     }
 }

@@ -80,10 +80,12 @@ final class QuickEntryRoutingTests: XCTestCase {
     func testInfoPlistQuickActionsAreRouted() throws {
         let items = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "UIApplicationShortcutItems") as? [[String: Any]])
         let types = items.compactMap { $0["UIApplicationShortcutItemType"] as? String }
-        XCTAssertEqual(types.count, 3)
-        for type in types {
+        // «Расход», «Доход», «Голосом» and «Пересчёт цен».
+        XCTAssertEqual(types.count, 4)
+        for type in types where type != PriceScanLaunch.shortcutType {
             XCTAssertNotNil(QuickEntryLink.request(forShortcutType: type), type)
         }
+        XCTAssertTrue(types.contains(PriceScanLaunch.shortcutType))
         XCTAssertNotNil(Bundle.main.object(forInfoDictionaryKey: "NSSpeechRecognitionUsageDescription"))
     }
 

@@ -178,6 +178,9 @@ struct MainTabView: View {
     @State private var showTourIntro = false
     /// A Beta screen (Journal, Savings) opened by a push or the assistant.
     @State private var openScreen: AppScreen?
+    /// «Пересчёт цен» from Control Center or a Home-screen quick action
+    /// (`PriceScanInbox`).
+    @State private var showPriceScan = false
 
     private struct PendingInvite: Identifiable {
         let code: String
@@ -455,6 +458,30 @@ struct MainTabView: View {
         .sheet(item: $pendingInvite) { invite in
             AcceptInviteView(initialCode: invite.code, kind: invite.kind)
         }
+        // «Пересчёт цен» (Control Center, a quick action): over the tabs
+        // once nothing else is up — a form being filled is never closed.
+        .onChange(of: PriceScanInbox.shared.pending, initial: true) { _, _ in
+            presentPriceScanIfAny()
+        }
+        .onChange(of: isPriceScanBlocked) { _, blocked in
+            if !blocked { presentPriceScanIfAny() }
+        }
+        .fullScreenCover(isPresented: $showPriceScan, onDismiss: {
+            presentInboxRequestIfAny()
+        }) {
+            PriceScanView()
+        }
+    }
+
+    /// Another sheet is up: the price camera waits for it to close.
+    private var isPriceScanBlocked: Bool {
+        activeSheet != nil || pendingInvite != nil || openScreen != nil || quickEntry.presented != nil
+    }
+
+    private func presentPriceScanIfAny() {
+        guard !isPriceScanBlocked, !showPriceScan, PriceScanInbox.shared.consume() else { return }
+        showPriceScan = true
+        AnalyticsService.logEvent("price_scan_opened", params: ["source": "link"])
     }
 
     // MARK: - Tabs
@@ -661,7 +688,7 @@ struct MainTabView: View {
     /// Takes the waiting `QuickEntryInbox` request (Siri, a link, a Home
     /// screen quick action, Control Center) unless another sheet is up.
     private func presentInboxRequestIfAny() {
-        let otherSheet = activeSheet != nil || pendingInvite != nil
+        let otherSheet = activeSheet != nil || pendingInvite != nil || showPriceScan
         guard let request = quickEntry.takeInboxRequest(from: QuickEntryInbox.shared, otherSheetPresented: otherSheet) else { return }
         presentQuickEntry(request)
     }

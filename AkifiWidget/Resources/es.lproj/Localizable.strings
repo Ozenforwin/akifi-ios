@@ -166,3 +166,10 @@
 "aki.inline.overspend" = "Agotado · excedido en %@";
 "aki.lock.exhausted" = "Cantidad agotada";
 "aki.lock.overspend" = "excedido";
+
+/* «Пересчёт цен» control (PriceScanControl / OpenPriceScanIntent) */
+"priceScan.intent.open.title" = "Convertir precios";
+"priceScan.intent.open.description" = "Abre la cámara que muestra los precios en tu moneda";
+"control.priceScan.label" = "Precios";
+"control.priceScan.displayName" = "Conversor de precios";
+"control.priceScan.description" = "La cámara muestra los precios en tu moneda";
