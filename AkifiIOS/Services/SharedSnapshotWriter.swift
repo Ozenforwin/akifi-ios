@@ -85,24 +85,33 @@ enum SharedSnapshotWriter {
         dataStore: DataStore,
         currencyManager: CurrencyManager,
         now: Date = Date(),
-        hiddenBalanceIds: Set<String>? = nil
+        hiddenBalanceIds: Set<String>? = nil,
+        settings: WidgetSettings? = nil
     ) -> SharedSnapshot {
-        let baseCurrency = currencyManager.dataCurrency
-        let baseCode = baseCurrency.code
-        let symbol = baseCurrency.symbol
-        let decimals = baseCurrency.decimals
+        let settings = settings ?? WidgetSettings.load()
+        let dataCurrency = currencyManager.dataCurrency
+        // Settings → «Виджеты» → «Валюта виджетов»: every widget amount is
+        // in it (the base currency by default); «Повторить» chips and the
+        // per-account widgets keep their own currencies.
+        let widgetCurrency = settings.currency.flatMap { Currency(code: $0) } ?? dataCurrency
+        let baseCode = widgetCurrency.code
+        let symbol = widgetCurrency.symbol
+        let decimals = widgetCurrency.decimals
 
         // Normalise FX rates to Decimal (same convention as NetWorthCalculator).
         let fxRates: [String: Decimal] = currencyManager.rates
             .mapValues { Decimal($0) }
 
         // ── Balance ──
-        // `dataStore.balance(for:)` is already in base currency (see
-        // DataStore.rebuildCaches). Sum directly — no per-account FX.
-        var totalBalance: Int64 = 0
+        // `dataStore.balance(for:)` is already in the data (base) currency
+        // (see DataStore.rebuildCaches): sum, then into the widget currency.
+        var baseTotal: Int64 = 0
         for account in dataStore.accounts {
-            totalBalance += dataStore.balance(for: account)
+            baseTotal += dataStore.balance(for: account)
         }
+        let totalBalance = NetWorthCalculator.convert(
+            amount: baseTotal, from: dataCurrency.code, to: baseCode, rates: fxRates
+        )
 
         // ── Today income / expense / net ──
         // ADR-001: amount is canonical in the account's currency (amountNative).
@@ -125,7 +134,7 @@ enum SharedSnapshotWriter {
         // a transfer between them never.
         for tx in dataStore.transactions where tx.date == todayStr {
             guard let counted = dataStore.totalsRole(of: tx, scopeAccountId: nil) else { continue }
-            let accountCcy = tx.accountId.flatMap { accountCurrencyById[$0] }?.uppercased() ?? baseCode
+            let accountCcy = tx.accountId.flatMap { accountCurrencyById[$0] }?.uppercased() ?? dataCurrency.code
             let converted = NetWorthCalculator.convert(
                 amount: tx.amountNative,
                 from: accountCcy,
@@ -141,33 +150,31 @@ enum SharedSnapshotWriter {
         }
         let todayNet = todayIncome - todayExpense
 
-        // ── Daily limit (primary active budget) ──
-        // The same metrics the Budgets tab shows (server numbers when
-        // available — identical for every member), converted from the
-        // budget's currency into the widget's base currency (M6). "Spent
-        // today" uses the card's own matching rules — name-matched
-        // categories, every linked account, partners' spending (B8).
-        let primaryBudget = selectPrimaryBudget(dataStore.budgets)
+        // ── Daily norm (Settings → «Виджеты») ──
+        // `DailyNorm`: an overall monthly budget, a picked budget, the usual
+        // daily spend or a monthly amount — budgets with the same metrics
+        // the Budgets tab shows (server numbers when available), compared
+        // and converted in one currency (M6); «spent today» with the card's
+        // own matching rules (B8).
+        let norm = DailyNorm.resolve(normInput(
+            dataStore: dataStore, settings: settings, currency: baseCode,
+            fallbackCurrency: dataCurrency.code, now: now
+        ))
         var dailyLimit: Int64? = nil
-        var dailyLimitName: String? = nil
         var dailySpentToday: Int64 = 0
-        var dailyLimitUtilization = 0
-        var dailyLimitLeftover: Int64? = nil
-        var dailyLimitPeriodEnd: String? = nil
-        if let budget = primaryBudget,
-           let resolved = BudgetMetricsStore.shared.resolved(for: dataStore, now: now)[budget.id] {
-            let ctx = dataStore.currencyContext
-            let metrics = resolved.metrics
-            dailyLimit = BudgetMath.amountInBase(metrics.safeToSpendDaily, budget: budget, currencyContext: ctx)
-            dailyLimitName = budget.name
-            dailyLimitUtilization = metrics.utilization
-            dailySpentToday = BudgetMath.amountInBase(resolved.spentToday, budget: budget, currencyContext: ctx)
-            let leftover = max(0, metrics.effectiveLimit - metrics.spent - metrics.subscriptionCommitted)
-            dailyLimitLeftover = BudgetMath.amountInBase(leftover, budget: budget, currencyContext: ctx)
-            if metrics.periodEnd != .distantPast {
-                dailyLimitPeriodEnd = SharedSnapshot.dayKey(for: metrics.periodEnd)
-            }
+        switch norm.state {
+        case .normal(let limit, let spent):
+            dailyLimit = limit
+            dailySpentToday = spent
+        case .exhausted:
+            dailyLimit = 0
+        case .notSet:
+            break
         }
+        let dailyLimitName = norm.info.budgetName
+        let dailyLimitUtilization = norm.utilization
+        let dailyLimitLeftover = norm.leftover
+        let dailyLimitPeriodEnd = norm.info.periodEnd
 
         // ── Streak ──
         let streak = StreakTracker.currentStreak(from: dataStore.transactions)
@@ -207,6 +214,10 @@ enum SharedSnapshotWriter {
         snapshot.dayKey = todayStr
         snapshot.dailyLimitLeftover = dailyLimitLeftover
         snapshot.dailyLimitPeriodEnd = dailyLimitPeriodEnd
+        // How the norm was made: a later day (a new month too) recomputes
+        // it in the widget instead of keeping a stale 0.
+        snapshot.dailyNorm = norm.info
+        snapshot.hidesLockScreenAmounts = settings.hideAmountsOnLockScreen
 
         // ── «Счёт» widget (v2) ──
         let monthKey = DataStore.monthKey(for: now, calendar: SharedSnapshot.dayCalendar)
@@ -347,7 +358,8 @@ enum SharedSnapshotWriter {
         if currencyChanged || old.dailyLimit != new.dailyLimit || old.dailyLimitBudgetName != new.dailyLimitBudgetName
             || old.dailySpentToday != new.dailySpentToday || old.dailyLimitUtilization != new.dailyLimitUtilization
             || old.dailyLimitLeftover != new.dailyLimitLeftover || old.dailyLimitPeriodEnd != new.dailyLimitPeriodEnd
-            || old.dayKey != new.dayKey {
+            || old.dayKey != new.dayKey || old.dailyNorm != new.dailyNorm
+            || old.hidesLockScreenAmounts != new.hidesLockScreenAmounts {
             kinds.insert(AkifiWidgetKind.dailyLimit)
         }
         if old.currentStreak != new.currentStreak || old.nextMilestone != new.nextMilestone {
@@ -393,20 +405,52 @@ enum SharedSnapshotWriter {
         }
     }
 
-    // MARK: - Helpers
+    // MARK: - Daily norm input
 
-    /// Choose a single "primary" budget for the daily-limit widget:
-    ///   1. An active monthly overall budget (no category filter), else
-    ///   2. Any active budget with the smallest limit (most relevant daily cap),
-    ///   3. `nil` if none active.
-    private static func selectPrimaryBudget(_ budgets: [Budget]) -> Budget? {
-        let active = budgets.filter(\.isActive)
-        if let overall = active.first(where: {
-            $0.billingPeriod == .monthly &&
-            ($0.categoryIds == nil || $0.categoryIds?.isEmpty == true)
-        }) {
-            return overall
+    /// What `DailyNorm` needs from the store: the active budgets with their
+    /// resolved metrics, and the counted expenses of the last
+    /// `DailyNorm.averageWindowDays` (+ a margin) — transfers never,
+    /// loans / repayments as Settings → «Итоги» says.
+    static func normInput(
+        dataStore: DataStore,
+        settings: WidgetSettings,
+        currency: String,
+        fallbackCurrency: String,
+        now: Date
+    ) -> DailyNorm.Input {
+        // Every account's currency: a write-off on a debt account is real
+        // spending (the same lookup as today's totals above).
+        let accountCurrencyById: [String: String] = Dictionary(
+            dataStore.allAccounts.map { ($0.id, $0.currency) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let resolved = BudgetMetricsStore.shared.resolved(for: dataStore, now: now)
+        let budgets = dataStore.budgets.filter(\.isActive).compactMap { budget in
+            resolved[budget.id].map { DailyNorm.BudgetInput(budget: budget, metrics: $0.metrics, spentToday: $0.spentToday) }
         }
-        return active.min(by: { $0.amount < $1.amount })
+        let calendar = SharedSnapshot.dayCalendar
+        let earliest = calendar.date(byAdding: .day, value: -(DailyNorm.averageWindowDays + 2), to: now) ?? now
+        let fromKey = SharedSnapshot.dayKey(for: earliest, calendar: calendar)
+        var expenses: [DailyNorm.Expense] = []
+        for tx in dataStore.transactions where !tx.isTransfer && tx.date >= fromKey {
+            guard let role = dataStore.totalsRole(of: tx, scopeAccountId: nil),
+                  role.direction == .expense, role.source != .transfer else { continue }
+            expenses.append(DailyNorm.Expense(
+                day: String(tx.date.prefix(10)),
+                accountId: tx.accountId,
+                amount: abs(tx.amountNative),
+                currency: tx.accountId.flatMap { accountCurrencyById[$0] }?.uppercased() ?? fallbackCurrency
+            ))
+        }
+        return DailyNorm.Input(
+            source: settings.norm,
+            currency: currency,
+            accountIds: settings.accountFilter,
+            budgets: budgets,
+            expenses: expenses,
+            currencyContext: dataStore.currencyContext,
+            now: now,
+            calendar: calendar
+        )
     }
 }

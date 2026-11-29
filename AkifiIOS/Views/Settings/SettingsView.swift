@@ -139,6 +139,13 @@ struct SettingsView: View {
                 CategoryLayoutRow()
 
                 HapticToggleRow()
+
+                // Daily norm, accounts, currency, Lock Screen privacy.
+                NavigationLink {
+                    WidgetSettingsView()
+                } label: {
+                    SettingsRow(icon: "widget.small", color: .cyan, title: String(localized: "settings.widgets"))
+                }
             }
 
             Section(String(localized: "settings.section.notificationsAI")) {

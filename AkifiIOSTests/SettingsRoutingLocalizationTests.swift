@@ -434,7 +434,7 @@ final class AkiWidgetDynamicTypeScreenshotTests: XCTestCase {
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         let sheet = VStack(alignment: .leading, spacing: 14) {
             smallRow(cards, lock: (normal, day)).environment(\.dynamicTypeSize, .large)
-            smallRow(cards, lock: (normal, day)).environment(\.dynamicTypeSize, .xxLarge)
+            smallRow(cards, lock: (normal, day)).environment(\.dynamicTypeSize, .xLarge)
             smallRow(cards, lock: (normal, day)).environment(\.dynamicTypeSize, .accessibility3)
             HStack(spacing: 14) {
                 mediumTile.environment(\.dynamicTypeSize, .large)

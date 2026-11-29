@@ -438,6 +438,9 @@ struct MainTabView: View {
                 pendingInvite = PendingInvite(code: code, kind: .account)
             case .budgetInvite(let code):
                 pendingInvite = PendingInvite(code: code, kind: .budget)
+            case .screen(let screen):
+                openScreen = screen
+                AnalyticsService.logEvent("widget_tap", params: ["target": screen.screenName.lowercased()])
             case .authCallback:
                 break  // handled by AuthManager
             }

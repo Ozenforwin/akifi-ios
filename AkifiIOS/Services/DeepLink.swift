@@ -21,6 +21,9 @@ enum DeepLink: Equatable {
     /// akifi://auth-callback?code=… — confirmation / password-reset email
     /// links (A1).
     case authCallback(URL)
+    /// akifi://settings/widgets — «Настроить» on a widget without a daily
+    /// norm: Settings → «Виджеты» over the current tab.
+    case screen(AppScreen)
 
     /// Shortest code the accept RPCs take (the displayed 16-hex prefix).
     static let minimumInviteCodeLength = 16
@@ -37,6 +40,8 @@ enum DeepLink: Equatable {
             case "analytics": return .tab(.analytics)
             case .some(AccountWidgetLinks.accountHost): return accountLink(url)
             case "auth-callback": return .authCallback(url)
+            case "settings":
+                return url.pathComponents.contains("widgets") ? .screen(.widgetSettings) : nil
             case "budget-invite": return inviteCode(url).map { .budgetInvite(code: $0) }
             case "invite": return inviteCode(url).map { .accountInvite(code: $0) }
             default: return nil

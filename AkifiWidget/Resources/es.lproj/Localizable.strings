@@ -151,3 +151,18 @@
 "aki.lock.ofLimit" = "de %@ al día";
 "widget.today.displayName" = "Hoy con Aki";
 "widget.today.description" = "El límite del día, tu racha y registro rápido — con Aki vigilando";
+
+/* Daily norm (Settings → «Виджеты», 2026-11-29) */
+"aki.norm.exhausted.big" = "Agotado";
+"aki.norm.exhausted.budget" = "presupuesto «%@»";
+"aki.norm.exhausted.custom" = "importe mensual";
+"aki.norm.overspend" = "excedido en %@";
+"aki.norm.notSet" = "Sin cantidad diaria";
+"aki.norm.notSet.cap" = "sin cantidad diaria";
+"aki.norm.setUp" = "Configurar";
+"aki.norm.spentOf" = "gastado %1$@ de %2$@";
+"aki.head.exhausted.budget" = "El presupuesto «%@» está agotado";
+"aki.head.exhausted.custom" = "El importe mensual está agotado";
+"aki.inline.overspend" = "Agotado · excedido en %@";
+"aki.lock.exhausted" = "Cantidad agotada";
+"aki.lock.overspend" = "excedido";

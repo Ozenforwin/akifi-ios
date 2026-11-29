@@ -167,13 +167,14 @@ struct BetaFeaturesView: View {
 }
 
 extension AppScreen {
-    /// The screen itself, without a navigation stack — pushed from «Бета-
-    /// функции», or wrapped by `AppScreenSheet`.
+    /// The screen itself, without a navigation stack — pushed from Settings
+    /// («Бета-функции», «Виджеты»), or wrapped by `AppScreenSheet`.
     @MainActor @ViewBuilder
     var destination: some View {
         switch self {
         case .journal: JournalView()
         case .savings: SavingsGoalListView()
+        case .widgetSettings: WidgetSettingsView()
         }
     }
 }

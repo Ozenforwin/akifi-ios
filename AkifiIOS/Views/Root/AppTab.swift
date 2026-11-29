@@ -90,16 +90,18 @@ enum AppTab: Int, CaseIterable, Sendable {
 
 // MARK: - Screens outside the tab bar
 
-/// Beta screens a notification or the assistant opens directly. They live
-/// in Settings → «Бета-функции»; opened from outside they come up as a
-/// sheet over the current tab (`AppScreenSheet`), so the user keeps their
-/// place.
+/// Screens a notification, a widget or the assistant opens directly. They
+/// live in Settings (Journal and Savings in «Бета-функции»); opened from
+/// outside they come up as a sheet over the current tab (`AppScreenSheet`),
+/// so the user keeps their place.
 enum AppScreen: String, Identifiable, CaseIterable, Sendable {
     /// The weekly digest (`NotificationManager.scheduleWeeklyDigest`).
     case journal
     /// The savings-milestone push (`smart-notifications`, `tab: "savings"`)
     /// and the assistant's «накопления».
     case savings
+    /// Settings → «Виджеты»: a widget's «Настроить» (akifi://settings/widgets).
+    case widgetSettings
 
     var id: String { rawValue }
 
@@ -116,6 +118,7 @@ enum AppScreen: String, Identifiable, CaseIterable, Sendable {
         switch self {
         case .journal: "Journal"
         case .savings: "Savings"
+        case .widgetSettings: "WidgetSettings"
         }
     }
 }

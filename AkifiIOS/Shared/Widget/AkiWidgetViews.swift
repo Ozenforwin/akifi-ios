@@ -230,8 +230,9 @@ struct AkiSmallCardView: View {
         .accessibilityLabel(Text(verbatim: card.label))
         .accessibilityValue(Text(verbatim: [card.big, card.caption, card.foot].filter { !$0.isEmpty }.joined(separator: ", ")))
         .widgetURL(URL(string: card.deepLink))
-        // Dynamic Type up to xxLarge on a small widget (liquid-glass.md §11).
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        // No larger than Large: a small card has no room for more (renders:
+        // at xLarge the caption already ran into the bar). Smaller sizes scale.
+        .dynamicTypeSize(...DynamicTypeSize.large)
     }
 }
 
@@ -278,6 +279,9 @@ struct AkiTodayMediumView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
+                if day.normNotSet, mood != .nudge {
+                    AkiSetUpLink(palette: palette, renderingMode: renderingMode)
+                }
 
                 Spacer(minLength: 0)
 
@@ -312,6 +316,9 @@ struct AkiQuickButtons: View {
             }
             .accessibilityLabel(Text(LocalizedStringResource("aki.quick.voice", defaultValue: "Голосом")))
         }
+        // Three chips share a third of a medium widget: larger text cut
+        // «Расход» to «Рас…» in the renders.
+        .dynamicTypeSize(...DynamicTypeSize.large)
     }
 
     private func button(_ title: String, symbol: String, ink: Color, fill: Color, mode: QuickEntryLaunchMode) -> some View {
@@ -328,6 +335,31 @@ struct AkiQuickButtons: View {
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, minHeight: 34)
             .background(fill, in: Capsule())
+        }
+    }
+}
+
+/// «Настроить» — the norm isn't set: opens Settings → «Виджеты».
+struct AkiSetUpLink: View {
+    let palette: AkiPalette
+    let renderingMode: WidgetRenderingMode
+
+    var body: some View {
+        let full = renderingMode == .fullColor
+        Link(destination: URL(string: AkiCopy.settingsLink)!) {
+            HStack(spacing: 4) {
+                Image(systemName: "slider.horizontal.3")
+                    .akiFont(11, .bold, design: .default)
+                Text(String(localized: "aki.norm.setUp", defaultValue: "Настроить"))
+                    .akiFont(12.5, .heavy)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(full ? (palette.isDark ? Color(akiHex: "#14213D") : .white) : .primary)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 30)
+            .background(full ? (palette.isDark ? Color(akiHex: "#FFC94D") : Color(akiHex: "#14213D")) : Color.primary.opacity(0.15),
+                        in: Capsule())
         }
     }
 }
@@ -481,7 +513,7 @@ struct AkiTodayLargeView: View {
                     .foregroundStyle(ink.sub)
                 Spacer(minLength: 8)
                 if let limit = day.limit {
-                    Text(AkiCopy.spentOfLimit(day.spent, limit, snapshot))
+                    Text(AkiCopy.spentOfNorm(day.spent, limit, snapshot))
                         .akiFont(11, .bold)
                         .monospacedDigit()
                         .foregroundStyle(ink.sub)
@@ -497,11 +529,33 @@ struct AkiTodayLargeView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                 AkiProgressBar(progress: limit > 0 ? Double(day.spent) / Double(limit) : 0, ink: ink)
-            } else {
-                Text(String(localized: "aki.limit.none", defaultValue: "создай бюджет — посчитаю лимит"))
-                    .akiFont(13, .bold)
+            } else if let exhausted = day.exhausted {
+                // Аки's bubble says whose budget; the panel, like the
+                // number on an ordinary day: «Исчерпан» and by how much.
+                Text(String(localized: "aki.norm.exhausted.big", defaultValue: "Исчерпан"))
+                    .akiFont(26, .black)
                     .foregroundStyle(ink.ink)
-                    .lineLimit(2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                let overspend = AkiCopy.overspend(exhausted, snapshot)
+                if !overspend.isEmpty {
+                    Text(overspend)
+                        .akiFont(12, .bold)
+                        .monospacedDigit()
+                        .foregroundStyle(ink.sub)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            } else {
+                HStack(alignment: .center, spacing: 8) {
+                    Text(String(localized: "aki.norm.notSet", defaultValue: "Норма не задана"))
+                        .akiFont(15, .heavy)
+                        .foregroundStyle(ink.ink)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.75)
+                    Spacer(minLength: 4)
+                    AkiSetUpLink(palette: AkiPalette.palette(mood), renderingMode: renderingMode)
+                }
             }
         }
         .padding(.horizontal, 14)
@@ -625,9 +679,10 @@ struct AkiAccessoryView: View {
             switch family {
             case .accessoryInline:
                 // Money is redacted while the iPhone is locked (like the
-                // «Счёт» widget); the evening nudge stays readable.
+                // «Счёт» widget, unless Settings → «Виджеты» says not to);
+                // the evening nudge stays readable.
                 Text(AkiCopy.inline(snapshot, day: day))
-                    .privacySensitive(AkiCopy.lockScreenShowsMoney(day: day))
+                    .privacySensitive(AkiCopy.lockScreenRedacts(day: day))
             case .accessoryRectangular:
                 rectangular
             default:
@@ -693,6 +748,13 @@ struct AkiAccessoryView: View {
                     String(localized: "aki.lock.record", defaultValue: "запиши трату")
                 )
             }
+            if let exhausted = day.exhausted {
+                return (
+                    String(localized: "aki.lock.exhausted", defaultValue: "Норма исчерпана"),
+                    AkiCopy.money(exhausted.overspend, snapshot),
+                    String(localized: "aki.lock.overspend", defaultValue: "перерасход")
+                )
+            }
             if let limit = day.limit, let remaining = day.remaining {
                 return (
                     remaining < 0
@@ -716,19 +778,20 @@ struct AkiAccessoryView: View {
                     .akiFont(11, .bold)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                // The amounts are redacted while the iPhone is locked; the
-                // evening countdown is no money and stays.
+                // The amounts are redacted while the iPhone is locked (unless
+                // Settings → «Виджеты» says not to); the evening countdown
+                // is no money and stays.
                 Text(lines.main)
                     .akiFont(19, .black)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                    .privacySensitive(!nudging)
+                    .privacySensitive(day.hidesAmountsWhenLocked && !nudging)
                 Text(lines.sub)
                     .akiFont(10.5, .bold)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                    .privacySensitive(AkiCopy.lockScreenShowsMoney(day: day))
+                    .privacySensitive(day.hidesAmountsWhenLocked && day.exhausted == nil && AkiCopy.lockScreenShowsMoney(day: day))
             }
             Spacer(minLength: 0)
         }

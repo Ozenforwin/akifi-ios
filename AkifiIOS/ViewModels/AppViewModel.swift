@@ -113,7 +113,7 @@ final class AppViewModel {
         switch link {
         case .authCallback(let callback):
             Task { await authManager.handleAuthCallback(callback) }
-        case .tab, .account, .accountInvite, .budgetInvite:
+        case .tab, .account, .accountInvite, .budgetInvite, .screen:
             pendingDeepLink = link
         }
     }

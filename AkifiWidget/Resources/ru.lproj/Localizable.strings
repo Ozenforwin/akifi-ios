@@ -151,3 +151,18 @@
 "aki.lock.ofLimit" = "из %@ на день";
 "widget.today.displayName" = "Сегодня с Аки";
 "widget.today.description" = "Лимит на день, стрик и быстрая запись — и Аки, который за этим следит";
+
+/* Daily norm (Settings → «Виджеты», 2026-11-29) */
+"aki.norm.exhausted.big" = "Исчерпан";
+"aki.norm.exhausted.budget" = "бюджет «%@»";
+"aki.norm.exhausted.custom" = "месячная норма";
+"aki.norm.overspend" = "перерасход %@";
+"aki.norm.notSet" = "Норма не задана";
+"aki.norm.notSet.cap" = "норма на день не задана";
+"aki.norm.setUp" = "Настроить";
+"aki.norm.spentOf" = "потрачено %1$@ из %2$@";
+"aki.head.exhausted.budget" = "Бюджет «%@» исчерпан";
+"aki.head.exhausted.custom" = "Месячная норма исчерпана";
+"aki.inline.overspend" = "Норма исчерпана · перерасход %@";
+"aki.lock.exhausted" = "Норма исчерпана";
+"aki.lock.overspend" = "перерасход";
