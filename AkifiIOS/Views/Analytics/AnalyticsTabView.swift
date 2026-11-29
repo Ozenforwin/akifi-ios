@@ -14,89 +14,25 @@ struct AnalyticsTabView: View {
     var body: some View {
         let state = tabState.bind(dataStore)
         let isNewUser = state.isDemo
+        let accountSelected = state.selectedAccount != nil
         NavigationStack {
             ScrollView {
                 // Lazy: only on-screen panels compute on first visit;
                 // the rest prime as the user scrolls. Every panel has a
                 // bounded height so laziness doesn't cause layout jumps.
-                LazyVStack(spacing: 12) {
-                    // Pre-aggregated 6-month series, scoped to the
-                    // currently-selected account. Demo mode gets the
-                    // empty-array contract — both consumer widgets handle
-                    // a fewer-than-six list gracefully.
-                    let aggregates = state.monthlyAggregates(months: 6)
-
-                    // 1. Monthly Summary with % change
-                    if isNewUser {
-                        MonthlySummaryView(aggregates: aggregates)
-                            .demoBlur(
-                                hint: String(localized: "welcome.summaryHint"),
-                                buttonTitle: String(localized: "welcome.addTransaction")
-                            ) { showAddTransaction = true }
-                    } else {
-                        MonthlySummaryView(aggregates: aggregates)
-                            .spotlight(.analyticsChart)
-                    }
-
-                    // 2. Daily Limit Widget. Hidden for demo-mode users:
-                    // unlike sibling panels it has no demoBlur variant,
-                    // and real zero-ish numbers next to blurred demo
-                    // content read as broken.
-                    if !isNewUser && !dataStore.budgets.isEmpty {
-                        DailyLimitWidgetView()
-                    }
-
-                    // 3. Portfolio
-                    if !isNewUser {
-                        PortfolioChartView()
-                    }
-
-                    // 4. 6-month Trend
-                    if isNewUser {
-                        CashflowTrendView(aggregates: aggregates)
-                            .demoBlur(
-                                hint: String(localized: "analytics.trendHint"),
-                                buttonTitle: String(localized: "welcome.addTransaction")
-                            ) { showAddTransaction = true }
-                    } else {
-                        CashflowTrendView(aggregates: aggregates)
-                    }
-
-                    // 5. Period filter (single source of truth — the
-                    //    cashflow chart and the category breakdown both
-                    //    read `state.selectedPeriod`). A system segmented
-                    //    control right above the two panels it drives.
-                    WidgetFilterView(selectedPeriod: Bindable(state).selectedPeriod)
-                        .padding(.top, 8)
-
-                    // 6. Cashflow Chart — buckets follow the selected
-                    //    period; memoized in `state`.
-                    if isNewUser {
-                        CashflowChartView(state: state)
-                            .demoBlur(
-                                hint: String(localized: "analytics.cashflowHint"),
-                                buttonTitle: String(localized: "welcome.addTransaction")
-                            ) { showAddTransaction = true }
-                    } else {
-                        CashflowChartView(state: state)
-                    }
-
-                    // 7. Category Breakdown — shares the period with the
-                    //    cashflow chart above (no duplicate filter row).
-                    if isNewUser {
-                        CategoryBreakdownView(state: state)
-                            .demoBlur(
-                                hint: String(localized: "analytics.categoryHint"),
-                                buttonTitle: String(localized: "welcome.addTransaction")
-                            ) { showAddTransaction = true }
-                    } else {
-                        CategoryBreakdownView(state: state)
-                    }
-
-                    // 8. Cash Flow Forecast — parked at the bottom until
-                    //    the visual polish + content density is improved.
-                    if !isNewUser {
-                        CashFlowForecastView(state: state)
+                LazyVStack(spacing: 12, pinnedViews: [.sectionHeaders]) {
+                    Section {
+                        panels(state, isNewUser: isNewUser, accountSelected: accountSelected)
+                    } header: {
+                        // The period drives the whole screen, so it is the
+                        // first control and stays pinned under the
+                        // navigation bar while the panels scroll beneath
+                        // it (it sat mid-page and drove only two panels).
+                        // A pinned header, not a `safeAreaBar`: on iOS 26
+                        // the bar's scroll-edge blur covered the large title.
+                        WidgetFilterView(selectedPeriod: Bindable(state).selectedPeriod)
+                            .padding(.vertical, 8)
+                            .background(Color(.systemGroupedBackground))
                     }
                 }
                 .padding(.horizontal)
@@ -131,6 +67,109 @@ struct AnalyticsTabView: View {
                 }
             }
         }
+    }
+
+    /// The panels, top to bottom.
+    @ViewBuilder
+    private func panels(_ state: AnalyticsTabState, isNewUser: Bool, accountSelected: Bool) -> some View {
+        // 1. Income / expenses / difference of the selected
+        //    period, % against its previous same span.
+        let summary = state.periodSummary
+        let window = state.window
+        if isNewUser {
+            MonthlySummaryView(summary: summary, window: window)
+                .demoBlur(
+                    hint: String(localized: "welcome.summaryHint"),
+                    buttonTitle: String(localized: "welcome.addTransaction")
+                ) { showAddTransaction = true }
+        } else {
+            MonthlySummaryView(summary: summary, window: window)
+                .spotlight(.analyticsChart)
+        }
+
+        // 2. Daily Limit Widget — budgets of the account scope.
+        //    Hidden for demo-mode users: unlike sibling panels
+        //    it has no demoBlur variant, and real zero-ish
+        //    numbers next to blurred demo content read as broken.
+        let budgets = state.scopedBudgets
+        if !isNewUser && !budgets.isEmpty {
+            DailyLimitWidgetView(budgets: budgets)
+        }
+
+        // 3. Portfolio — a breakdown of all accounts, so it is
+        //    hidden while the toolbar scopes the screen to one.
+        if !isNewUser && !accountSelected {
+            PortfolioChartView()
+        }
+
+        // 4. 6-month Trend — fixed window, labelled as such.
+        let aggregates = state.monthlyAggregates(months: 6)
+        if isNewUser {
+            CashflowTrendView(aggregates: aggregates)
+                .demoBlur(
+                    hint: String(localized: "analytics.trendHint"),
+                    buttonTitle: String(localized: "welcome.addTransaction")
+                ) { showAddTransaction = true }
+        } else {
+            CashflowTrendView(aggregates: aggregates)
+        }
+
+        // 5. Cashflow Chart — buckets follow the selected
+        //    period; memoized in `state`.
+        if isNewUser {
+            CashflowChartView(state: state)
+                .demoBlur(
+                    hint: String(localized: "analytics.cashflowHint"),
+                    buttonTitle: String(localized: "welcome.addTransaction")
+                ) { showAddTransaction = true }
+        } else {
+            CashflowChartView(state: state)
+        }
+
+        // 6. Category Breakdown for the selected period.
+        if isNewUser {
+            CategoryBreakdownView(state: state)
+                .demoBlur(
+                    hint: String(localized: "analytics.categoryHint"),
+                    buttonTitle: String(localized: "welcome.addTransaction")
+                ) { showAddTransaction = true }
+        } else {
+            CategoryBreakdownView(state: state)
+
+            // «Подробный отчёт» — the Reports screen (filters,
+            // transfers, PDF) as the "more" of Analytics.
+            detailedReportLink
+        }
+
+        // 7. Cash Flow Forecast — parked at the bottom until
+        //    the visual polish + content density is improved.
+        if !isNewUser {
+            CashFlowForecastView(state: state)
+        }
+    }
+
+    private var detailedReportLink: some View {
+        NavigationLink {
+            ReportsView()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "doc.text.magnifyingglass")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Color.accent)
+                    .accessibilityHidden(true)
+                Text(String(localized: "analytics.detailedReport"))
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.primary)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color(.tertiaryLabel))
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .akifiCard(.compact)
     }
 }
 

@@ -410,7 +410,11 @@ struct FIREProjectionView: View {
             annualReturn: Decimal(string: "0.07")!,
             years: yearsInt
         )
-        let targetD = Double(target) / 100.0
+        // Plotted in the display currency (the target and the axis labels
+        // read like the amounts on the cards).
+        let value: (Int64) -> Double = { Double(truncating: cm.convert($0.displayAmount) as NSDecimalNumber) }
+        let targetD = value(target)
+        let symbol = cm.selectedCurrency.symbol
 
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
@@ -438,15 +442,15 @@ struct FIREProjectionView: View {
                 ForEach(result.points) { point in
                     AreaMark(
                         x: .value("year", point.year),
-                        y: .value("value", Double(point.value) / 100.0)
+                        y: .value("value", value(point.value))
                     )
-                    .interpolationMethod(.monotone)
+                    .interpolationMethod(ChartStyle.interpolation)
                     .foregroundStyle(Color.accent.opacity(0.15))
                     LineMark(
                         x: .value("year", point.year),
-                        y: .value("value", Double(point.value) / 100.0)
+                        y: .value("value", value(point.value))
                     )
-                    .interpolationMethod(.monotone)
+                    .interpolationMethod(ChartStyle.interpolation)
                     .foregroundStyle(Color.accent)
                 }
                 RuleMark(y: .value("target", targetD))
@@ -460,11 +464,21 @@ struct FIREProjectionView: View {
                     AxisGridLine()
                 }
             }
-            .chartYAxis {
-                AxisMarks(values: .automatic(desiredCount: 3)) { _ in
-                    AxisGridLine()
-                }
-            }
+            // Values on the axis (it had gridlines only).
+            .akifiCurrencyYAxis(symbol: symbol)
+            .accessibilityChartDescriptor(MoneyChartDescriptor(
+                title: String(localized: "fire.chart.title"),
+                summary: String(format: String(localized: "fire.chart.targetFormat"), cm.formatAmount(target.displayAmount)),
+                xTitle: String(localized: "compound.input.years"),
+                categories: result.points.map { String($0.year) },
+                yTitle: String(localized: "chart.amount"),
+                symbol: symbol,
+                series: [.init(
+                    name: String(localized: "fire.chart.title"),
+                    values: result.points.map { value($0.value) },
+                    isContinuous: true
+                )]
+            ))
         }
         .akifiCard()
     }

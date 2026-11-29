@@ -289,16 +289,16 @@ struct NetWorthDashboardView: View {
                 Chart(series) { point in
                     LineMark(
                         x: .value("date", point.date),
-                        y: .value("netWorth", Double(point.netWorth) / 100.0)
+                        y: .value("netWorth", chartValue(point.netWorth))
                     )
-                    .interpolationMethod(.monotone)
+                    .interpolationMethod(ChartStyle.interpolation)
                     .foregroundStyle(Color.accent.gradient)
 
                     AreaMark(
                         x: .value("date", point.date),
-                        y: .value("netWorth", Double(point.netWorth) / 100.0)
+                        y: .value("netWorth", chartValue(point.netWorth))
                     )
-                    .interpolationMethod(.monotone)
+                    .interpolationMethod(ChartStyle.interpolation)
                     .foregroundStyle(
                         LinearGradient(
                             colors: [Color.accent.opacity(0.25), Color.accent.opacity(0.02)],
@@ -315,11 +315,22 @@ struct NetWorthDashboardView: View {
                         AxisGridLine()
                     }
                 }
-                .chartYAxis {
-                    AxisMarks(values: .automatic(desiredCount: 3)) { _ in
-                        AxisGridLine()
-                    }
-                }
+                // Values on the axis (it had gridlines only), in the
+                // display currency — the shared money-chart style.
+                .akifiCurrencyYAxis(symbol: cm.selectedCurrency.symbol)
+                .accessibilityChartDescriptor(MoneyChartDescriptor(
+                    title: String(localized: "netWorth.history.title"),
+                    summary: chartPeriod.localizedLabel,
+                    xTitle: String(localized: "chart.period"),
+                    categories: series.map { $0.date.formatted(.dateTime.day().month(.abbreviated).year().locale(AppLanguage.locale)) },
+                    yTitle: String(localized: "chart.amount"),
+                    symbol: cm.selectedCurrency.symbol,
+                    series: [.init(
+                        name: String(localized: "netWorth.history.title"),
+                        values: series.map { chartValue($0.netWorth) },
+                        isContinuous: true
+                    )]
+                ))
             }
             .padding(16)
             .background(
@@ -331,6 +342,12 @@ struct NetWorthDashboardView: View {
                     .stroke(Color.primary.opacity(0.05), lineWidth: 0.5)
             )
         }
+    }
+
+    /// Base-currency kopecks → display-currency major units, so the axis
+    /// reads in the currency the amounts above are shown in.
+    private func chartValue(_ kopecks: Int64) -> Double {
+        Double(truncating: cm.convert(kopecks.displayAmount) as NSDecimalNumber)
     }
 
     /// Snapshot points within the currently-selected window, oldest→newest.

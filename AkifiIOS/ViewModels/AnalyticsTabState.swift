@@ -17,14 +17,19 @@ struct CategoryBreakdown {
 /// View-state for `AnalyticsTabView`: the period / account filters and every
 /// derivation the panels draw from.
 ///
+/// The period (`AnalyticsPeriodMath`, calendar-based) drives the summary
+/// tiles, the cash flow and the categories; the 6-month trend is fixed. The
+/// account filter drives every panel, the forecast and the daily limit
+/// included.
+///
 /// Memoization contract (P1): each derivation is computed at most once per
 /// distinct key and every panel reads it once per `body`. Keys are built from
 /// `DataStore.derivationRevision` — `txGenerationToken` (bumped by
 /// `rebuildCaches()`, which also runs on every FX-rate / base-currency
 /// change, so it doubles as the FX revision) plus the identity of the
 /// `transactions` / `accounts` arrays — and the inputs the derivation reads
-/// (filters, categories, subscriptions, the current day). No key hashes the
-/// rate table.
+/// (filters, the period window, categories, subscriptions, the current day).
+/// No key hashes the rate table.
 ///
 /// Demo mode (no transactions yet) feeds `DemoData` through the same
 /// derivations, keyed like real data, so the panels need no second code path.
@@ -35,10 +40,14 @@ struct CategoryBreakdown {
 /// open: once with fallback inputs, once after the state arrived.
 @Observable @MainActor
 final class AnalyticsTabState {
+    /// Drives the summary tiles, the cash flow and the categories.
     var selectedPeriod: WidgetPeriod = .month
+    /// Drives every panel.
     var selectedAccountId: String?
 
     @ObservationIgnored private(set) weak var dataStore: DataStore?
+    /// The clock — tests pin it.
+    @ObservationIgnored var now: () -> Date = { Date() }
 
     init(dataStore: DataStore? = nil) {
         self.dataStore = dataStore
@@ -63,8 +72,9 @@ final class AnalyticsTabState {
 
     private struct PeriodKey: Equatable {
         let scope: ScopeKey
-        let period: WidgetPeriod
-        let threshold: DayKey.Threshold
+        /// The calendar period, its comparison span and today (the buckets
+        /// run through today's) — a new day re-keys.
+        let window: AnalyticsPeriodMath.Window
     }
 
     private struct AggregatesKey: Equatable {
@@ -81,6 +91,7 @@ final class AnalyticsTabState {
 
     private struct ForecastKey: Equatable {
         let revision: DerivationRevision
+        let accountId: String?
         let subscriptions: ArrayIdentity<SubscriptionTracker>
         let horizonMonths: Int
         let day: String
@@ -88,6 +99,7 @@ final class AnalyticsTabState {
 
     @ObservationIgnored private let scopedMemo = Memo<ScopeKey, [Transaction]>()
     @ObservationIgnored private let periodMemo = Memo<PeriodKey, [Transaction]>()
+    @ObservationIgnored private let summaryMemo = Memo<PeriodKey, AnalyticsPeriodMath.Summary>()
     @ObservationIgnored private let aggregatesMemo = Memo<AggregatesKey, [MonthlyAggregate]>()
     @ObservationIgnored private let cashflowMemo = Memo<PeriodKey, [CashflowPoint]>(capacity: 2)
     @ObservationIgnored private let breakdownMemo = Memo<BreakdownKey, CategoryBreakdown>(capacity: 2)
@@ -96,6 +108,7 @@ final class AnalyticsTabState {
     private func removeAllMemos() {
         scopedMemo.removeAll()
         periodMemo.removeAll()
+        summaryMemo.removeAll()
         aggregatesMemo.removeAll()
         cashflowMemo.removeAll()
         breakdownMemo.removeAll()
@@ -107,6 +120,7 @@ final class AnalyticsTabState {
         [
             "scoped": scopedMemo.computeCount,
             "period": periodMemo.computeCount,
+            "summary": summaryMemo.computeCount,
             "aggregates": aggregatesMemo.computeCount,
             "cashflow": cashflowMemo.computeCount,
             "breakdown": breakdownMemo.computeCount,
@@ -119,20 +133,30 @@ final class AnalyticsTabState {
     /// True while the user has no real transactions — panels show `DemoData`.
     var isDemo: Bool { dataStore?.transactions.isEmpty ?? true }
 
+    /// The selected account while it still exists — a deleted account (or
+    /// a shared one the user left) filters nothing, like the toolbar label.
+    var selectedAccount: Account? {
+        guard let selectedAccountId else { return nil }
+        return dataStore?.accounts.first { $0.id == selectedAccountId }
+    }
+
+    private var effectiveAccountId: String? { selectedAccount?.id }
+
     private func scopeKey(_ store: DataStore) -> ScopeKey {
-        ScopeKey(revision: store.derivationRevision, accountId: selectedAccountId)
+        ScopeKey(revision: store.derivationRevision, accountId: effectiveAccountId)
     }
 
     private func periodKey(_ store: DataStore) -> PeriodKey {
-        PeriodKey(
-            scope: scopeKey(store),
-            period: selectedPeriod,
-            threshold: DayKey.Threshold(since: selectedPeriod.startDate())
-        )
+        PeriodKey(scope: scopeKey(store), window: window)
     }
 
-    /// Transactions filtered by `selectedAccountId` (no period filter); the
-    /// full set when no account is selected. `DemoData` in demo mode.
+    /// The selected period at `now` (see `AnalyticsPeriodMath`).
+    var window: AnalyticsPeriodMath.Window {
+        selectedPeriod.window(now: now())
+    }
+
+    /// Transactions filtered by the selected account (no period filter); the
+    /// full set when none is selected. `DemoData` in demo mode.
     var scopedTransactions: [Transaction] {
         guard let store = dataStore else { return [] }
         let key = scopeKey(store)
@@ -143,24 +167,42 @@ final class AnalyticsTabState {
         }
     }
 
-    /// `scopedTransactions` clipped to `selectedPeriod`.
+    /// `scopedTransactions` inside the selected calendar period.
     var periodTransactions: [Transaction] {
         guard let store = dataStore else { return [] }
         let key = periodKey(store)
         return periodMemo.value(for: key) {
-            let threshold = key.threshold
-            return scopedTransactions.filter { threshold.admits($0.date) }
+            let days = key.window.days
+            return scopedTransactions.filter { days.admits($0.date) }
         }
     }
 
-    /// Last `months` monthly aggregates (oldest first) for the summary and
-    /// trend panels; empty in demo mode (both panels handle that).
+    /// Income / expenses / difference of the selected period, and of the
+    /// previous period's same elapsed span (the change badges). Both count
+    /// rows the way Settings → «Итоги» says (`DataStore.totalsRole`), like
+    /// the monthly aggregates the tiles used to read.
+    var periodSummary: AnalyticsPeriodMath.Summary {
+        guard let store = dataStore else { return .empty }
+        let key = periodKey(store)
+        return summaryMemo.value(for: key) {
+            let amount: (Transaction) -> Decimal = { store.amountInBaseDisplay($0) }
+            let scope = key.scope.accountId
+            let role: (Transaction) -> TotalsRole? = { store.totalsRole(of: $0, scopeAccountId: scope) }
+            return AnalyticsPeriodMath.Summary(
+                current: AnalyticsPeriodMath.totals(periodTransactions, in: key.window.days, amount: amount, role: role),
+                previous: AnalyticsPeriodMath.totals(scopedTransactions, in: key.window.comparison, amount: amount, role: role)
+            )
+        }
+    }
+
+    /// Last `months` monthly aggregates (oldest first) for the trend
+    /// panel; empty in demo mode (the panel handles that).
     func monthlyAggregates(months: Int = 6) -> [MonthlyAggregate] {
         guard let store = dataStore, !store.transactions.isEmpty else { return [] }
         let key = AggregatesKey(
             scope: scopeKey(store),
             months: months,
-            utcMonth: DayKey.month(Date(), timeZone: TimeZone(identifier: "UTC") ?? .current)
+            utcMonth: DayKey.month(now(), timeZone: TimeZone(identifier: "UTC") ?? .current)
         )
         return aggregatesMemo.value(for: key) {
             store.recentMonthlyAggregates(months: months, accountId: key.scope.accountId)
@@ -168,16 +210,17 @@ final class AnalyticsTabState {
     }
 
     /// Cashflow bars for the selected period, bucketed to match it (days for
-    /// a day/week, weeks for a month, months beyond) — the picker used to
-    /// leave the bucketing stuck on "month".
+    /// a day/week, weeks for a month, months beyond); every bucket through
+    /// today's is present, an empty one as zero.
     var cashflowPoints: [CashflowPoint] {
         guard let store = dataStore else { return [] }
         let key = periodKey(store)
         return cashflowMemo.value(for: key) {
             AnalyticsViewModel.cashflowData(
                 from: periodTransactions,
-                period: AnalyticsPeriod(key.period),
-                dataStore: store,
+                window: key.window,
+                now: now(),
+                amount: { store.amountInBaseDisplay($0) },
                 role: { store.totalsRole(of: $0, scopeAccountId: key.scope.accountId) }
             )
         }
@@ -202,24 +245,32 @@ final class AnalyticsTabState {
         }
     }
 
-    /// Cash-flow forecast over `horizonMonths`. Real data only.
+    /// Cash-flow forecast over `horizonMonths` for the selected account (its
+    /// rows, its subscriptions, its balance) or for all of them. Real data
+    /// only.
     func forecast(horizonMonths: Int) -> CashFlowEngine.Forecast {
         guard let store = dataStore else {
             return CashFlowEngine.forecast(startingBalance: 0, transactions: [], subscriptions: [], monthsAhead: horizonMonths)
         }
+        let accountId = effectiveAccountId
+        let today = now()
         let key = ForecastKey(
             revision: store.derivationRevision,
+            accountId: accountId,
             subscriptions: ArrayIdentity(store.subscriptions),
             horizonMonths: horizonMonths,
-            day: DayKey.day(Date())
+            day: DayKey.day(today)
         )
         return forecastMemo.value(for: key) {
             let ctx = store.currencyContext
+            let transactions = accountId.map { id in store.transactions.filter { $0.accountId == id } }
+                ?? store.transactions
             return CashFlowEngine.forecast(
-                startingBalance: Self.startingBalance(store),
-                transactions: store.transactions,
-                subscriptions: store.subscriptions,
+                startingBalance: startingBalance,
+                transactions: transactions,
+                subscriptions: AnalyticsScope.subscriptions(store.subscriptions, accountId: accountId),
                 monthsAhead: horizonMonths,
+                now: today,
                 accountsById: ctx.accountsById,
                 fxRates: ctx.fxRates,
                 baseCode: ctx.baseCode
@@ -227,9 +278,20 @@ final class AnalyticsTabState {
         }
     }
 
-    /// Σ cached account balances (base currency) — the forecast's "today".
-    static func startingBalance(_ store: DataStore) -> Int64 {
-        store.accounts.reduce(Int64(0)) { $0 + store.balance(for: $1) }
+    /// The forecast's "today": the selected account's cached balance, or the
+    /// sum over every account (base currency kopecks).
+    var startingBalance: Int64 {
+        guard let store = dataStore else { return 0 }
+        return AnalyticsScope.startingBalance(
+            accounts: store.accounts,
+            accountId: effectiveAccountId,
+            balance: { store.balance(for: $0) }
+        )
+    }
+
+    /// The budgets behind «Доступно на сегодня» for the selected account.
+    var scopedBudgets: [Budget] {
+        AnalyticsScope.budgets(dataStore?.budgets ?? [], accountId: effectiveAccountId)
     }
 }
 
@@ -276,5 +338,15 @@ enum AnalyticsDerivations {
             )
         }
         .sorted { $0.amount != $1.amount ? $0.amount > $1.amount : $0.id < $1.id }
+    }
+
+    /// Title of an operation row: its description, or the category name
+    /// when the description is missing or empty (an empty string used to
+    /// leave a blank title — `??` only catches nil).
+    static func rowTitle(description: String?, fallback: String) -> String {
+        if let description, !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return description
+        }
+        return fallback
     }
 }

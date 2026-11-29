@@ -10160,7 +10160,7 @@
       }
     },
     "analytics.net" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10171,13 +10171,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neto"
+            "value" : "Diferencia"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Нетто"
+            "value" : "Разница"
           }
         }
       }
@@ -23056,7 +23056,7 @@
       }
     },
     "forecast.netMonthly" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -23067,13 +23067,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neto/mes"
+            "value" : "Diferencia/mes"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Чисто/мес"
+            "value" : "Разница/мес"
           }
         }
       }
@@ -48797,6 +48797,150 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Новая запись"
+          }
+        }
+      }
+    },
+    "analytics.compare.caption %@" : {
+      "comment" : "Analytics summary tiles: what the % badges compare with — the same span of the previous period, e.g. «1–29 окт.»",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compared with %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparado con %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сравнение с %@"
+          }
+        }
+      }
+    },
+    "analytics.change.up %lld" : {
+      "comment" : "VoiceOver label of the % badge on an Analytics summary tile",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "up %lld%%"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un %lld %% más"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "больше на %lld %%"
+          }
+        }
+      }
+    },
+    "analytics.change.down %lld" : {
+      "comment" : "VoiceOver label of the % badge on an Analytics summary tile",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "down %lld%%"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un %lld %% menos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "меньше на %lld %%"
+          }
+        }
+      }
+    },
+    "analytics.trend.sixMonths" : {
+      "comment" : "Subtitle of the income & expense trend: its window is fixed, the period picker does not drive it",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last 6 months"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Últimos 6 meses"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "За 6 месяцев"
+          }
+        }
+      }
+    },
+    "analytics.detailedReport" : {
+      "comment" : "Link from Analytics to the Reports screen",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detailed report"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informe detallado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подробный отчёт"
+          }
+        }
+      }
+    },
+    "analytics.openOperation.hint" : {
+      "comment" : "VoiceOver hint of an operation row in the Analytics / Reports category lists",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the transaction"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre la operación"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывает операцию"
           }
         }
       }
