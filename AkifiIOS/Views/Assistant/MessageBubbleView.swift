@@ -1,25 +1,38 @@
 import SwiftUI
+import UIKit
 
 struct MessageBubbleView: View {
     let message: ChatMessage
+    /// Ticked smart budgets (indices into the action's `budgets`).
+    var selectedBudgets: Set<Int> = []
+    /// This answer's action is being previewed or confirmed.
+    var isActionBusy = false
+    /// «Повторить» is available (no other question is pending).
+    var canRetry = true
     var onAction: ((AssistantAction) -> Void)?
     var onRecommendedAction: ((RecommendedAction) -> Void)?
     var onThumbsUp: (() -> Void)?
     var onThumbsDown: (() -> Void)?
+    var onToggleBudget: ((Int) -> Void)?
+    var onRetry: (() -> Void)?
 
-    @State private var selectedBudgetIndices: Set<Int> = []
-    @State private var budgetIndicesInitialized = false
+    @State private var copied = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var isUser: Bool { message.role == .user }
-    private var isSmartBudget: Bool {
-        message.actions?.contains { $0.type == .smartBudgetCreate } == true
+
+    private var smartBudgetAction: AssistantAction? {
+        SmartBudgetSelection.action(in: message.actions)
     }
 
-    private var budgetFacts: [(index: Int, text: String)] {
-        guard let facts = message.facts else { return [] }
-        return facts.enumerated().compactMap { idx, fact in
-            fact.contains("→") ? (idx, fact) : nil
-        }
+    private var proposedBudgets: [SmartBudgetItem] {
+        SmartBudgetSelection.budgets(of: smartBudgetAction)
+    }
+
+    /// Fact line index → budget index, for the lines that get a checkbox.
+    private var budgetRowByFact: [Int: Int] {
+        let rows = SmartBudgetSelection.rows(facts: message.facts, budgets: proposedBudgets)
+        return Dictionary(uniqueKeysWithValues: rows.map { ($0.factIndex, $0.budgetIndex) })
     }
 
     var body: some View {
@@ -33,15 +46,63 @@ struct MessageBubbleView: View {
     // MARK: - User Bubble
 
     private var userBubble: some View {
-        HStack {
-            Spacer(minLength: 80)
-            Text(message.content)
-                .font(.body)
-                .foregroundStyle(.white)
-                .textSelection(.enabled)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .background(Color.accent, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        VStack(alignment: .trailing, spacing: 2) {
+            HStack {
+                Spacer(minLength: 80)
+                Text(message.content)
+                    .font(.body)
+                    .foregroundStyle(.white)
+                    .textSelection(.enabled)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .background(Color.accent, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            }
+            if message.sendState != .sent {
+                sendStateRow
+            }
+        }
+    }
+
+    /// Under a question that got no answer: why, and «Повторить» (below
+    /// the reason at accessibility text sizes).
+    private var sendStateRow: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+        return layout {
+            Label {
+                Text(sendStateText)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: message.sendState == .stopped ? "stop.circle" : "exclamationmark.circle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(message.sendState == .stopped ? Color.secondary : Color.expense)
+            }
+            .padding(.leading, 40)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            Button {
+                onRetry?()
+            } label: {
+                Text(String(localized: "assistant.retry"))
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .tint(Color.accent)
+            .disabled(!canRetry)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var sendStateText: String {
+        switch message.sendState {
+        case .sent: ""
+        case .stopped: String(localized: "assistant.stopped")
+        case .failed(let reason): reason
         }
     }
 
@@ -74,8 +135,11 @@ struct MessageBubbleView: View {
                     .padding(.top, 8)
             }
 
-            // Action buttons
-            if let actions = message.actions?.filter({ $0.type.isExecutionAction }), !actions.isEmpty {
+            // An action runs once: after its result only the result shows.
+            if let result = message.actionResult {
+                actionResultView(result)
+                    .padding(.top, 12)
+            } else if let actions = message.actions?.filter({ $0.type.isExecutionAction }), !actions.isEmpty {
                 actionButtons(actions)
                     .padding(.top, 12)
             }
@@ -86,80 +150,106 @@ struct MessageBubbleView: View {
                     .padding(.top, 12)
             }
 
-            // Action result
-            if let result = message.actionResult {
-                actionResultView(result)
-                    .padding(.top, 8)
-            }
-
-            // Feedback
-            if !isUser, message.requestId != nil {
-                feedbackRow
-                    .padding(.top, 6)
-            }
+            footerRow
+                .padding(.top, 6)
         }
         // The answer is content: a regular card on the grouped background.
         .akifiCard()
+        .contextMenu {
+            Button {
+                copyAnswer()
+            } label: {
+                Label(String(localized: "assistant.copy"), systemImage: "doc.on.doc")
+            }
+        }
     }
 
     // MARK: - Facts
 
     @ViewBuilder
     private func factsSection(_ facts: [String]) -> some View {
+        let checkboxRows = budgetRowByFact
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(facts.enumerated()), id: \.offset) { index, fact in
-                if isSmartBudget && fact.contains("→") {
-                    Button {
-                        if selectedBudgetIndices.contains(index) {
-                            selectedBudgetIndices.remove(index)
-                        } else {
-                            selectedBudgetIndices.insert(index)
-                        }
-                    } label: {
-                        HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: selectedBudgetIndices.contains(index) ? "checkmark.square.fill" : "square")
-                                .font(.body)
-                                .foregroundStyle(selectedBudgetIndices.contains(index) ? Color.accent : Color.gray)
-                            Text(fact)
-                                .font(.subheadline)
-                                .foregroundStyle(selectedBudgetIndices.contains(index) ? .primary : .secondary)
-                                .multilineTextAlignment(.leading)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selectedBudgetIndices.contains(index) ? .isSelected : [])
+                if let budgetIndex = checkboxRows[index] {
+                    budgetCheckbox(fact, budgetIndex: budgetIndex)
                 } else {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text("\u{2022}")
                             .font(.subheadline)
                             .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
                         Text(fact)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                        if let percentRange = fact.range(of: #"(\d+)%"#, options: .regularExpression),
-                           let percent = Int(fact[percentRange].dropLast()) {
-                            ProgressView(value: Double(min(percent, 100)), total: 100)
-                                .tint(percent > 50 ? .red : .orange)
-                                .frame(width: 60)
-                        }
+                        factMetric(fact)
                     }
                 }
             }
         }
-        .onAppear {
-            if isSmartBudget && !budgetIndicesInitialized {
-                selectedBudgetIndices = Set(budgetFacts.map(\.index))
-                budgetIndicesInitialized = true
+    }
+
+    private func budgetCheckbox(_ fact: String, budgetIndex: Int) -> some View {
+        let isOn = selectedBudgets.contains(budgetIndex)
+        return Button {
+            HapticManager.selection()
+            onToggleBudget?(budgetIndex)
+        } label: {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: isOn ? "checkmark.square.fill" : "square")
+                    .font(.body)
+                    .foregroundStyle(isOn ? Color.accent : Color.secondary)
+                    .accessibilityHidden(true)
+                Text(fact)
+                    .font(.subheadline)
+                    .foregroundStyle(isOn ? .primary : .secondary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
             }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(message.actionResult != nil || isActionBusy)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    /// A bar for a level, an arrow for a change — coloured only when the
+    /// line says whether it is good or bad news (`AssistantFactMetric`).
+    @ViewBuilder
+    private func factMetric(_ fact: String) -> some View {
+        switch AssistantFactMetric.classify(fact) {
+        case .level(let percent, let tone):
+            ProgressView(value: percent, total: 100)
+                .tint(color(for: tone))
+                .frame(width: 60)
+                .accessibilityHidden(true)
+        case .change(_, let isUp, let tone) where tone != .neutral:
+            Image(systemName: isUp ? "arrow.up.right" : "arrow.down.right")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(color(for: tone))
+                .accessibilityHidden(true)
+        default:
+            EmptyView()
+        }
+    }
+
+    private func color(for tone: AssistantFactMetric.Tone) -> Color {
+        switch tone {
+        case .good: .income
+        case .warning: .warning
+        case .bad: .expense
+        case .neutral: .accent
         }
     }
 
     // MARK: - Action Buttons
 
     /// Executable actions: full-width glass capsules (system bordered
-    /// capsules before iOS 26) in the accent colour.
+    /// capsules before iOS 26) in the accent colour. While the action is
+    /// being previewed or confirmed the button shows progress and is off.
     private func actionButtons(_ actions: [AssistantAction]) -> some View {
         VStack(spacing: 8) {
             ForEach(actions) { action in
@@ -167,14 +257,13 @@ struct MessageBubbleView: View {
                     onAction?(action)
                 } label: {
                     Label {
-                        if action.type == .smartBudgetCreate {
-                            let count = selectedBudgetIndices.count
-                            Text(String(localized: "assistant.createBudgets \(count)"))
-                        } else {
-                            Text(action.label)
-                        }
+                        Text(actionTitle(action))
                     } icon: {
-                        Image(systemName: "play.circle.fill")
+                        if isActionBusy {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "play.circle.fill")
+                        }
                     }
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
@@ -183,9 +272,20 @@ struct MessageBubbleView: View {
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
                 .tint(Color.accent)
-                .disabled(action.type == .smartBudgetCreate && selectedBudgetIndices.isEmpty)
+                .disabled(isActionBusy || nothingTicked(action))
             }
         }
+    }
+
+    private func actionTitle(_ action: AssistantAction) -> String {
+        guard action.type == .smartBudgetCreate, !proposedBudgets.isEmpty else { return action.label }
+        let selection: Set<Int>? = budgetRowByFact.isEmpty ? nil : selectedBudgets
+        let count = SmartBudgetSelection.count(budgets: proposedBudgets, selected: selection)
+        return String(localized: "assistant.createBudgets \(count)")
+    }
+
+    private func nothingTicked(_ action: AssistantAction) -> Bool {
+        action.type == .smartBudgetCreate && !budgetRowByFact.isEmpty && selectedBudgets.isEmpty
     }
 
     // MARK: - Recommended Actions
@@ -220,19 +320,46 @@ struct MessageBubbleView: View {
     // MARK: - Action Result
 
     private func actionResultView(_ result: ChatMessage.ActionResultState) -> some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: result.success ? "checkmark.circle.fill" : "xmark.circle.fill")
                 .font(.subheadline)
+                .accessibilityHidden(true)
             Text(result.message)
-                .font(.subheadline)
+                .font(.subheadline.weight(.medium))
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(result.success ? .green : .red)
+        .foregroundStyle(result.success ? Color.income : Color.expense)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
-    // MARK: - Feedback
+    // MARK: - Footer: feedback and copy
+
+    private var footerRow: some View {
+        HStack(spacing: 4) {
+            if message.requestId != nil {
+                feedbackControls
+            }
+            Spacer(minLength: 0)
+            Button {
+                copyAnswer()
+            } label: {
+                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(copied ? String(localized: "assistant.copied") : String(localized: "assistant.copy"))
+            // 44 pt target; keep the symbol's visual edge on the card's text edge.
+            .padding(.trailing, -12)
+        }
+    }
 
     @ViewBuilder
-    private var feedbackRow: some View {
+    private var feedbackControls: some View {
         if let feedback = message.feedback {
             HStack(spacing: 6) {
                 Image(systemName: feedback > 0 ? "hand.thumbsup.fill" : "hand.thumbsdown.fill")
@@ -242,6 +369,7 @@ struct MessageBubbleView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            .frame(minHeight: 44)
         } else {
             HStack(spacing: 4) {
                 Button { onThumbsUp?() } label: {
@@ -269,4 +397,16 @@ struct MessageBubbleView: View {
         }
     }
 
+    // MARK: - Copy
+
+    private func copyAnswer() {
+        UIPasteboard.general.string = AssistantCopyText.plain(message.content)
+        HapticManager.light()
+        UIAccessibility.post(notification: .announcement, argument: String(localized: "assistant.copied"))
+        copied = true
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            copied = false
+        }
+    }
 }

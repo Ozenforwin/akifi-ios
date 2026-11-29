@@ -27,6 +27,8 @@ enum UIHarnessSweepScreen: String, CaseIterable {
     // that match nothing, the «Удалено · Отменить» toast, the new-entry
     // forms (`transferForm`: quick entry's hand-over, 5 000 typed).
     case filterChips, filterEmpty, deleteToast, transactionForm, transferForm
+    // Assistant states and AI settings (UIHarnessAssistant.swift)
+    case assistantStates, assistantBudgets, assistantPending, assistantHistory, aiSettings
 
     static var requested: UIHarnessSweepScreen? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -218,6 +220,16 @@ struct UIHarnessSweepScreenView: View {
             })
         case .aiConsent:
             UIHarnessAssistantHost(prepare: { vm in vm.showAIConsent = true })
+        case .assistantStates:
+            UIHarnessAssistantHost(prepare: { vm in UIHarnessAssistantStates.prepareStates(vm) })
+        case .assistantBudgets:
+            UIHarnessAssistantHost(prepare: { vm in UIHarnessAssistantStates.prepareBudgets(vm) })
+        case .assistantPending:
+            UIHarnessAssistantHost(prepare: { vm in UIHarnessAssistantStates.preparePending(vm) })
+        case .assistantHistory:
+            UIHarnessAssistantHost(prepare: { vm in vm.showConversations = true })
+        case .aiSettings:
+            UIHarnessAISettings()
         }
     }
 }
@@ -399,6 +411,8 @@ private struct UIHarnessAssistantHost: View {
         .tint(Color.accent)
         .onAppear {
             viewModel.dataStore = app.dataStore
+            // Fixtures instead of the server (history, a pending answer).
+            viewModel.repo = UIHarnessAssistantBackend()
             // A current conversation keeps the welcome screen from asking
             // the server for the last chat.
             viewModel.currentConversation = AiConversation(
