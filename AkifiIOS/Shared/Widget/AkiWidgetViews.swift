@@ -70,6 +70,41 @@ extension View {
             self
         }
     }
+
+    /// The design's point size, scaled with Dynamic Type like the text
+    /// style of about that size (UX audit 2026-11-29: 35 fixed sizes ignored
+    /// it). The views cap the size category and every text may shrink back
+    /// (`minimumScaleFactor`), so a large setting can't break a layout.
+    func akiFont(_ size: CGFloat, _ weight: Font.Weight, design: Font.Design = .rounded) -> some View {
+        modifier(AkiScaledFont(size: size, weight: weight, design: design))
+    }
+}
+
+enum AkiType {
+    /// The text style whose default size (Large) is nearest to `size`.
+    static func textStyle(for size: CGFloat) -> Font.TextStyle {
+        let styles: [(Font.TextStyle, CGFloat)] = [
+            (.caption2, 11), (.caption, 12), (.footnote, 13), (.subheadline, 15), (.callout, 16),
+            (.body, 17), (.title3, 20), (.title2, 22), (.title, 28), (.largeTitle, 34),
+        ]
+        return styles.min { abs($0.1 - size) < abs($1.1 - size) }!.0
+    }
+}
+
+private struct AkiScaledFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let weight: Font.Weight
+    private let design: Font.Design
+
+    init(size: CGFloat, weight: Font.Weight, design: Font.Design) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: AkiType.textStyle(for: size))
+        self.weight = weight
+        self.design = design
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: weight, design: design))
+    }
 }
 
 /// The widget's background in a mood (the container background).
@@ -147,19 +182,19 @@ struct AkiSmallCardView: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(card.label.uppercased())
-                        .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+                        .akiFont(10.5, .heavy)
                         .tracking(0.8)
                         .foregroundStyle(ink.sub)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Text(card.big)
-                        .font(.system(size: 27, weight: .black, design: .rounded))
+                        .akiFont(27, .black)
                         .monospacedDigit()
                         .foregroundStyle(ink.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                     Text(card.caption)
-                        .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                        .akiFont(11.5, .bold)
                         .foregroundStyle(ink.sub)
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
@@ -177,7 +212,7 @@ struct AkiSmallCardView: View {
                     }
                     if !card.foot.isEmpty {
                         Text(card.foot)
-                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .akiFont(10, .bold)
                             .monospacedDigit()
                             .foregroundStyle(ink.sub)
                             .lineLimit(2)
@@ -195,6 +230,8 @@ struct AkiSmallCardView: View {
         .accessibilityLabel(Text(verbatim: card.label))
         .accessibilityValue(Text(verbatim: [card.big, card.caption, card.foot].filter { !$0.isEmpty }.joined(separator: ", ")))
         .widgetURL(URL(string: card.deepLink))
+        // Dynamic Type up to xxLarge on a small widget (liquid-glass.md §11).
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }
 
@@ -224,7 +261,7 @@ struct AkiTodayMediumView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(AkiCopy.headline(snapshot, day: day, mood: mood))
-                    .font(.system(size: 16, weight: .black, design: .rounded))
+                    .akiFont(16, .black)
                     .foregroundStyle(ink.ink)
                     .lineLimit(3)
                     .minimumScaleFactor(0.75)
@@ -235,7 +272,7 @@ struct AkiTodayMediumView: View {
                 }
                 if !meta.isEmpty, mood != .nudge {
                     Text(meta)
-                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        .akiFont(10.5, .bold)
                         .monospacedDigit()
                         .foregroundStyle(ink.sub)
                         .lineLimit(1)
@@ -250,6 +287,7 @@ struct AkiTodayMediumView: View {
             .padding(.trailing, 14)
         }
         .clipped()
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
 
@@ -267,7 +305,7 @@ struct AkiQuickButtons: View {
             button(String(localized: "aki.quick.income", defaultValue: "Доход"), symbol: "plus", ink: ink, fill: fill, mode: .income)
             Link(destination: QuickAddWidgetLinks.open(.voice)) {
                 Image(systemName: "mic.fill")
-                    .font(.system(size: 13, weight: .bold))
+                    .akiFont(13, .bold, design: .default)
                     .foregroundStyle(full ? (palette.isDark ? Color(akiHex: "#14213D") : .white) : .primary)
                     .frame(width: 34, height: 34)
                     .background(full ? (palette.isDark ? Color(akiHex: "#FFC94D") : Color(akiHex: "#14213D")) : fill, in: Capsule())
@@ -280,9 +318,9 @@ struct AkiQuickButtons: View {
         Link(destination: QuickAddWidgetLinks.open(mode)) {
             HStack(spacing: 4) {
                 Image(systemName: symbol)
-                    .font(.system(size: 11, weight: .black))
+                    .akiFont(11, .black, design: .default)
                 Text(title)
-                    .font(.system(size: 12.5, weight: .heavy, design: .rounded))
+                    .akiFont(12.5, .heavy)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
@@ -308,12 +346,12 @@ struct AkiTodayEmptyView: View {
                     .frame(width: 104, height: 104)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(card.big)
-                        .font(.system(size: 20, weight: .black, design: .rounded))
+                        .akiFont(20, .black)
                         .foregroundStyle(ink.ink)
                         .lineLimit(2)
                         .minimumScaleFactor(0.7)
                     Text(card.caption)
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .akiFont(13, .bold)
                         .foregroundStyle(ink.sub)
                         .lineLimit(2)
                 }
@@ -323,6 +361,7 @@ struct AkiTodayEmptyView: View {
         }
         .accessibilityElement(children: .combine)
         .widgetURL(URL(string: "akifi://home"))
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
 
@@ -353,6 +392,7 @@ struct AkiTodayLargeView: View {
             }
         }
         .padding(16)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     // MARK: Regular day
@@ -364,7 +404,7 @@ struct AkiTodayLargeView: View {
                 .frame(width: 96, height: 96)
             VStack(alignment: .leading, spacing: 8) {
                 Text(AkiCopy.headline(snapshot, day: day, mood: mood))
-                    .font(.system(size: 14.5, weight: .heavy, design: .rounded))
+                    .akiFont(14.5, .heavy)
                     .foregroundStyle(ink.ink)
                     .lineLimit(3)
                     .minimumScaleFactor(0.75)
@@ -377,10 +417,10 @@ struct AkiTodayLargeView: View {
                 if day.streak.days > 0 {
                     HStack(spacing: 5) {
                         Image(systemName: "flame.fill")
-                            .font(.system(size: 10, weight: .bold))
+                            .akiFont(10, .bold, design: .default)
                             .foregroundStyle(renderingMode == .fullColor ? Color(akiHex: "#F2711C") : .primary)
                         Text(String(format: String(localized: "aki.streak.inRow", defaultValue: "%@ подряд"), AkiCopy.days(day.streak.days)))
-                            .font(.system(size: 11.5, weight: .heavy, design: .rounded))
+                            .akiFont(11.5, .heavy)
                             .foregroundStyle(renderingMode == .fullColor ? Color(akiHex: "#4F2100") : .primary)
                             .lineLimit(1)
                     }
@@ -398,7 +438,7 @@ struct AkiTodayLargeView: View {
         if !repeats.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Text(String(localized: "widget.quickAdd.repeat", defaultValue: "Повторить").uppercased())
-                    .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+                    .akiFont(10.5, .heavy)
                     .tracking(0.8)
                     .foregroundStyle(ink.sub)
                 HStack(spacing: 6) {
@@ -406,11 +446,11 @@ struct AkiTodayLargeView: View {
                         Link(destination: QuickAddWidgetLinks.url(for: item)) {
                             VStack(spacing: 0) {
                                 Text(item.title)
-                                    .font(.system(size: 11.5, weight: .heavy, design: .rounded))
+                                    .akiFont(11.5, .heavy)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.75)
                                 Text(item.amountText)
-                                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                    .akiFont(10.5, .bold)
                                     .monospacedDigit()
                                     .opacity(0.75)
                                     .lineLimit(1)
@@ -436,13 +476,13 @@ struct AkiTodayLargeView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(String(localized: "aki.limit.label", defaultValue: "На сегодня").uppercased())
-                    .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+                    .akiFont(10.5, .heavy)
                     .tracking(0.8)
                     .foregroundStyle(ink.sub)
                 Spacer(minLength: 8)
                 if let limit = day.limit {
                     Text(AkiCopy.spentOfLimit(day.spent, limit, snapshot))
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .akiFont(11, .bold)
                         .monospacedDigit()
                         .foregroundStyle(ink.sub)
                         .lineLimit(1)
@@ -451,7 +491,7 @@ struct AkiTodayLargeView: View {
             }
             if let limit = day.limit, let remaining = day.remaining {
                 Text(AkiCopy.money(remaining, snapshot))
-                    .font(.system(size: 26, weight: .black, design: .rounded))
+                    .akiFont(26, .black)
                     .monospacedDigit()
                     .foregroundStyle(ink.ink)
                     .lineLimit(1)
@@ -459,7 +499,7 @@ struct AkiTodayLargeView: View {
                 AkiProgressBar(progress: limit > 0 ? Double(day.spent) / Double(limit) : 0, ink: ink)
             } else {
                 Text(String(localized: "aki.limit.none", defaultValue: "создай бюджет — посчитаю лимит"))
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .akiFont(13, .bold)
                     .foregroundStyle(ink.ink)
                     .lineLimit(2)
             }
@@ -476,7 +516,7 @@ struct AkiTodayLargeView: View {
             ForEach(AkiCopy.week(snapshot, on: date)) { item in
                 VStack(spacing: 4) {
                     Text(item.label)
-                        .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+                        .akiFont(10.5, .heavy)
                         .foregroundStyle(ink.sub)
                         .lineLimit(1)
                     ZStack {
@@ -484,7 +524,7 @@ struct AkiTodayLargeView: View {
                         case .done:
                             Circle().fill(orange)
                             Image(systemName: "checkmark")
-                                .font(.system(size: 10, weight: .black))
+                                .akiFont(10, .black, design: .default)
                                 .foregroundStyle(full ? .white : Color(.systemBackground))
                         case .today:
                             Circle().strokeBorder(orange, style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
@@ -509,17 +549,17 @@ struct AkiTodayLargeView: View {
                 .frame(width: 128, height: 128)
             VStack(alignment: .leading, spacing: 0) {
                 Text(String(localized: "aki.streak.milestone.label", defaultValue: "Новая веха").uppercased())
-                    .font(.system(size: 11, weight: .heavy, design: .rounded))
+                    .akiFont(11, .heavy)
                     .tracking(0.8)
                     .foregroundStyle(ink.sub)
                 Text(verbatim: "\(milestone)")
-                    .font(.system(size: 60, weight: .black, design: .rounded))
+                    .akiFont(60, .black)
                     .monospacedDigit()
                     .foregroundStyle(ink.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                 Text(String(localized: "aki.streak.milestone.inRow", defaultValue: "дней подряд!"))
-                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .akiFont(14, .heavy)
                     .foregroundStyle(ink.sub)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -533,13 +573,13 @@ struct AkiTodayLargeView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(String(format: String(localized: "aki.streak.milestone.nextLong", defaultValue: "Следующая веха — %lld"), next))
-                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .akiFont(13, .heavy)
                         .foregroundStyle(ink.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Spacer(minLength: 8)
                     Text(verbatim: "\(milestone) / \(next)")
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .akiFont(11, .bold)
                         .monospacedDigit()
                         .foregroundStyle(ink.sub)
                 }
@@ -552,7 +592,7 @@ struct AkiTodayLargeView: View {
 
         Link(destination: URL(string: "akifi://home")!) {
             Text(String(localized: "aki.achievements", defaultValue: "Смотреть достижения"))
-                .font(.system(size: 14, weight: .heavy, design: .rounded))
+                .akiFont(14, .heavy)
                 .foregroundStyle(renderingMode == .fullColor ? .white : Color(.systemBackground))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -581,14 +621,20 @@ struct AkiAccessoryView: View {
     private var nudging: Bool { day.streak.atRisk && day.isEvening }
 
     var body: some View {
-        switch family {
-        case .accessoryInline:
-            Text(AkiCopy.inline(snapshot, day: day))
-        case .accessoryRectangular:
-            rectangular
-        default:
-            if kind == .streak { streakCircle } else { limitCircle }
+        Group {
+            switch family {
+            case .accessoryInline:
+                // Money is redacted while the iPhone is locked (like the
+                // «Счёт» widget); the evening nudge stays readable.
+                Text(AkiCopy.inline(snapshot, day: day))
+                    .privacySensitive(AkiCopy.lockScreenShowsMoney(day: day))
+            case .accessoryRectangular:
+                rectangular
+            default:
+                if kind == .streak { streakCircle } else { limitCircle }
+            }
         }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     private var limitCircle: some View {
@@ -615,9 +661,9 @@ struct AkiAccessoryView: View {
             AccessoryWidgetBackground()
             VStack(spacing: -1) {
                 Image(systemName: nudging ? "exclamationmark.triangle.fill" : "flame.fill")
-                    .font(.system(size: 9, weight: .bold))
+                    .akiFont(9, .bold, design: .default)
                 Text(verbatim: "\(day.streak.days)")
-                    .font(.system(size: 20, weight: .black, design: .rounded))
+                    .akiFont(20, .black)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
@@ -626,7 +672,7 @@ struct AkiAccessoryView: View {
                 Text(nudging
                      ? String(localized: "aki.lock.burning", defaultValue: "сгорит")
                      : String(localized: "aki.lock.days", defaultValue: "дней"))
-                    .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                    .akiFont(8.5, .bold)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
@@ -667,18 +713,22 @@ struct AkiAccessoryView: View {
                 .frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 0) {
                 Text(lines.top)
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .akiFont(11, .bold)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                // The amounts are redacted while the iPhone is locked; the
+                // evening countdown is no money and stays.
                 Text(lines.main)
-                    .font(.system(size: 19, weight: .black, design: .rounded))
+                    .akiFont(19, .black)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+                    .privacySensitive(!nudging)
                 Text(lines.sub)
-                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .akiFont(10.5, .bold)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                    .privacySensitive(AkiCopy.lockScreenShowsMoney(day: day))
             }
             Spacer(minLength: 0)
         }

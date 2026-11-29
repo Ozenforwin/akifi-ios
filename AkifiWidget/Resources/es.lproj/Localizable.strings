@@ -14,7 +14,7 @@
 /* Streak widget */
 "widget.streak.title" = "Racha";
 "widget.streak.displayName" = "Racha";
-"widget.streak.description" = "Días consecutivos registrando transacciones";
+"widget.streak.description" = "Días seguidos registrando operaciones";
 "widget.streak.daysShort" = "d.";
 "widget.streak.nextMilestone" = "Hasta %d";
 "widget.streak.lockLabel" = "Racha: %d d.";
@@ -101,7 +101,7 @@
 "aki.streak.milestone.label" = "Nuevo hito";
 "aki.streak.milestone.cap" = "sin fallar ni un día";
 "aki.streak.milestone.next" = "siguiente — %lld";
-"aki.streak.milestone.inRow" = "días seguidos!";
+"aki.streak.milestone.inRow" = "días seguidos";
 "aki.streak.milestone.nextLong" = "Siguiente hito — %lld";
 "aki.streak.risk.label" = "Racha · %@";
 "aki.streak.risk.cap" = "hasta medianoche — anota al menos un gasto";

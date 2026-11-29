@@ -341,7 +341,7 @@ enum UIHarnessScreen: String, CaseIterable, Hashable {
 
     var presentation: Presentation {
         switch self {
-        case .settings, .journal, .components: .root
+        case .settings, .components: .root
         case .savingsForm, .contribution, .depositForm, .challengeDetail, .challengeForm,
              .journalForm, .receipt, .currencyPicker: .sheet
         case .levelUp, .streak: .overlay
@@ -390,8 +390,6 @@ struct UIHarnessScreenHost: View {
     @ViewBuilder
     private var rootScreen: some View {
         switch screen {
-        case .journal:
-            JournalTabView()
         case .components:
             NavigationStack { UIHarnessComponentsGallery() }
         default:
@@ -445,6 +443,7 @@ private struct UIHarnessPushedScreen: View {
         case .skillTree: SkillTreeView()
         case .fire: FIREProjectionView()
         case .compound: CompoundCalculatorView()
+        case .journal: JournalView()
         case .journalDetail:
             if let note = UIHarnessFixtures.notes().first(where: { $0.noteType == .reflection }) {
                 JournalNoteDetailView(note: note, viewModel: app.journalViewModel, dataStore: app.dataStore)

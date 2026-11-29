@@ -35,7 +35,7 @@ struct TagManagementView: View {
                             let count = viewModel.tagUsageCount(tag)
                             Text(
                                 String(
-                                    format: String(localized: "journal.tagManagement.usageCount %lld"),
+                                    format: String(localized: "journal.tagManagement.usageCount %lld"), locale: AppLanguage.locale,
                                     count
                                 )
                             )

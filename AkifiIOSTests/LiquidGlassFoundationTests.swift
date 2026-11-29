@@ -155,8 +155,10 @@ final class LiquidGlassFoundationTests: XCTestCase {
         XCTAssertEqual(AssistantRoute(.transactions(categoryFilter: "x", merchantFilter: nil, highlightTxIds: nil)),
                        .selectTab(.transactions))
         XCTAssertEqual(AssistantRoute(.budgets), .selectTab(.budgets))
-        XCTAssertEqual(AssistantRoute(.savings), .selectTab(.budgets))
-        XCTAssertEqual(AssistantRoute(.journal), .none)
+        // UX audit 2026-11-29: savings and the journal open their own
+        // screens (see SettingsRoutingLocalizationTests).
+        XCTAssertEqual(AssistantRoute(.savings), .openScreen(.savings))
+        XCTAssertEqual(AssistantRoute(.journal), .openScreen(.journal))
         XCTAssertEqual(AssistantRoute(.addExpense), .addExpense)
         XCTAssertEqual(AssistantRoute(.addIncome), .addIncome)
     }

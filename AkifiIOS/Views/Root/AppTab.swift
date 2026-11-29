@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 // MARK: - App Tab
 
@@ -6,10 +7,10 @@ import Foundation
 ///
 /// The bar (1.6): Главная · Операции · Аналитика · Бюджеты, plus the
 /// Assistant as the separate trailing round tab (`role: .search`).
-/// `journal` is not in the bar — it wasn't before 1.6 either: no tab item,
-/// deep link, push or assistant action selects it (`NavigationTarget.journal`
-/// is a no-op). The case stays so the type keeps its meaning for callers and
-/// a stray selection is folded back into the bar by `resolvedForTabBar`.
+/// `journal` is not in the bar: the Journal is a row in «Бета-функции», and
+/// a push or the assistant opens it as an `AppScreen` (UX audit 2026-11-29).
+/// The case stays so the type keeps its meaning for callers and a stray
+/// selection is folded back into the bar by `resolvedForTabBar`.
 enum AppTab: Int, CaseIterable, Sendable {
     case home = 0
     case transactions = 1
@@ -75,6 +76,7 @@ enum AppTab: Int, CaseIterable, Sendable {
     }
 
     /// Tab named by a push notification's `tab` payload (AppDelegate).
+    /// Screens without a tab («journal», «savings») are `AppScreen`s.
     init?(pushTarget: String) {
         switch pushTarget {
         case "home": self = .home
@@ -86,22 +88,91 @@ enum AppTab: Int, CaseIterable, Sendable {
     }
 }
 
+// MARK: - Screens outside the tab bar
+
+/// Beta screens a notification or the assistant opens directly. They live
+/// in Settings → «Бета-функции»; opened from outside they come up as a
+/// sheet over the current tab (`AppScreenSheet`), so the user keeps their
+/// place.
+enum AppScreen: String, Identifiable, CaseIterable, Sendable {
+    /// The weekly digest (`NotificationManager.scheduleWeeklyDigest`).
+    case journal
+    /// The savings-milestone push (`smart-notifications`, `tab: "savings"`)
+    /// and the assistant's «накопления».
+    case savings
+
+    var id: String { rawValue }
+
+    init?(pushTarget: String) {
+        switch pushTarget {
+        case "journal": self = .journal
+        case "savings", "goals": self = .savings
+        default: return nil
+        }
+    }
+
+    /// Screen name sent with the screen-view analytics event.
+    var screenName: String {
+        switch self {
+        case .journal: "Journal"
+        case .savings: "Savings"
+        }
+    }
+}
+
+/// Where a tapped notification leads: a tab, or a screen over it.
+enum PushRoute: Equatable, Sendable {
+    case tab(AppTab)
+    case screen(AppScreen)
+
+    init?(pushTarget: String) {
+        if let tab = AppTab(pushTarget: pushTarget) {
+            self = .tab(tab)
+        } else if let screen = AppScreen(pushTarget: pushTarget) {
+            self = .screen(screen)
+        } else {
+            return nil
+        }
+    }
+}
+
+/// A tapped notification's route, kept until the signed-in UI takes it: a
+/// tap that cold-starts the app arrives before `MainTabView` exists (a
+/// `NotificationCenter` post was lost then).
+@Observable @MainActor
+final class PushRouteInbox {
+    static let shared = PushRouteInbox()
+    private(set) var pending: PushRoute?
+
+    /// The tapped notification's `tab` payload; unknown values are ignored.
+    func receive(_ target: String) {
+        if let route = PushRoute(pushTarget: target) { pending = route }
+    }
+
+    /// The waiting route, once.
+    func take() -> PushRoute? {
+        defer { pending = nil }
+        return pending
+    }
+}
+
 // MARK: - Assistant navigation
 
 /// What `MainTabView` does with a navigation request coming from the
-/// assistant: switch tab or open an add form.
+/// assistant: switch tab, open a screen over it, or open an add form.
 enum AssistantRoute: Equatable, Sendable {
     case selectTab(AppTab)
+    case openScreen(AppScreen)
     case addExpense
     case addIncome
-    /// Nothing to do (Journal has no bar tab — unchanged since before 1.6).
-    case none
 
     init(_ target: NavigationTarget) {
         switch target {
         case .transactions: self = .selectTab(.transactions)
-        case .budgets, .savings: self = .selectTab(.budgets)
-        case .journal: self = .none
+        case .budgets: self = .selectTab(.budgets)
+        // The Budgets tab has no savings goals: the goals list itself.
+        case .savings: self = .openScreen(.savings)
+        case .journal: self = .openScreen(.journal)
         case .addExpense: self = .addExpense
         case .addIncome: self = .addIncome
         }

@@ -64,6 +64,7 @@ struct CategoriesManagementView: View {
     }
 
     var body: some View {
+        let counts = txCountByCategory
         List {
             // Expense / income switch scrolls with the list (no sticky
             // header under the bar).
@@ -80,7 +81,7 @@ struct CategoriesManagementView: View {
 
             Section {
                 ForEach(visibleCategories) { cat in
-                    categoryRow(cat)
+                    categoryRow(cat, count: counts[cat.id] ?? 0)
                 }
             } footer: {
                 Text(verbatim: "\(activeCount)/\(maxActive)")
@@ -90,7 +91,7 @@ struct CategoriesManagementView: View {
             if !hiddenCategories.isEmpty {
                 Section(String(localized: "categories.hidden")) {
                     ForEach(hiddenCategories) { cat in
-                        categoryRow(cat)
+                        categoryRow(cat, count: counts[cat.id] ?? 0)
                     }
                 }
             }
@@ -158,38 +159,50 @@ struct CategoriesManagementView: View {
         }
     }
 
+    /// The row opens the editor (a button — VoiceOver and keyboards reach
+    /// it); the switch beside it shows or hides the category and says which.
     @ViewBuilder
-    private func categoryRow(_ cat: Category) -> some View {
+    private func categoryRow(_ cat: Category, count: Int) -> some View {
         HStack(spacing: 12) {
-            Text(cat.icon)
-                .font(.title3)
-                .frame(width: 40, height: 40)
-                .background(Color(hex: cat.color).opacity(0.15), in: Circle())
-                .accessibilityHidden(true)
+            Button {
+                editingCategory = cat
+            } label: {
+                HStack(spacing: 12) {
+                    Text(cat.icon)
+                        .font(.title3)
+                        .frame(width: 40, height: 40)
+                        .background(Color(hex: cat.color).opacity(0.15), in: Circle())
+                        .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(cat.name)
-                let count = txCountByCategory[cat.id] ?? 0
-                Text("\(count) \(String(localized: "categories.transactions"))")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(cat.name)
+                            .foregroundStyle(Color.primary)
+                        Text(String(localized: "categories.operationsCount \(count)"))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text(String(localized: "categories.edit")))
 
-            Spacer()
-
-            Toggle("", isOn: Binding(
+            Toggle(isOn: Binding(
                 get: { cat.isActive },
                 set: { newVal in
+                    HapticManager.light()
                     Task {
                         try? await categoryRepo.toggleActive(id: cat.id, isActive: newVal)
                         await reloadCategories()
                     }
                 }
-            ))
+            )) {
+                Text(String(localized: "categories.active.toggle \(cat.name)"))
+            }
             .labelsHidden()
         }
-        .contentShape(Rectangle())
-        .onTapGesture { editingCategory = cat }
     }
 
     private func reloadCategories() async {
@@ -270,11 +283,6 @@ struct EditCategoryView: View {
     @State private var selectedColor: String
     @State private var isSaving = false
 
-    private let icons = ["🛒", "🍽️", "🏠", "🚗", "💊", "🎮", "👕", "📚", "✈️", "💰", "💻", "🎁", "📱", "🏋️", "🎵", "☕",
-                         "🍕", "🎬", "🏥", "🚌", "💼", "🎓", "🐕", "👶", "💇", "🔧", "📦", "🎨", "🏖️", "🎯", "🛠️", "🏦",
-                         "🌿", "🔌", "🎶", "🏡"]
-    private let colors = ["#60A5FA", "#4ADE80", "#F472B6", "#FBBF24", "#A78BFA", "#FB923C", "#F87171", "#34D399", "#38BDF8", "#C084FC"]
-
     init(category: Category, onSave: @escaping (String, String, String) async throws -> Void) {
         self.category = category
         self.onSave = onSave
@@ -291,34 +299,11 @@ struct EditCategoryView: View {
                 }
 
                 Section(String(localized: "categories.icon")) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 12) {
-                        ForEach(icons, id: \.self) { icon in
-                            Text(icon)
-                                .font(.title2)
-                                .frame(width: 36, height: 36)
-                                .background(selectedIcon == icon ? Color(hex: selectedColor).opacity(0.3) : .clear)
-                                .clipShape(Circle())
-                                .onTapGesture { selectedIcon = icon }
-                        }
-                    }
+                    CategoryIconGrid(selection: $selectedIcon, tintHex: selectedColor)
                 }
 
                 Section(String(localized: "categories.color")) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 12) {
-                        ForEach(colors, id: \.self) { color in
-                            Circle()
-                                .fill(Color(hex: color))
-                                .frame(width: 36, height: 36)
-                                .overlay {
-                                    if selectedColor == color {
-                                        Image(systemName: "checkmark")
-                                            .font(.caption.bold())
-                                            .foregroundStyle(.white)
-                                    }
-                                }
-                                .onTapGesture { selectedColor = color }
-                        }
-                    }
+                    CategoryColorGrid(selection: $selectedColor)
                 }
             }
             .navigationTitle(String(localized: "categories.edit"))
@@ -354,11 +339,6 @@ struct AddCategoryView: View {
     @State private var type: CategoryType = .expense
     @State private var isSaving = false
 
-    private let icons = ["🛒", "🍽️", "🏠", "🚗", "💊", "🎮", "👕", "📚", "✈️", "💰", "💻", "🎁", "📱", "🏋️", "🎵", "☕",
-                         "🍕", "🎬", "🏥", "🚌", "💼", "🎓", "🐕", "👶", "💇", "🔧", "📦", "🎨", "🏖️", "🎯", "🛠️", "🏦",
-                         "🌿", "🔌", "🎶", "🏡"]
-    private let colors = ["#60A5FA", "#4ADE80", "#F472B6", "#FBBF24", "#A78BFA", "#FB923C", "#F87171", "#34D399", "#38BDF8", "#C084FC"]
-
     var body: some View {
         NavigationStack {
             Form {
@@ -373,34 +353,11 @@ struct AddCategoryView: View {
                 }
 
                 Section(String(localized: "categories.icon")) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 12) {
-                        ForEach(icons, id: \.self) { icon in
-                            Text(icon)
-                                .font(.title2)
-                                .frame(width: 36, height: 36)
-                                .background(selectedIcon == icon ? Color(hex: selectedColor).opacity(0.3) : .clear)
-                                .clipShape(Circle())
-                                .onTapGesture { selectedIcon = icon }
-                        }
-                    }
+                    CategoryIconGrid(selection: $selectedIcon, tintHex: selectedColor)
                 }
 
                 Section(String(localized: "categories.color")) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 12) {
-                        ForEach(colors, id: \.self) { color in
-                            Circle()
-                                .fill(Color(hex: color))
-                                .frame(width: 36, height: 36)
-                                .overlay {
-                                    if selectedColor == color {
-                                        Image(systemName: "checkmark")
-                                            .font(.caption.bold())
-                                            .foregroundStyle(.white)
-                                    }
-                                }
-                                .onTapGesture { selectedColor = color }
-                        }
-                    }
+                    CategoryColorGrid(selection: $selectedColor)
                 }
             }
             .navigationTitle(String(localized: "categories.new"))
@@ -421,5 +378,105 @@ struct AddCategoryView: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Icon and colour pickers
+
+/// The icons and colours a category can have, with a spoken name for each
+/// colour (VoiceOver could not pick a colour: the swatches had no labels).
+enum CategoryPalette {
+    static let icons = ["🛒", "🍽️", "🏠", "🚗", "💊", "🎮", "👕", "📚", "✈️", "💰", "💻", "🎁", "📱", "🏋️", "🎵", "☕",
+                        "🍕", "🎬", "🏥", "🚌", "💼", "🎓", "🐕", "👶", "💇", "🔧", "📦", "🎨", "🏖️", "🎯", "🛠️", "🏦",
+                        "🌿", "🔌", "🎶", "🏡"]
+
+    /// Hex → catalog key of its name, in grid order.
+    static let colors: [(hex: String, nameKey: String)] = [
+        ("#60A5FA", "color.name.blue"),
+        ("#4ADE80", "color.name.green"),
+        ("#F472B6", "color.name.pink"),
+        ("#FBBF24", "color.name.yellow"),
+        ("#A78BFA", "color.name.violet"),
+        ("#FB923C", "color.name.orange"),
+        ("#F87171", "color.name.red"),
+        ("#34D399", "color.name.mint"),
+        ("#38BDF8", "color.name.sky"),
+        ("#C084FC", "color.name.lilac"),
+    ]
+
+    /// The colour's spoken name; a colour from elsewhere (set on the web, an
+    /// older palette) reads as its hex.
+    static func nameKey(forHex hex: String) -> String? {
+        colors.first { $0.hex.caseInsensitiveCompare(hex) == .orderedSame }?.nameKey
+    }
+}
+
+/// Emoji icons as buttons: 44 pt targets, the selected one marked for
+/// VoiceOver too.
+struct CategoryIconGrid: View {
+    @Binding var selection: String
+    let tintHex: String
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 4)], spacing: 4) {
+            ForEach(CategoryPalette.icons, id: \.self) { icon in
+                let isSelected = selection == icon
+                Button {
+                    guard !isSelected else { return }
+                    HapticManager.selection()
+                    selection = icon
+                } label: {
+                    Text(icon)
+                        .font(.title2)
+                        .frame(width: 44, height: 44)
+                        .background(isSelected ? Color(hex: tintHex).opacity(0.3) : .clear, in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// Colour swatches as buttons with their names.
+struct CategoryColorGrid: View {
+    @Binding var selection: String
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8)], spacing: 8) {
+            ForEach(CategoryPalette.colors, id: \.hex) { color in
+                let isSelected = selection == color.hex
+                Button {
+                    guard !isSelected else { return }
+                    HapticManager.selection()
+                    selection = color.hex
+                } label: {
+                    Circle()
+                        .fill(Color(hex: color.hex))
+                        .frame(width: 36, height: 36)
+                        .overlay {
+                            if isSelected {
+                                Image(systemName: "checkmark")
+                                    .font(.caption.bold())
+                                    .foregroundStyle(.white)
+                            }
+                        }
+                        .padding(2)
+                        .overlay {
+                            if isSelected {
+                                Circle().strokeBorder(Color(hex: color.hex), lineWidth: 2)
+                            }
+                        }
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(String(localized: String.LocalizationValue(color.nameKey))))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, 4)
     }
 }

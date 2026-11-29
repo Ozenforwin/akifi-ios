@@ -291,6 +291,7 @@
       }
     },
     "currencyReconciliation.rate.pair" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -307,7 +308,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Курс из связанной транзакции"
+            "value" : "Курс из связанной операции"
           }
         }
       }
@@ -4413,7 +4414,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "días seguidos!"
+            "value" : "días seguidos"
           }
         },
         "ru" : {
@@ -8339,7 +8340,7 @@
       }
     },
     "account.currency.locked.hint" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8356,7 +8357,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Чтобы сменить валюту, создайте новый счёт — у этого уже есть транзакции в текущей."
+            "value" : "Чтобы сменить валюту, создайте новый счёт — у этого уже есть операции в текущей."
           }
         }
       }
@@ -8529,7 +8530,7 @@
       }
     },
     "account.deleteConfirm.withTx %lld" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -8570,28 +8571,28 @@
         "ru" : {
           "variations" : {
             "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Вместе со счётом безвозвратно удалится %lld операция. Это действие нельзя отменить."
+                }
+              },
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Вместе со счётом безвозвратно удалится %lld транзакции. Это действие нельзя отменить."
+                  "value" : "Вместе со счётом безвозвратно удалятся %lld операции. Это действие нельзя отменить."
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Вместе со счётом безвозвратно удалится %lld транзакций. Это действие нельзя отменить."
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Вместе со счётом безвозвратно удалится %lld транзакция. Это действие нельзя отменить."
+                  "value" : "Вместе со счётом безвозвратно удалятся %lld операций. Это действие нельзя отменить."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Вместе со счётом безвозвратно удалится %lld транзакций. Это действие нельзя отменить."
+                  "value" : "Вместе со счётом безвозвратно удалятся %lld операции. Это действие нельзя отменить."
                 }
               }
             }
@@ -8600,18 +8601,24 @@
       }
     },
     "account.deleteConfirm.withTxAndDeposits %lld %lld" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deleting this account will permanently remove %1$lld transactions and %2$lld deposits. This cannot be undone."
+            "value" : "Deleting this account will permanently remove its transactions (%1$lld) and deposits (%2$lld). This cannot be undone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al eliminar esta cuenta se borrarán para siempre sus operaciones (%1$lld) y depósitos (%2$lld). No se puede deshacer."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Вместе со счётом безвозвратно удалятся %1$lld транзакций и %2$lld депозитов. Это действие нельзя отменить."
+            "value" : "Вместе со счётом безвозвратно удалятся операции (%1$lld) и вклады (%2$lld). Это действие нельзя отменить."
           }
         }
       }
@@ -8824,7 +8831,7 @@
       }
     },
     "account.sharing.membersAndSplits.subtitle" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8841,7 +8848,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пригласи людей и задай процент каждому"
+            "value" : "Пригласите людей и задайте процент каждому"
           }
         }
       }
@@ -9123,7 +9130,7 @@
       }
     },
     "achievements.title" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9134,7 +9141,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Achievements"
+            "value" : "Logros"
           }
         },
         "ru" : {
@@ -9192,7 +9199,7 @@
       }
     },
     "action.action" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9203,7 +9210,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Accion"
+            "value" : "Acción"
           }
         },
         "ru" : {
@@ -10043,7 +10050,7 @@
       }
     },
     "analytics.empty.description" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10054,7 +10061,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añada algunas operaciones para ver gráficos e informes"
+            "value" : "Añade algunas operaciones para ver gráficos e informes"
           }
         },
         "ru" : {
@@ -11013,7 +11020,7 @@
       }
     },
     "assistant.actionCompleted" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11024,7 +11031,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Accion completada"
+            "value" : "Acción completada"
           }
         },
         "ru" : {
@@ -11173,24 +11180,72 @@
       }
     },
     "assistant.createBudgets %lld" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create %lld budgets"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Create %lld budget"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Create %lld budgets"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crear %lld presupuestos"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Crear %lld presupuesto"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Crear %lld presupuestos"
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Создать %lld бюджетов"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Создать %lld бюджет"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Создать %lld бюджета"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Создать %lld бюджетов"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Создать %lld бюджета"
+                }
+              }
+            }
           }
         }
       }
@@ -11242,7 +11297,7 @@
       }
     },
     "assistant.maxChars" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11253,7 +11308,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maximo 500 caracteres"
+            "value" : "Máximo 500 caracteres"
           }
         },
         "ru" : {
@@ -11265,7 +11320,7 @@
       }
     },
     "assistant.minChars" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11276,7 +11331,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Minimo 2 caracteres"
+            "value" : "Mínimo 2 caracteres"
           }
         },
         "ru" : {
@@ -12001,7 +12056,7 @@
       }
     },
     "assistant.welcomeSubtitle" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -12012,7 +12067,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pregúnteme sobre sus finanzas — gastos, presupuestos, consejos de ahorro"
+            "value" : "Pregúntame sobre tus finanzas: gastos, presupuestos, consejos de ahorro"
           }
         },
         "ru" : {
@@ -13218,7 +13273,7 @@
       }
     },
     "auth.signOut" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -13229,7 +13284,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign Out"
+            "value" : "Cerrar sesión"
           }
         },
         "ru" : {
@@ -13286,23 +13341,72 @@
       }
     },
     "auth.sessionEnded.unsynced" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld unsynced entries will be sent once you sign back in to this account."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unsynced entry will be sent once you sign back in to this account."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unsynced entries will be sent once you sign back in to this account."
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld registros sin sincronizar se enviarán cuando vuelvas a iniciar sesión en esta cuenta."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld registro sin sincronizar se enviará cuando vuelvas a iniciar sesión en esta cuenta."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld registros sin sincronizar se enviarán cuando vuelvas a iniciar sesión en esta cuenta."
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Несохранённых записей: %lld. Они отправятся, когда вы снова войдёте в этот аккаунт."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Несохранённых записей: %lld. Они отправятся, когда вы снова войдёте в этот аккаунт."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Несохранённых записей: %lld. Они отправятся, когда вы снова войдёте в этот аккаунт."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Несохранённых записей: %lld. Они отправятся, когда вы снова войдёте в этот аккаунт."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Несохранённых записей: %lld. Они отправятся, когда вы снова войдёте в этот аккаунт."
+                }
+              }
+            }
           }
         }
       }
@@ -13492,7 +13596,7 @@
       }
     },
     "billingPeriod.yearly" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -13503,7 +13607,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ano"
+            "value" : "Año"
           }
         },
         "ru" : {
@@ -13745,24 +13849,72 @@
       }
     },
     "budget.categoriesSelected.%lld" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld selected"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld selected"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld selected"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld seleccionadas"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld seleccionada"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld seleccionadas"
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld выбрано"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Выбрано: %lld"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Выбрано: %lld"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Выбрано: %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Выбрано: %lld"
+                }
+              }
+            }
           }
         }
       }
@@ -13791,24 +13943,72 @@
       }
     },
     "budget.daysRemaining.%lld" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld days left"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days left"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld días restantes"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Queda %lld día"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Quedan %lld días"
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld дн. осталось"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Остался %lld день"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Осталось %lld дня"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Осталось %lld дней"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Осталось %lld дня"
+                }
+              }
+            }
           }
         }
       }
@@ -14113,7 +14313,7 @@
       }
     },
     "budget.noBudgets.description" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14124,7 +14324,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cree un presupuesto para controlar gastos"
+            "value" : "Crea un presupuesto para controlar tus gastos"
           }
         },
         "ru" : {
@@ -14803,7 +15003,7 @@
       }
     },
     "budgets.categories" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14814,7 +15014,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Categories"
+            "value" : "Categorías"
           }
         },
         "ru" : {
@@ -15079,7 +15279,7 @@
       }
     },
     "categories.deleteConfirm" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15090,7 +15290,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eliminar categoria?"
+            "value" : "¿Eliminar categoría?"
           }
         },
         "ru" : {
@@ -15102,24 +15302,24 @@
       }
     },
     "categories.deleteWarning %@ %lld" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Category \"%@\" is used in %lld transactions. It will be hidden, but transactions will be kept."
+            "value" : "Category “%@” is used in transactions: %lld. It will be hidden, but the transactions stay."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La categoria \"%@\" se usa en %lld transacciones. Se ocultara, pero las transacciones se conservaran."
+            "value" : "La categoría «%@» se usa en operaciones: %lld. Se ocultará, pero las operaciones se conservarán."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Категория «%@» используется в %lld транзакциях. Она будет скрыта, но транзакции сохранятся."
+            "value" : "Категория «%@» используется в операциях: %lld. Она будет скрыта, но операции сохранятся."
           }
         }
       }
@@ -15194,7 +15394,7 @@
       }
     },
     "categories.new" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15205,7 +15405,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nueva categoria"
+            "value" : "Nueva categoría"
           }
         },
         "ru" : {
@@ -15263,7 +15463,7 @@
       }
     },
     "categories.transactions" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15280,13 +15480,13 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "транзакций"
+            "value" : "операций"
           }
         }
       }
     },
     "category.title" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15297,7 +15497,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Categoria"
+            "value" : "Categoría"
           }
         },
         "ru" : {
@@ -16045,7 +16245,7 @@
       }
     },
     "challenges.empty.subtitle" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16062,7 +16262,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Создай челлендж и формируй привычки, которые приблизят тебя к целям."
+            "value" : "Создайте челлендж и формируйте привычки, которые приблизят вас к целям."
           }
         }
       }
@@ -16114,7 +16314,7 @@
       }
     },
     "challenges.form.category.placeholder" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16131,7 +16331,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Выбери категорию"
+            "value" : "Выберите категорию"
           }
         }
       }
@@ -16482,7 +16682,7 @@
       }
     },
     "common.add" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16493,7 +16693,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add"
+            "value" : "Añadir"
           }
         },
         "ru" : {
@@ -16827,7 +17027,7 @@
       }
     },
     "common.date" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -16838,7 +17038,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Date"
+            "value" : "Fecha"
           }
         },
         "ru" : {
@@ -17034,7 +17234,7 @@
       }
     },
     "common.enterAmount" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17045,7 +17245,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Introduzca el monto"
+            "value" : "Introduce el monto"
           }
         },
         "ru" : {
@@ -17218,7 +17418,7 @@
       }
     },
     "common.loading" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17229,7 +17429,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loading..."
+            "value" : "Cargando..."
           }
         },
         "ru" : {
@@ -17839,7 +18039,7 @@
       }
     },
     "common.version" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17850,7 +18050,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Version"
+            "value" : "Versión"
           }
         },
         "ru" : {
@@ -18095,21 +18295,69 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "After %d years with your inputs"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "After %d year with your inputs"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "After %d years with your inputs"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tras %d años con tus parámetros"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tras %d año con tus parámetros"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tras %d años con tus parámetros"
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Через %d лет при ваших параметрах"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Через %d год при ваших параметрах"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Через %d года при ваших параметрах"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Через %d лет при ваших параметрах"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Через %d года при ваших параметрах"
+                }
+              }
+            }
           }
         }
       }
@@ -18210,21 +18458,69 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%d yrs"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d yr"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d yrs"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%d años"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d año"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d años"
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%d лет"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d год"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d года"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d лет"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d года"
+                }
+              }
+            }
           }
         }
       }
@@ -18437,7 +18733,7 @@
       }
     },
     "csv.category" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -18448,7 +18744,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Categoria"
+            "value" : "Categoría"
           }
         },
         "ru" : {
@@ -18505,7 +18801,7 @@
       }
     },
     "csv.description" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -18516,7 +18812,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Descripcion"
+            "value" : "Descripción"
           }
         },
         "ru" : {
@@ -18873,7 +19169,7 @@
       }
     },
     "currencyReconciliation.delete" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -18890,13 +19186,13 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Удалить транзакцию"
+            "value" : "Удалить операцию"
           }
         }
       }
     },
     "currencyReconciliation.empty.subtitle" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -18913,7 +19209,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Нет транзакций, требующих проверки валюты."
+            "value" : "Нет операций, требующих проверки валюты."
           }
         }
       }
@@ -18942,7 +19238,7 @@
       }
     },
     "currencyReconciliation.intro" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -18959,7 +19255,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "У этих транзакций метка валюты не совпадает с валютой счёта. Выбери, как их интерпретировать."
+            "value" : "У этих операций метка валюты не совпадает с валютой счёта. Выберите, как их интерпретировать."
           }
         }
       }
@@ -19402,29 +19698,78 @@
       }
     },
     "deposit.daysLeft" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%d days left"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d day left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d days left"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%d días restantes"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Queda %d día"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Quedan %d días"
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Осталось %d дн."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Остался %d день"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Осталось %d дня"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Осталось %d дней"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Осталось %d дня"
+                }
+              }
+            }
           }
         }
       }
     },
     "deposit.delete.confirmMessage" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19441,7 +19786,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Запись о вкладе и связанный счёт будут удалены. История транзакций сохранится."
+            "value" : "Запись о вкладе и связанный счёт будут удалены. История операций сохранится."
           }
         }
       }
@@ -19792,7 +20137,7 @@
       }
     },
     "deposit.empty.subtitle" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19803,7 +20148,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abra un depósito — los intereses se calcularán automáticamente y los saldos se incluirán en el patrimonio."
+            "value" : "Abre un depósito: los intereses se calcularán automáticamente y los saldos se incluirán en el patrimonio."
           }
         },
         "ru" : {
@@ -20804,7 +21149,7 @@
       }
     },
     "error.noInternet" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20815,7 +21160,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin conexion a internet."
+            "value" : "Sin conexión a internet."
           }
         },
         "ru" : {
@@ -20850,7 +21195,7 @@
       }
     },
     "error.rateLimit" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20861,7 +21206,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Limite de solicitudes alcanzado (40/dia). Intente manana."
+            "value" : "Límite de solicitudes alcanzado (40/día). Inténtalo mañana."
           }
         },
         "ru" : {
@@ -20873,7 +21218,7 @@
       }
     },
     "error.timeout" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20884,7 +21229,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tiempo de espera agotado. Intente mas tarde."
+            "value" : "Tiempo de espera agotado. Inténtalo más tarde."
           }
         },
         "ru" : {
@@ -20919,7 +21264,7 @@
       }
     },
     "evidence.frequencyByDay" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20930,7 +21275,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Frecuencia por dia"
+            "value" : "Frecuencia por día"
           }
         },
         "ru" : {
@@ -21172,7 +21517,7 @@
       }
     },
     "export.transactionsToExport" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21189,7 +21534,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Транзакций к экспорту"
+            "value" : "Операций к экспорту"
           }
         }
       }
@@ -21263,7 +21608,7 @@
       }
     },
     "fab.selectCategory" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21274,7 +21619,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seleccione categoría"
+            "value" : "Selecciona una categoría"
           }
         },
         "ru" : {
@@ -21679,21 +22024,69 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "· %d mo. of data"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "· %d mo. of data"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "· %d mo. of data"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "· %d meses de datos"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "· %d mes de datos"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "· %d meses de datos"
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "· %d мес. данных"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "· %d мес. данных"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "· %d мес. данных"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "· %d мес. данных"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "· %d мес. данных"
+                }
+              }
+            }
           }
         }
       }
@@ -22061,7 +22454,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сейчас: авто-расчёт из транзакций"
+            "value" : "Сейчас: авто-расчёт из операций"
           }
         }
       }
@@ -22130,7 +22523,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Если у вас общие счета (с супругом, семьёй) или часть расходов покрывает кто-то другой, авто-расчёт завысит ваш реальный месячный расход. Введите сюда свою долю расходов и сумму, которую готовы инвестировать каждый месяц — FIRE-расчёт переключится с авто-режима на ручной. Сбросить → вернёт авто-расчёт из транзакций."
+            "value" : "Если у вас общие счета (с супругом, семьёй) или часть расходов покрывает кто-то другой, авто-расчёт завысит ваш реальный месячный расход. Введите сюда свою долю расходов и сумму, которую готовы инвестировать каждый месяц — FIRE-расчёт переключится с авто-режима на ручной. Сбросить → вернёт авто-расчёт из операций."
           }
         }
       }
@@ -22912,7 +23305,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Разовые крупные траты могут искажать прогноз. Переводы между своими счетами исключены. Транзакции, совпадающие с подписками, убираются из среднего, чтобы не учитываться дважды."
+            "value" : "Разовые крупные траты могут искажать прогноз. Переводы между своими счетами исключены. Операции, совпадающие с подписками, убираются из среднего, чтобы не учитываться дважды."
           }
         }
       }
@@ -22958,7 +23351,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Анализируем последние 3 месяца транзакций, считаем средний доход и расход, добавляем стоимость активных подписок."
+            "value" : "Анализируем последние 3 месяца операций, считаем средний доход и расход, добавляем стоимость активных подписок."
           }
         }
       }
@@ -23119,7 +23512,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Добавьте транзакции хотя бы за один месяц, чтобы увидеть прогноз"
+            "value" : "Добавьте операции хотя бы за один месяц, чтобы увидеть прогноз"
           }
         }
       }
@@ -23151,21 +23544,69 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "At the current rate, funds will last about %d months"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "At the current rate, funds will last about %d month"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "At the current rate, funds will last about %d months"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Al ritmo actual, el dinero durará unos %d meses"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Al ritmo actual, el dinero durará unos %d mes"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Al ritmo actual, el dinero durará unos %d meses"
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "При текущем темпе денег хватит примерно на %d мес."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "При текущем темпе денег хватит примерно на %d мес."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "При текущем темпе денег хватит примерно на %d мес."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "При текущем темпе денег хватит примерно на %d мес."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "При текущем темпе денег хватит примерно на %d мес."
+                }
+              }
+            }
           }
         }
       }
@@ -24182,7 +24623,7 @@
       }
     },
     "home.addFirst" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24193,7 +24634,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add your first transaction"
+            "value" : "Añade tu primera operación"
           }
         },
         "ru" : {
@@ -24205,7 +24646,7 @@
       }
     },
     "home.addFirstTransaction" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24216,7 +24657,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añada su primera operación"
+            "value" : "Añade tu primera operación"
           }
         },
         "ru" : {
@@ -24458,7 +24899,7 @@
       }
     },
     "home.savings" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24469,7 +24910,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Savings"
+            "value" : "Ahorros"
           }
         },
         "ru" : {
@@ -24622,21 +25063,69 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Skipped %lld rows as possible auto-transfer duplicates"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Skipped %lld row as a possible auto-transfer duplicate"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Skipped %lld rows as possible auto-transfer duplicates"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se omitieron %lld filas como posibles duplicados de auto-transferencia"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se omitió %lld fila como posible duplicado de auto-transferencia"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se omitieron %lld filas como posibles duplicados de auto-transferencia"
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Пропущено %lld строк как возможные дубли авто-перевода"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Пропущена %lld строка — возможный дубль авто-перевода"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Пропущено %lld строки — возможные дубли авто-перевода"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Пропущено %lld строк — возможные дубли авто-перевода"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Пропущено %lld строки — возможные дубли авто-перевода"
+                }
+              }
+            }
           }
         }
       }
@@ -24665,7 +25154,7 @@
       }
     },
     "import.instructionDetail" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24682,13 +25171,13 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI распознает транзакции из PDF и предложит их импортировать"
+            "value" : "AI распознает операции из PDF и предложит их импортировать"
           }
         }
       }
     },
     "import.noTransactions" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24705,7 +25194,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Транзакции не найдены в выписке"
+            "value" : "В выписке не нашлось операций"
           }
         }
       }
@@ -24734,7 +25223,7 @@
       }
     },
     "import.parsingDetail" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24751,7 +25240,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI анализирует транзакции, это может занять до минуты"
+            "value" : "AI анализирует операции, это может занять до минуты"
           }
         }
       }
@@ -24941,24 +25430,72 @@
       }
     },
     "insight.budgetWarning.detail.%lld" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld days left in the period"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day left in the period"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days left in the period"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quedan %lld días"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Queda %lld día"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Quedan %lld días"
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Осталось дней: %lld"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Осталось дней: %lld"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Осталось дней: %lld"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Осталось дней: %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Осталось дней: %lld"
+                }
+              }
+            }
           }
         }
       }
@@ -25010,7 +25547,7 @@
       }
     },
     "insight.expensesDecreasing.detail.%lld" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -25021,7 +25558,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gastó %lld%% menos esta semana — ¡sigue así!"
+            "value" : "Gastaste un %lld%% menos esta semana: ¡sigue así!"
           }
         },
         "ru" : {
@@ -25056,7 +25593,7 @@
       }
     },
     "insight.expensesGrowing.detail.%lld" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -25067,7 +25604,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gastó %lld%% más esta semana que la anterior"
+            "value" : "Gastaste un %lld%% más esta semana que la anterior"
           }
         },
         "ru" : {
@@ -25125,24 +25662,72 @@
       }
     },
     "insight.noTransactions.%lld" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quiet for %lld days"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Quiet for %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Quiet for %lld days"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Silencio ya %lld días"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Silencio desde hace %lld día"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Silencio desde hace %lld días"
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Тишина уже %lld дн."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Тишина уже %lld дн."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Тишина уже %lld дн."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Тишина уже %lld дн."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Тишина уже %lld дн."
+                }
+              }
+            }
           }
         }
       }
@@ -25355,24 +25940,24 @@
       }
     },
     "insight.weeklyDigest.%lld.%@.%@.%@.%@" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld tx: +%2$@ / −%3$@, net %4$@%5$@"
+            "value" : "Transactions: %1$lld · +%2$@ / −%3$@, net %4$@%5$@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld op: +%2$@ / −%3$@, neto %4$@%5$@"
+            "value" : "Operaciones: %1$lld · +%2$@ / −%3$@, neto %4$@%5$@"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld операций: +%2$@ / −%3$@, итог %4$@%5$@"
+            "value" : "Операций: %1$lld · +%2$@ / −%3$@, итог %4$@%5$@"
           }
         }
       }
@@ -26022,7 +26607,7 @@
       }
     },
     "journal.filter.transactions" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26039,13 +26624,13 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Транзакции"
+            "value" : "Операции"
           }
         }
       }
     },
     "journal.linkedTransaction" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26062,7 +26647,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Связанная транзакция"
+            "value" : "Связанная операция"
           }
         }
       }
@@ -26091,7 +26676,7 @@
       }
     },
     "journal.linker.empty" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26108,13 +26693,13 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Транзакции не найдены"
+            "value" : "Операции не найдены"
           }
         }
       }
     },
     "journal.linker.emptyHint" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26131,7 +26716,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Открывает список транзакций"
+            "value" : "Открывает список операций"
           }
         }
       }
@@ -26160,7 +26745,7 @@
       }
     },
     "journal.linker.emptyTitle" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26177,13 +26762,13 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Привязать транзакцию"
+            "value" : "Привязать операцию"
           }
         }
       }
     },
     "journal.linker.searchPlaceholder" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26200,13 +26785,13 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Поиск транзакций"
+            "value" : "Поиск операций"
           }
         }
       }
     },
     "journal.linker.title" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26223,13 +26808,13 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Привязать транзакцию"
+            "value" : "Привязать операцию"
           }
         }
       }
     },
     "journal.linker.unnamed" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26246,7 +26831,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Транзакция"
+            "value" : "Операция"
           }
         }
       }
@@ -27120,7 +27705,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Транзакций"
+            "value" : "Операций"
           }
         }
       }
@@ -27129,21 +27714,69 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld txns"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld txn"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld txns"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld tx"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld op."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld op."
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld транз."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld опер."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld опер."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld опер."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld опер."
+                }
+              }
+            }
           }
         }
       }
@@ -27166,7 +27799,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "транз."
+            "value" : "опер."
           }
         }
       }
@@ -27287,7 +27920,7 @@
       }
     },
     "journal.selectTransaction" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -27304,7 +27937,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Выберите транзакцию"
+            "value" : "Выберите операцию"
           }
         }
       }
@@ -27520,21 +28153,69 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld notes"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld note"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notes"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld notas"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld nota"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notas"
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld заметок"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld заметка"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld заметки"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld заметок"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld заметки"
+                }
+              }
+            }
           }
         }
       }
@@ -27612,21 +28293,69 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld more tags"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more tag"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more tags"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld etiquetas más"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld etiqueta más"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld etiquetas más"
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ещё %lld тегов"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ещё %lld тег"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ещё %lld тега"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ещё %lld тегов"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ещё %lld тега"
+                }
+              }
+            }
           }
         }
       }
@@ -27701,7 +28430,7 @@
       }
     },
     "journal.transactionLinked" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -27718,7 +28447,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Транзакция привязана"
+            "value" : "Операция привязана"
           }
         }
       }
@@ -28069,7 +28798,7 @@
       }
     },
     "level.guru" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -28080,7 +28809,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guru"
+            "value" : "Gurú"
           }
         },
         "ru" : {
@@ -28161,7 +28890,7 @@
       }
     },
     "level.titan" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -28172,7 +28901,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Titan"
+            "value" : "Titán"
           }
         },
         "ru" : {
@@ -28713,7 +29442,7 @@
       }
     },
     "migration.code" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -28724,7 +29453,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Migration code"
+            "value" : "Código de migración"
           }
         },
         "ru" : {
@@ -28805,7 +29534,7 @@
       }
     },
     "migration.link" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -28816,7 +29545,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Link account"
+            "value" : "Vincular cuenta"
           }
         },
         "ru" : {
@@ -28851,7 +29580,7 @@
       }
     },
     "migration.title" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -28862,7 +29591,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Migrate from Telegram"
+            "value" : "Migrar desde Telegram"
           }
         },
         "ru" : {
@@ -29863,7 +30592,7 @@
       }
     },
     "noteType.transaction" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29880,13 +30609,13 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Транзакция"
+            "value" : "Операция"
           }
         }
       }
     },
     "notification.budget.body %lld" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29897,7 +30626,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld%% del presupuesto usado. Cuide sus gastos!"
+            "value" : "Has usado el %lld%% del presupuesto. ¡Cuida tus gastos!"
           }
         },
         "ru" : {
@@ -29932,7 +30661,7 @@
       }
     },
     "notification.inactivity.body" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29943,7 +30672,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No olvide registrar gastos. Ayuda a controlar su presupuesto!"
+            "value" : "No olvides registrar tus gastos. ¡Te ayuda a controlar tu presupuesto!"
           }
         },
         "ru" : {
@@ -29978,7 +30707,7 @@
       }
     },
     "notification.largeExpense.body %@" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -29989,7 +30718,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se registro un gasto de %@. Verifique la operacion."
+            "value" : "Se registró un gasto de %@. Revisa la operación."
           }
         },
         "ru" : {
@@ -30024,7 +30753,7 @@
       }
     },
     "notification.savings.body %lld" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -30035,7 +30764,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Felicidades! Alcanzo el %lld%% de su meta!"
+            "value" : "¡Felicidades! ¡Alcanzaste el %lld%% de tu meta!"
           }
         },
         "ru" : {
@@ -30552,7 +31281,7 @@
       }
     },
     "offline.transactionNotFound" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -30569,7 +31298,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Транзакция не найдена"
+            "value" : "Операция не найдена"
           }
         }
       }
@@ -30621,7 +31350,7 @@
       }
     },
     "onboarding.account.title" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -30632,7 +31361,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cree su primera cuenta"
+            "value" : "Crea tu primera cuenta"
           }
         },
         "ru" : {
@@ -30713,7 +31442,7 @@
       }
     },
     "onboarding.completion.subtitle" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -30724,7 +31453,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comience a gestionar sus finanzas ahora mismo"
+            "value" : "Empieza a gestionar tus finanzas ahora mismo"
           }
         },
         "ru" : {
@@ -30736,7 +31465,7 @@
       }
     },
     "onboarding.completion.title" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -30747,7 +31476,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Todo listo!"
+            "value" : "¡Todo listo!"
           }
         },
         "ru" : {
@@ -30805,7 +31534,7 @@
       }
     },
     "onboarding.currency.title" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -30816,7 +31545,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elija la moneda"
+            "value" : "Elige la moneda"
           }
         },
         "ru" : {
@@ -30851,7 +31580,7 @@
       }
     },
     "onboarding.features" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -30862,7 +31591,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What Akifi can do"
+            "value" : "Qué puede hacer Akifi"
           }
         },
         "ru" : {
@@ -30943,7 +31672,7 @@
       }
     },
     "onboarding.features.analytics.subtitle" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -30954,7 +31683,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Graficos e informes por categoria"
+            "value" : "Gráficos e informes por categoría"
           }
         },
         "ru" : {
@@ -30989,7 +31718,7 @@
       }
     },
     "onboarding.features.budgets.subtitle" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -31000,7 +31729,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Controle sus gastos"
+            "value" : "Controla tus gastos"
           }
         },
         "ru" : {
@@ -31035,7 +31764,7 @@
       }
     },
     "onboarding.features.savings.subtitle" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -31046,7 +31775,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ahorre para sus suenos con intereses"
+            "value" : "Ahorra para tus sueños con intereses"
           }
         },
         "ru" : {
@@ -31265,7 +31994,7 @@
       }
     },
     "onboarding.notifications.subtitle" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -31276,7 +32005,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reciba alertas sobre presupuestos, gastos grandes y metas de ahorro"
+            "value" : "Recibe alertas sobre presupuestos, gastos grandes y metas de ahorro"
           }
         },
         "ru" : {
@@ -31357,7 +32086,7 @@
       }
     },
     "onboarding.welcome" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -31368,7 +32097,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Welcome\nto Akifi"
+            "value" : "Te damos la bienvenida\na Akifi"
           }
         },
         "ru" : {
@@ -31403,7 +32132,7 @@
       }
     },
     "onboarding.welcome.subtitle" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -31414,7 +32143,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Asistente financiero inteligente para administrar su dinero"
+            "value" : "Asistente financiero inteligente para administrar tu dinero"
           }
         },
         "ru" : {
@@ -32323,24 +33052,24 @@
       }
     },
     "portfolio.filter.activeCounter %lld %lld" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld of %2$lld accounts"
+            "value" : "Accounts: %1$lld of %2$lld"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld cuentas"
+            "value" : "Cuentas: %1$lld de %2$lld"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld из %2$lld счетов"
+            "value" : "Счета: %1$lld из %2$lld"
           }
         }
       }
@@ -33154,21 +33883,69 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%d buy suggestion(s)"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d buy suggestion"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d buy suggestions"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%d sugerencia(s) de compra"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d sugerencia de compra"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d sugerencias de compra"
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%d рекомендации к покупке"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d рекомендация к покупке"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d рекомендации к покупке"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d рекомендаций к покупке"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d рекомендации к покупке"
+                }
+              }
+            }
           }
         }
       }
@@ -33381,7 +34158,7 @@
       }
     },
     "receipt.enterAmount" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -33392,7 +34169,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ingrese el monto"
+            "value" : "Introduce el monto"
           }
         },
         "ru" : {
@@ -33637,21 +34414,69 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld accounts"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld account"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld accounts"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld cuentas"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cuenta"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cuentas"
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Счетов: %lld"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Счетов: %lld"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Счетов: %lld"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Счетов: %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Счетов: %lld"
+                }
+              }
+            }
           }
         }
       }
@@ -33706,21 +34531,69 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld categories"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld category"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld categories"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld categorías"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld categoría"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld categorías"
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Категорий: %lld"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Категорий: %lld"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Категорий: %lld"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Категорий: %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Категорий: %lld"
+                }
+              }
+            }
           }
         }
       }
@@ -33933,7 +34806,7 @@
       }
     },
     "report.transactions" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -33950,7 +34823,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Транзакции"
+            "value" : "Операции"
           }
         }
       }
@@ -34692,7 +35565,7 @@
       }
     },
     "savings.noGoals.description" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34703,7 +35576,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cree una meta para empezar a ahorrar"
+            "value" : "Crea una meta para empezar a ahorrar"
           }
         },
         "ru" : {
@@ -35037,7 +35910,7 @@
       }
     },
     "search.hint" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -35048,7 +35921,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buscar por descripcion, comercio o categoria"
+            "value" : "Buscar por descripción, comercio o categoría"
           }
         },
         "ru" : {
@@ -35083,7 +35956,7 @@
       }
     },
     "search.placeholder" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -35100,7 +35973,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Поиск транзакций..."
+            "value" : "Поиск операций..."
           }
         }
       }
@@ -35198,7 +36071,7 @@
       }
     },
     "settings.about" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -35209,7 +36082,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "About"
+            "value" : "Acerca de"
           }
         },
         "ru" : {
@@ -35499,7 +36372,7 @@
       }
     },
     "settings.baseCurrency.confirmMessage" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -35516,7 +36389,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Все новые транзакции будут записываться в новой базовой валюте. Существующие транзакции не будут конвертированы."
+            "value" : "Все новые операции будут записываться в новой базовой валюте. Существующие операции не будут конвертированы."
           }
         }
       }
@@ -35545,7 +36418,7 @@
       }
     },
     "settings.baseCurrency.hint" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -35562,7 +36435,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Базовая валюта используется для записи транзакций. Все суммы хранятся в этой валюте."
+            "value" : "Базовая валюта используется для записи операций. Все суммы хранятся в этой валюте."
           }
         }
       }
@@ -35614,24 +36487,24 @@
       }
     },
     "settings.beta.section.insights" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "INSIGHTS"
+            "value" : "Insights"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ANÁLISIS"
+            "value" : "Análisis"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "АНАЛИТИКА"
+            "value" : "Аналитика"
           }
         }
       }
@@ -35660,47 +36533,47 @@
       }
     },
     "settings.beta.section.netWorth" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "NET WORTH"
+            "value" : "Net worth"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PATRIMONIO"
+            "value" : "Patrimonio"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ЧИСТАЯ СТОИМОСТЬ"
+            "value" : "Чистая стоимость"
           }
         }
       }
     },
     "settings.beta.section.planning" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PLANNING"
+            "value" : "Planning"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PLANIFICACIÓN"
+            "value" : "Planificación"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ПЛАНИРОВАНИЕ"
+            "value" : "Планирование"
           }
         }
       }
@@ -35936,7 +36809,7 @@
       }
     },
     "settings.deleteAccount.warning" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -35953,7 +36826,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Все ваши данные будут безвозвратно удалены: счета, транзакции, бюджеты, цели и настройки. Это действие нельзя отменить."
+            "value" : "Все ваши данные будут безвозвратно удалены: счета, операции, бюджеты, цели и настройки. Это действие нельзя отменить."
           }
         }
       }
@@ -36258,7 +37131,7 @@
       }
     },
     "settings.notifications" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -36269,7 +37142,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Notifications"
+            "value" : "Notificaciones"
           }
         },
         "ru" : {
@@ -36373,7 +37246,7 @@
       }
     },
     "settings.profile" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -36384,7 +37257,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profile"
+            "value" : "Perfil"
           }
         },
         "ru" : {
@@ -36465,93 +37338,93 @@
       }
     },
     "settings.section.data" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DATA"
+            "value" : "Data"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DATOS"
+            "value" : "Datos"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ДАННЫЕ"
+            "value" : "Данные"
           }
         }
       }
     },
     "settings.section.finance" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "FINANCE"
+            "value" : "Finance"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "FINANZAS"
+            "value" : "Finanzas"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ФИНАНСЫ"
+            "value" : "Финансы"
           }
         }
       }
     },
     "settings.section.general" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "GENERAL"
+            "value" : "General"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "GENERAL"
+            "value" : "General"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ОСНОВНОЕ"
+            "value" : "Основное"
           }
         }
       }
     },
     "settings.section.settings" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SETTINGS"
+            "value" : "Settings"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AJUSTES"
+            "value" : "Ajustes"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "НАСТРОЙКИ"
+            "value" : "Настройки"
           }
         }
       }
@@ -36741,7 +37614,7 @@
       }
     },
     "settlement.empty" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -36758,7 +37631,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пока нет транзакций за период"
+            "value" : "Пока нет операций за период"
           }
         }
       }
@@ -37109,7 +37982,7 @@
       }
     },
     "share.budget.progressHint" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -37126,7 +37999,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Прогресс учитывает траты всех участников бюджета. Передаются только суммы и даты — детали транзакций остаются приватными."
+            "value" : "Прогресс учитывает траты всех участников бюджета. Передаются только суммы и даты — детали операций остаются приватными."
           }
         }
       }
@@ -38144,24 +39017,72 @@
       }
     },
     "signout.pendingWarning" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You have %lld unsynced changes. Signing out will permanently discard them."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You have %lld unsynced change. Signing out will permanently discard it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You have %lld unsynced changes. Signing out will permanently discard them."
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tienes %lld cambios sin sincronizar. Cerrar sesión los descartará permanentemente."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tienes %lld cambio sin sincronizar. Cerrar sesión lo descartará permanentemente."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tienes %lld cambios sin sincronizar. Cerrar sesión los descartará permanentemente."
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Несинхронизированных операций: %lld. При выходе они будут удалены безвозвратно."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Несинхронизированных операций: %lld. При выходе они будут удалены безвозвратно."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Несинхронизированных операций: %lld. При выходе они будут удалены безвозвратно."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Несинхронизированных операций: %lld. При выходе они будут удалены безвозвратно."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Несинхронизированных операций: %lld. При выходе они будут удалены безвозвратно."
+                }
+              }
+            }
           }
         }
       }
@@ -38328,7 +39249,7 @@
       }
     },
     "skills.firstAccount.desc" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -38345,7 +39266,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Создай счёт для учёта баланса."
+            "value" : "Создайте счёт для учёта баланса."
           }
         }
       }
@@ -38374,7 +39295,7 @@
       }
     },
     "skills.firstBudget.desc" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -38391,7 +39312,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Создай первый бюджет."
+            "value" : "Создайте первый бюджет."
           }
         }
       }
@@ -38420,7 +39341,7 @@
       }
     },
     "skills.firstCategory.desc" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -38437,7 +39358,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Присвой категорию транзакции."
+            "value" : "Присвойте категорию операции."
           }
         }
       }
@@ -38466,7 +39387,7 @@
       }
     },
     "skills.firstGoal.desc" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -38483,7 +39404,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Создай первую цель накоплений."
+            "value" : "Создайте первую цель накоплений."
           }
         }
       }
@@ -38558,7 +39479,7 @@
       }
     },
     "skills.firstSubscription.desc" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -38575,7 +39496,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Добавь подписку для автоматического учёта."
+            "value" : "Добавьте подписку для автоматического учёта."
           }
         }
       }
@@ -38604,7 +39525,7 @@
       }
     },
     "skills.firstTransaction.desc" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -38621,7 +39542,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Добавь первую транзакцию."
+            "value" : "Добавьте первую операцию."
           }
         }
       }
@@ -38673,7 +39594,7 @@
       }
     },
     "skills.header.title" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -38690,7 +39611,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Твой прогресс"
+            "value" : "Ваш прогресс"
           }
         }
       }
@@ -38903,7 +39824,7 @@
       }
     },
     "skills.threeCategories.desc" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -38920,7 +39841,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Используй минимум 3 категории."
+            "value" : "Используйте минимум 3 категории."
           }
         }
       }
@@ -39707,7 +40628,7 @@
       }
     },
     "stats.categories" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -39718,7 +40639,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Categorias"
+            "value" : "Categorías"
           }
         },
         "ru" : {
@@ -40443,7 +41364,7 @@
       }
     },
     "subscriptions.autoMatch.setting" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -40460,7 +41381,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Автоматически связывать транзакции"
+            "value" : "Автоматически связывать операции"
           }
         }
       }
@@ -40765,47 +41686,143 @@
       }
     },
     "subscriptions.inDays.%lld" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "in %lld days"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %lld days"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "en %lld días"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "en %lld día"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "en %lld días"
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "через %lld дн."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "через %lld дн."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "через %lld дн."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "через %lld дн."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "через %lld дн."
+                }
+              }
+            }
           }
         }
       }
     },
     "subscriptions.overdue.%lld" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld days overdue"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day overdue"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days overdue"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld días de retraso"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld día de retraso"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld días de retraso"
+                }
+              }
+            }
           }
         },
         "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "просрочено %lld дн."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "просрочено %lld дн."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "просрочено %lld дн."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "просрочено %lld дн."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "просрочено %lld дн."
+                }
+              }
+            }
           }
         }
       }
@@ -40857,7 +41874,7 @@
       }
     },
     "subscriptions.new" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -40868,7 +41885,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New Subscription"
+            "value" : "Nueva suscripción"
           }
         },
         "ru" : {
@@ -41265,7 +42282,7 @@
       }
     },
     "subscriptions.serviceName" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -41276,7 +42293,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Service name"
+            "value" : "Nombre del servicio"
           }
         },
         "ru" : {
@@ -42433,7 +43450,7 @@
       }
     },
     "transaction.noCategory" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -42444,7 +43461,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin categoria"
+            "value" : "Sin categoría"
           }
         },
         "ru" : {
@@ -42594,7 +43611,7 @@
       }
     },
     "transactions.empty.description" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -42605,7 +43622,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añada su primera operación o importe un extracto bancario"
+            "value" : "Añade tu primera operación o importa un extracto bancario"
           }
         },
         "ru" : {
@@ -44078,7 +45095,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Обычно оплачиваешь с личной карты? Выбери её ниже в «Оплачено с» — создадим перевод автоматически."
+            "value" : "Обычно оплачиваете с личной карты? Выберите её ниже в «Оплачено с» — создадим перевод автоматически."
           }
         }
       }
@@ -44221,7 +45238,7 @@
       }
     },
     "tx.selectCategory" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -44232,7 +45249,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seleccione categoría"
+            "value" : "Selecciona una categoría"
           }
         },
         "ru" : {
@@ -44359,7 +45376,7 @@
       }
     },
     "txnSettle.sheet.title" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -44376,7 +45393,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Расчёт по транзакции"
+            "value" : "Расчёт по операции"
           }
         }
       }
@@ -44405,7 +45422,7 @@
       }
     },
     "welcome.accountHint" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -44416,7 +45433,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añada su cuenta para comenzar"
+            "value" : "Añade tu cuenta para empezar"
           }
         },
         "ru" : {
@@ -44451,7 +45468,7 @@
       }
     },
     "welcome.budgetHint" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -44462,7 +45479,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Controle sus gastos con presupuestos"
+            "value" : "Controla tus gastos con presupuestos"
           }
         },
         "ru" : {
@@ -44520,7 +45537,7 @@
       }
     },
     "welcome.subscriptionHint" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -44531,7 +45548,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rastree sus suscripciones"
+            "value" : "Controla tus suscripciones"
           }
         },
         "ru" : {
@@ -44566,7 +45583,7 @@
       }
     },
     "welcome.summaryHint" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -44577,7 +45594,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Resumen de sus ingresos y gastos"
+            "value" : "Resumen de tus ingresos y gastos"
           }
         },
         "ru" : {
@@ -44612,7 +45629,7 @@
       }
     },
     "welcome.transactionsHint" : {
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -44623,7 +45640,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aquí aparecerán sus operaciones recientes"
+            "value" : "Aquí aparecerán tus operaciones recientes"
           }
         },
         "ru" : {
@@ -44799,7 +45816,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Транзакции: %lld"
+            "value" : "Операции: %lld"
           }
         }
       }
@@ -44987,7 +46004,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Транзакция связана с подпиской «%@»."
+            "value" : "Операция связана с подпиской «%@»."
           }
         }
       }
@@ -45271,25 +46288,25 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "В этом периоде %lld закрытый расчёт без транзакций."
+                  "value" : "В этом периоде %lld закрытый расчёт без операций."
                 }
               },
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "В этом периоде %lld закрытых расчёта без транзакций."
+                  "value" : "В этом периоде %lld закрытых расчёта без операций."
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "В этом периоде %lld закрытых расчётов без транзакций."
+                  "value" : "В этом периоде %lld закрытых расчётов без операций."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "В этом периоде %lld закрытого расчёта без транзакций."
+                  "value" : "В этом периоде %lld закрытого расчёта без операций."
                 }
               }
             }
@@ -48797,6 +49814,813 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Новая запись"
+          }
+        }
+      }
+    },
+    "settings.section.appearance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appearance"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apariencia"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Внешний вид"
+          }
+        }
+      }
+    },
+    "settings.section.notificationsAI" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications & AI"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notificaciones e IA"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уведомления и AI"
+          }
+        }
+      }
+    },
+    "settings.section.progress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Achievements & tutorial"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logros y tutorial"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Достижения и обучение"
+          }
+        }
+      }
+    },
+    "settings.section.help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayuda"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Помощь"
+          }
+        }
+      }
+    },
+    "settings.contactUs" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contact us"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escríbenos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Написать нам"
+          }
+        }
+      }
+    },
+    "notifications.threshold.auto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Авто"
+          }
+        }
+      }
+    },
+    "notifications.system.off.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications are off in iOS Settings"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las notificaciones están desactivadas en los Ajustes de iOS"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уведомления выключены в настройках iOS"
+          }
+        }
+      }
+    },
+    "notifications.system.off.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While they're blocked, Akifi can't send any. Turn them on in Settings and the switches below will work."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras estén bloqueadas, Akifi no puede enviarlas. Actívalas en Ajustes y los interruptores de abajo funcionarán."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пока они запрещены, Akifi не может их присылать. Включите их в настройках — и переключатели ниже заработают."
+          }
+        }
+      }
+    },
+    "notifications.system.openSettings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ajustes"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть настройки"
+          }
+        }
+      }
+    },
+    "notifications.system.ask.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS asks for permission once."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS pedirá permiso una sola vez."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS спросит разрешение один раз."
+          }
+        }
+      }
+    },
+    "notifications.loadError.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load the settings"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron cargar los ajustes"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось загрузить настройки"
+          }
+        }
+      }
+    },
+    "notifications.loadError.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connection to the server. Check your internet and try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay conexión con el servidor. Revisa tu conexión e inténtalo de nuevo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет связи с сервером. Проверьте интернет и повторите."
+          }
+        }
+      }
+    },
+    "categories.operationsCount %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld transaction"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld transactions"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld operación"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld operaciones"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld операция"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld операции"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld операций"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld операции"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "categories.active.toggle %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show “%@”"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar «%@»"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывать «%@»"
+          }
+        }
+      }
+    },
+    "color.name.blue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blue"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Azul"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Синий"
+          }
+        }
+      }
+    },
+    "color.name.green" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Green"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verde"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зелёный"
+          }
+        }
+      }
+    },
+    "color.name.pink" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pink"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rosa"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Розовый"
+          }
+        }
+      }
+    },
+    "color.name.yellow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yellow"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amarillo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Жёлтый"
+          }
+        }
+      }
+    },
+    "color.name.violet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Violet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Violeta"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фиолетовый"
+          }
+        }
+      }
+    },
+    "color.name.orange" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orange"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naranja"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оранжевый"
+          }
+        }
+      }
+    },
+    "color.name.red" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Red"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rojo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Красный"
+          }
+        }
+      }
+    },
+    "color.name.mint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mint"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menta"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мятный"
+          }
+        }
+      }
+    },
+    "color.name.sky" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sky blue"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Celeste"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Голубой"
+          }
+        }
+      }
+    },
+    "color.name.lilac" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lilac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lila"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сиреневый"
+          }
+        }
+      }
+    },
+    "export.preset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Range"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rango"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Диапазон"
+          }
+        }
+      }
+    },
+    "export.preset.thisMonth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This month"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este mes"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот месяц"
+          }
+        }
+      }
+    },
+    "export.preset.lastMonth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last month"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mes pasado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прошлый месяц"
+          }
+        }
+      }
+    },
+    "export.preset.thisYear" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This year"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este año"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот год"
+          }
+        }
+      }
+    },
+    "export.preset.all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All time"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo el tiempo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всё время"
+          }
+        }
+      }
+    },
+    "export.preset.custom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personalizado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Свои даты"
+          }
+        }
+      }
+    },
+    "export.error.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save the file"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar el archivo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось сохранить файл"
+          }
+        }
+      }
+    },
+    "import.parseFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't read the statement. Try another PDF or try again later."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer el extracto. Prueba con otro PDF o inténtalo más tarde."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось разобрать выписку. Попробуйте другой PDF или повторите позже."
+          }
+        }
+      }
+    },
+    "import.error.dailyLimit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today's limit for statements is used up. Try again tomorrow."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Has alcanzado el límite diario de extractos. Inténtalo mañana."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дневной лимит разбора выписок исчерпан. Попробуйте завтра."
           }
         }
       }

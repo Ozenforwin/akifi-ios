@@ -64,7 +64,7 @@ struct AkiAccessoryEmptyView: View {
                     AkiMascotView(mood: .sleepy, mono: true)
                         .frame(width: 44, height: 44)
                     Text(LocalizedStringResource("aki.empty.big", defaultValue: "Открой Akifi"))
-                        .font(.system(size: 14, weight: .heavy, design: .rounded))
+                        .akiFont(14, .heavy)
                         .lineLimit(2)
                         .minimumScaleFactor(0.7)
                     Spacer(minLength: 0)
@@ -114,7 +114,7 @@ struct StreakWidget: Widget {
         .description(
             Text(LocalizedStringResource(
                 "widget.streak.description",
-                defaultValue: "Сколько дней подряд ты записываешь транзакции"
+                defaultValue: "Сколько дней подряд вы записываете операции"
             ))
         )
         .supportedFamilies([.systemSmall, .accessoryCircular])

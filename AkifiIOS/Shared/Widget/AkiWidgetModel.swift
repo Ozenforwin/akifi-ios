@@ -293,6 +293,14 @@ enum AkiCopy {
         return String(format: String(localized: "aki.inline.calm", defaultValue: "Можно ещё %@ на сегодня"), money(remaining, s))
     }
 
+    /// Whether the Lock Screen shows an amount (`inline`, the rectangular
+    /// limit lines) — then it is redacted while the iPhone is locked, like
+    /// the «Счёт» widget's money. The evening nudge and the streak line
+    /// carry no money and stay readable.
+    static func lockScreenShowsMoney(day: AkiDay) -> Bool {
+        !(day.streak.atRisk && day.isEvening) && day.limit != nil && day.remaining != nil
+    }
+
     // MARK: Week
 
     struct WeekDay: Equatable, Sendable, Identifiable {

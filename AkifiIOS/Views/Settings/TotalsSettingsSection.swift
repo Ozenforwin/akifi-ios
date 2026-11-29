@@ -1,5 +1,18 @@
 import SwiftUI
 
+/// Settings → «Финансы» → «Итоги»: the switches on their own screen.
+struct TotalsSettingsView: View {
+    var body: some View {
+        List {
+            TotalsSettingsSection(showsHeader: false)
+        }
+        .listStyle(.insetGrouped)
+        .akifiFloatingButtonClearance()
+        .navigationTitle(String(localized: "totals.section"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 /// Settings → «Итоги»: what the totals add up and how they read. Each switch
 /// is applied at once — the store rebuilds its month totals, the formatter
 /// rounds — and changes only totals, never a balance, budget or row.
@@ -9,6 +22,8 @@ struct TotalsSettingsSection: View {
     @AppStorage(TotalsRules.netKey) private var showNet = false
     @AppStorage(TotalsRules.transfersKey) private var transfersCount = false
     @AppStorage(TotalsRules.debtsKey) private var debtsCount = false
+    /// Off on the screen of its own, whose title already says «Итоги».
+    var showsHeader = true
 
     var body: some View {
         // Each switch says what it does in its own second line — no footer
@@ -23,7 +38,9 @@ struct TotalsSettingsSection: View {
                 toggle($roundTotals, icon: "equal.circle.fill", title: "totals.setting.round", hint: "totals.setting.round.hint")
             }
         } header: {
-            Text(String(localized: "totals.section"))
+            if showsHeader {
+                Text(String(localized: "totals.section"))
+            }
         }
         .onChange(of: [roundTotals, showNet, transfersCount, debtsCount]) {
             apply()
