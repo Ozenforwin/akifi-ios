@@ -73,13 +73,24 @@ enum UIHarness {
         store.budgets = [DemoData.budget]
         store.subscriptions = DemoData.subscriptions + harnessSubscriptions()
         // `-AkifiUIHarnessBudgets two` adds a second budget (the summary
-        // line); `empty` clears budgets and subscriptions (empty states).
+        // card); `mixed` adds three in every state — near the limit with a
+        // forecast over it, over the limit, and one with a subscriptions
+        // reserve; `empty` clears budgets and subscriptions (empty states).
         switch arguments.firstIndex(of: "-AkifiUIHarnessBudgets").flatMap({ arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }) {
         case "two":
             store.budgets.append(Budget(
                 id: "demo-budget-2", userId: "demo", budgetName: "Кафе", amount: 8_000_00,
                 billingPeriod: .monthly, categoryIds: ["demo-cat-3"], alertThresholds: [80], isActive: true
             ))
+        case "mixed":
+            store.budgets += [
+                Budget(id: "demo-budget-2", userId: "demo", budgetName: "Кафе", amount: 4_800_00,
+                       billingPeriod: .monthly, categoryIds: ["demo-cat-3"], alertThresholds: [80], isActive: true),
+                Budget(id: "demo-budget-3", userId: "demo", budgetName: "Транспорт", amount: 5_000_00,
+                       billingPeriod: .monthly, categoryIds: ["demo-cat-2"], alertThresholds: [80], isActive: true),
+                Budget(id: "demo-budget-4", userId: "demo", budgetName: "Развлечения", amount: 9_000_00,
+                       billingPeriod: .monthly, categoryIds: ["demo-cat-4"], alertThresholds: [80], isActive: true),
+            ]
         case "empty":
             store.budgets = []
             store.subscriptions = []

@@ -187,19 +187,22 @@ struct UIHarnessSweepScreenView: View {
                 }
             }
         case .budgetForm:
-            tabs.sheet(isPresented: $sheetShown) {
+            tabs.task { await UIHarnessBudgetForm.stage(app.dataStore) }.sheet(isPresented: $sheetShown) {
                 BudgetFormView(categories: app.dataStore.displayCategories, accounts: app.dataStore.accounts) {}
             }
         case .budgetEdit:
-            tabs.sheet(isPresented: $sheetShown) {
+            tabs.task { await UIHarnessBudgetForm.stage(app.dataStore) }.sheet(isPresented: $sheetShown) {
                 if let budget = app.dataStore.budgets.first {
                     BudgetFormView(categories: app.dataStore.displayCategories, accounts: app.dataStore.accounts, editingBudget: budget) {}
                 }
             }
         case .budgetDetail:
             tabs.sheet(isPresented: $sheetShown) {
-                if let item = BudgetsViewModel().sortedBudgets(dataStore: app.dataStore).first {
-                    BudgetTransactionsSheet(budget: item.budget, resolved: item.resolved)
+                // The list's first budget, or `-AkifiUIHarnessBudgetDetail
+                // all|over|shared` (UIHarnessBudgetDetail.swift).
+                if let item = UIHarnessBudgetDetail.item(in: app.dataStore) {
+                    BudgetDetailView(budget: item.budget, resolved: item.resolved)
+                        .task { await UIHarnessBudgetDetail.scrollIfRequested() }
                 }
             }
         case .subscriptionDetail:

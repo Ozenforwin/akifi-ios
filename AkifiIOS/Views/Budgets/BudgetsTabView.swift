@@ -189,7 +189,9 @@ struct BudgetsTabView: View {
                 }
             }
             .sheet(item: $historyBudget) { target in
-                BudgetTransactionsSheet(budget: target.budget, resolved: target.resolved)
+                // The budget's screen: what's left, the chart against the
+                // plan, the facts, categories, operations and its actions.
+                BudgetDetailView(budget: target.budget, resolved: target.resolved)
             }
             // One form for adding and editing a subscription (they used to
             // be two forms with different labels).
@@ -285,35 +287,19 @@ struct BudgetsTabView: View {
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
         case .list:
-            // «Осталось X из Y · N дней до конца месяца» — one line over
-            // two or more budgets.
+            // One summary card over two or more budgets: what is left, the
+            // bar, the states in words, how much a day (it replaced a line
+            // and a card that said the same twice).
             if let summary = BudgetOverview.summary(
                 budgets: budgetsWithMetrics.map(\.budget),
                 metrics: budgetsWithMetrics.map(\.resolved.metrics),
                 currencyContext: dataStore.currencyContext
             ) {
-                Text(summaryLine(summary))
-                    // One line at the default size; wraps, never clips, on
-                    // larger text.
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16))
-            }
-
-            // Health summary
-            if budgetsWithMetrics.count > 1 {
                 Section {
-                    BudgetHealthSummaryView(
-                        budgets: budgetsWithMetrics.map(\.budget),
-                        allMetrics: budgetsWithMetrics.map(\.resolved.metrics)
-                    )
+                    BudgetHealthSummaryView(summary: summary)
                 }
                 .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 6, trailing: 16))
                 .listRowBackground(Color.clear)
             }
 
@@ -380,20 +366,6 @@ struct BudgetsTabView: View {
                 Label(String(localized: "budget.archive"), systemImage: "archivebox")
             }
         }
-    }
-
-    private func summaryLine(_ summary: BudgetOverview.Summary) -> String {
-        let fmt = appViewModel.currencyManager
-        // Non-breaking: large text broke «17 536 / ₽» across lines.
-        func money(_ kopecks: Int64) -> String {
-            fmt.formatAmount(kopecks.displayAmount, wholeUnits: true).replacingOccurrences(of: " ", with: "\u{00A0}")
-        }
-        let remaining = String(localized: "budget.overview.remaining \(money(summary.remaining)) \(money(summary.limit))")
-        guard let days = summary.daysLeft else { return remaining }
-        let daysText = summary.isMonthly
-            ? String(localized: "budget.overview.daysToMonthEnd \(days)")
-            : String(localized: "budget.overview.daysToPeriodEnd \(days)")
-        return "\(remaining) · \(daysText)"
     }
 
     private func archive(_ budget: Budget) async {

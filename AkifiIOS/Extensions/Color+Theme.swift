@@ -20,6 +20,9 @@ extension Color {
     static let transfer = Color(hex: "#3B82F6")  // blue-500
     static let warning = Color(hex: "#F59E0B")   // amber-500
     static let budget = Color(hex: "#8B5CF6")    // violet-500
+    /// A budget over its limit, for bars, rings and dots: a soft rose, not
+    /// the alarm red (device feedback 2026-11-29: «слишком агрессивно»).
+    static let overLimitSoft = Color(hex: "#FB9CA8")  // between rose-300 and rose-400
 
     // MARK: - Tiers
     static let tierBronze = Color.brown
@@ -44,4 +47,23 @@ extension ShapeStyle where Self == Color {
     static var income: Color { Color(hex: "#10B981") }
     static var expense: Color { Color(hex: "#F43F5E") }
     static var transfer: Color { Color(hex: "#3B82F6") }
+}
+
+// MARK: - Readable status text
+
+extension Color {
+    /// A status colour used for TEXT: darkened in light mode so it reads at
+    /// least 4.5:1 on white — the 500 shades (budget green #22C55E, amber
+    /// #F59E0B) read 2–3:1 (budgets redesign 2026-11-29). Unchanged in dark
+    /// mode, where the bright shades already stand out on dark cards. Bars,
+    /// rings and dots keep the colour itself.
+    static func readableText(_ color: Color) -> Color {
+        let base = UIColor(color)
+        return Color(UIColor { traits in
+            guard traits.userInterfaceStyle != .dark else { return base }
+            var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+            guard base.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha) else { return base }
+            return UIColor(hue: hue, saturation: saturation, brightness: brightness * 0.64, alpha: alpha)
+        })
+    }
 }
