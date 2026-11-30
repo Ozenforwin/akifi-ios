@@ -47,13 +47,26 @@ struct TransferFormView: View {
         return tx
     }
 
-    /// The keypad; «OK» folds it into the amount row.
-    @State private var showCalculator = true
+    /// The keypad: open for a new transfer, folded while editing one; a
+    /// tap on the amount opens or folds it.
+    @State private var showCalculator: Bool
+    @State private var showDatePicker = false
+    @State private var showFullCurrencyPicker = false
+    /// The comment is being typed: the keypad gives way to the keyboard.
+    @FocusState private var commentFocused: Bool
+    /// Balances in each account's own currency, read once on open.
+    @State private var nativeBalances: [String: Decimal] = [:]
+    @State private var hiddenBalances: Set<String> = []
+    /// An expense or an income picked in the pills (see `transferForm`).
+    @State private var switchedOperation: SwitchedOperation?
+    /// Height of the area above the keypad — the column fills it.
+    @State private var scrollHeight: CGFloat = 0
+    /// Set when this form sits inside the expense form.
+    private var switchHandler: (@MainActor (TransactionType, OperationDraft) -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The values the form opened with — closing asks first once they
     /// changed.
     @State private var openingValues: FormSnapshot?
-    @State private var showDiscardConfirm = false
     /// Entry currency from a prefill (quick entry said «€20»).
     private var prefillCurrency: CurrencyCode?
 
@@ -76,6 +89,7 @@ struct TransferFormView: View {
         self.accounts = moneyAccounts
         self.editingTransaction = editingTransaction
         self.onSave = onSave
+        _showCalculator = State(initialValue: editingTransaction == nil)
         guard editingTransaction == nil else { return }
         // A new transfer never opens with nothing chosen.
         let ends = FormAccountDefaults.transferEnds(fromRequested: prefill?.fromAccountId, accounts: moneyAccounts)
@@ -206,107 +220,478 @@ struct TransferFormView: View {
         return description.hasPrefix(prefix) ? String(description.dropFirst(prefix.count)) : description
     }
 
-    private var transferForm: some View {
-        NavigationStack {
-            Form {
-                Section(String(localized: "transfer.amount")) {
-                    if showCalculator {
-                        CalculatorKeyboardView(state: calculatorState) { _ in setKeypadShown(false) }
-                    } else {
-                        FoldedAmountRow(text: calculatorState.displayValue) { setKeypadShown(true) }
-                    }
-                }
+    // MARK: - Switching type
 
-                // Two menus instead of every account listed twice.
-                Section {
-                    if legacyRow.map({ $0.movesMoneyOut }) ?? true {
-                        accountPicker(String(localized: "transfer.from"), selection: fromSelection)
-                    }
-                    if legacyRow.map({ !$0.movesMoneyOut }) ?? true {
-                        accountPicker(String(localized: "transfer.to"), selection: toSelection)
-                    }
-                } footer: {
-                    if let from = fromAccountId.flatMap({ id in accounts.first(where: { $0.id == id }) }) {
-                        Text(String(
-                            format: String(localized: "transfer.fromBalance"),
-                            from.name,
-                            appViewModel.currencyManager.formatAmount(appViewModel.dataStore.balance(for: from).displayAmount)
-                        ))
-                    }
-                }
+    /// Inside the expense form: the type pills hand the draft back to it.
+    func switchesType(_ handler: @escaping @MainActor (TransactionType, OperationDraft) -> Void) -> TransferFormView {
+        var form = self
+        form.switchHandler = handler
+        return form
+    }
 
-                Section(String(localized: "transfer.details")) {
-                    TextField(String(localized: "transfer.comment"), text: $description)
-                    DatePicker(String(localized: "common.date"), selection: $date, displayedComponents: .date)
-                    HStack {
-                        Text(String(localized: "common.currency"))
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        ActiveCurrencyPicker(selection: currencyPickerSelection)
-                    }
-                    .frame(minHeight: 44)
-                }
+    /// An expense or an income chosen in the pills of a transfer opened on
+    /// its own (the «+» menu, quick entry's «Перевод»).
+    private struct SwitchedOperation {
+        let type: TransactionType
+        let draft: OperationDraft
+    }
 
-                if let errorMessage {
-                    Section {
-                        Text(errorMessage)
-                            .foregroundStyle(.red)
-                            .font(.caption)
-                    }
-                }
-            }
-            .navigationTitle(isEditing ? String(localized: "common.editing") : String(localized: "transaction.transfer"))
-            .navigationBarTitleDisplayMode(.inline)
-            .onAppear {
-                guard openingValues == nil else { return }
-                prefillIfEditing()
-                openingValues = snapshot
-            }
-            // A swipe down no longer throws away what was typed.
-            .interactiveDismissDisabled(isDirty)
-            .onChange(of: fromAccountId) { _, newId in
-                // New transfer: the amount is in the source account's
-                // currency until the user picks another (M4).
-                guard !isEditing else { return }
-                entryCurrency.follow(
-                    accountCurrency: newId.flatMap { id in accounts.first(where: { $0.id == id }) }?.currencyCode
-                )
-            }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "common.cancel")) {
-                        if isDirty { showDiscardConfirm = true } else { dismiss() }
-                    }
-                    .confirmationDialog(
-                        String(localized: "form.discard.title"),
-                        isPresented: $showDiscardConfirm,
-                        titleVisibility: .visible
-                    ) {
-                        Button(String(localized: "form.discard.confirm"), role: .destructive) { dismiss() }
-                        Button(String(localized: "form.discard.keepEditing"), role: .cancel) {}
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    // «Сохранить» for an edit — «Обновить» read as "refresh".
-                    Button(isEditing ? String(localized: "common.save") : String(localized: "transfer.submit")) {
-                        Task { await save() }
-                    }
-                    .disabled(!isValid || isLoading)
-                }
+    private var draft: OperationDraft {
+        OperationDraft(
+            amount: calculatorState.getResult(),
+            currencyCode: entryCurrency.userPicked ? selectedCurrency.code : nil,
+            accountId: fromAccountId,
+            date: date,
+            description: description
+        )
+    }
+
+    private func selectType(_ type: TransactionType) {
+        guard type != .transfer else { return }
+        commentFocused = false
+        if let switchHandler {
+            switchHandler(type, draft)
+        } else {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                switchedOperation = SwitchedOperation(type: type, draft: draft)
             }
         }
     }
 
-    /// «Откуда» / «Куда»: the money accounts in a menu.
-    private func accountPicker(_ title: String, selection: Binding<String?>) -> some View {
-        Picker(title, selection: selection) {
-            Text(String(localized: "common.notSelected")).tag(nil as String?)
-            ForEach(accounts) { account in
-                // One Text per row: menu rows drop a second one.
-                Text(verbatim: "\(account.icon) \(account.name)").tag(account.id as String?)
+    private func returnFromOperation(_ draft: OperationDraft) {
+        if let amount = draft.amount, amount > 0 { calculatorState.setValue(amount) }
+        if let id = draft.accountId, accounts.contains(where: { $0.id == id }) {
+            fromSelection.wrappedValue = id
+        }
+        if let code = draft.currencyCode.flatMap(CurrencyCode.init(code:)) {
+            entryCurrency.userSelected(code)
+        }
+        date = draft.date
+        description = draft.description
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { switchedOperation = nil }
+    }
+
+    private var transferForm: some View {
+        Group {
+            if let switchedOperation {
+                TransactionFormView(
+                    categories: appViewModel.dataStore.displayCategories,
+                    accounts: accounts,
+                    prefill: TransactionFormPrefill(
+                        type: switchedOperation.type,
+                        amount: switchedOperation.draft.amount,
+                        currencyCode: switchedOperation.draft.currencyCode,
+                        accountId: switchedOperation.draft.accountId,
+                        categoryId: nil,
+                        date: switchedOperation.draft.date,
+                        description: switchedOperation.draft.description
+                    ),
+                    onSave: onSave
+                )
+                .switchesType { _, draft in returnFromOperation(draft) }
+                .transition(.opacity)
+            } else {
+                transferContent
+                    .transition(.opacity)
             }
         }
-        .pickerStyle(.menu)
+    }
+
+    // MARK: - The form
+
+    private var fromAccount: Account? { fromAccountId.flatMap { id in accounts.first(where: { $0.id == id }) } }
+    private var toAccount: Account? { toAccountId.flatMap { id in accounts.first(where: { $0.id == id }) } }
+
+    /// A legacy one-row transfer shows only its own side (M15).
+    private var showsFrom: Bool { legacyRow.map { $0.movesMoneyOut } ?? true }
+    private var showsTo: Bool { legacyRow.map { !$0.movesMoneyOut } ?? true }
+
+    private var transferContent: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                FormCloseButton(isDirty: isDirty) { dismiss() }
+                Spacer(minLength: 0)
+                FormTypePills(
+                    selection: .transfer,
+                    types: isEditing ? [.transfer] : [.expense, .income, .transfer]
+                ) { selectType($0) }
+                Spacer(minLength: 0)
+                FormDateMenu(date: $date, showsPicker: $showDatePicker)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 2)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(isEditing ? String(localized: "common.editing") : String(localized: "transaction.transfer"))
+
+            // Free height spreads around the blocks, not into one hole over
+            // the keypad (as in the expense form).
+            ScrollView {
+                VStack(spacing: 0) {
+                    FormGap(max: 24)
+                    VStack(spacing: 10) {
+                        if showsFrom {
+                            sourceBlock
+                        }
+                        if showsTo {
+                            if showsFrom {
+                                destinationBlock
+                                    .overlay(alignment: .top) { swapButton.offset(y: -27) }
+                            } else {
+                                sourceBlockForLegacyIncome
+                            }
+                        }
+                    }
+                    FormGap(min: 12, max: 32)
+                    commentField
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                            .multilineTextAlignment(.center)
+                            .padding(.top, 8)
+                    }
+                    FormGap(max: 24)
+                }
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: scrollHeight)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { scrollHeight = $0 }
+
+            VStack(spacing: 10) {
+                if showCalculator && !commentFocused {
+                    FormAmountKeypad(state: calculatorState, showsOperators: false)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                Button {
+                    commentFocused = false
+                    Task { await save() }
+                } label: {
+                    ZStack {
+                        // «Сохранить» for an edit — «Обновить» read as "refresh".
+                        Text(isEditing ? String(localized: "common.save") : String(localized: "transfer.submit"))
+                            .opacity(isLoading ? 0 : 1)
+                        if isLoading { ProgressView() }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.akifiPrimary)
+                .controlSize(.large)
+                .disabled(!isValid || isLoading)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 8)
+        }
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: commentFocused)
+        .onAppear {
+            guard openingValues == nil else { return }
+            prefillIfEditing()
+            openingValues = snapshot
+            loadBalances()
+        }
+        // A swipe down no longer throws away what was typed.
+        .interactiveDismissDisabled(isDirty)
+        .onChange(of: fromAccountId) { _, newId in
+            // New transfer: the amount is in the source account's currency
+            // until the user picks another (M4).
+            guard !isEditing else { return }
+            entryCurrency.follow(
+                accountCurrency: newId.flatMap { id in accounts.first(where: { $0.id == id }) }?.currencyCode
+            )
+        }
+        .sheet(isPresented: $showDatePicker) {
+            FormDatePickerSheet(date: $date, showsTime: false)
+        }
+    }
+
+    // MARK: Blocks
+
+    /// «Откуда»: the account, «Останется», the amount being typed and its
+    /// currency.
+    private var sourceBlock: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top) {
+                accountMenu(selection: fromSelection, account: fromAccount, title: String(localized: "transfer.from"))
+                Spacer(minLength: 8)
+                if let remaining = remainingText {
+                    balanceCaption(String(localized: "transfer.form.remaining"), remaining)
+                }
+            }
+            HStack(alignment: .center, spacing: 8) {
+                currencyMenu
+                FormAmountDisplay(
+                    state: calculatorState,
+                    currency: selectedCurrency,
+                    maxFontSize: 40
+                ) {
+                    commentFocused = false
+                    setKeypadShown(!showCalculator)
+                }
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.accent.opacity(0.55), lineWidth: 1.5))
+    }
+
+    /// A legacy one-row income transfer: only «Куда» is known — it takes
+    /// the amount itself.
+    private var sourceBlockForLegacyIncome: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            accountMenu(selection: toSelection, account: toAccount, title: String(localized: "transfer.to"))
+            HStack(spacing: 8) {
+                currencyMenu
+                FormAmountDisplay(
+                    state: calculatorState,
+                    currency: selectedCurrency,
+                    tint: .income,
+                    maxFontSize: 40
+                ) {
+                    setKeypadShown(!showCalculator)
+                }
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+    }
+
+    /// «Куда»: the account, «Станет», the rate when the currencies differ,
+    /// and what arrives — in green.
+    private var destinationBlock: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top) {
+                accountMenu(selection: toSelection, account: toAccount, title: String(localized: "transfer.to"))
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 2) {
+                    if let after = becomesText {
+                        balanceCaption(String(localized: "transfer.form.becomes"), after)
+                    }
+                    if let rate = rateText {
+                        Text(rate)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                            .multilineTextAlignment(.trailing)
+                    }
+                }
+            }
+            Text(arrivingText)
+                .font(.system(size: 32, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(calculatorState.getResult() == nil ? Color.secondary.opacity(0.6) : Color.income)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .contentTransition(.numericText())
+                .animation(.snappy(duration: 0.2), value: arrivingText)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(.secondarySystemGroupedBackground).opacity(0.6)))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.secondary.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+        )
+    }
+
+    private var swapButton: some View {
+        Button {
+            HapticManager.selection()
+            withAnimation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.2)) {
+                let from = fromAccountId
+                fromAccountId = toAccountId
+                toAccountId = from
+            }
+        } label: {
+            Image(systemName: "arrow.up.arrow.down")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(.primary)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(Color(.systemGroupedBackground)))
+                .overlay(Circle().strokeBorder(Color.secondary.opacity(0.25), lineWidth: 1))
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(fromAccountId == nil || toAccountId == nil)
+        .accessibilityLabel(String(localized: "transfer.form.swap"))
+    }
+
+    private func balanceCaption(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The account card; a tap lists the money accounts — picking the
+    /// other end's account swaps the two.
+    private func accountMenu(selection: Binding<String?>, account: Account?, title: String) -> some View {
+        Menu {
+            Picker(selection: selection) {
+                ForEach(accounts) { account in
+                    // One Text per row: menu rows drop a second one.
+                    Text(verbatim: "\(account.icon) \(account.name)").tag(account.id as String?)
+                }
+            } label: {
+                EmptyView()
+            }
+        } label: {
+            if let account {
+                FormAccountCard(account: account, balance: balanceText(account))
+            } else {
+                Text(String(localized: "common.notSelected"))
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 132, height: FormAccountCard.height)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                    )
+            }
+        }
+        .accessibilityLabel(title)
+        .accessibilityValue(account?.name ?? String(localized: "common.notSelected"))
+    }
+
+    /// The entry currency; it follows «Откуда» until picked by hand (M4).
+    private var currencyMenu: some View {
+        Menu {
+            ForEach(UserCurrencyPreferences.shared.activeCurrencies) { c in
+                Button {
+                    currencyPickerSelection.wrappedValue = c
+                } label: {
+                    if c == selectedCurrency {
+                        Label("\(c.symbol)  \(c.code)", systemImage: "checkmark")
+                    } else {
+                        Text("\(c.symbol)  \(c.code)")
+                    }
+                }
+            }
+            Divider()
+            Button {
+                showFullCurrencyPicker = true
+            } label: {
+                Label(String(localized: "currencyPicker.allCurrencies"), systemImage: "ellipsis.circle")
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(selectedCurrency.code)
+                    .font(.footnote.weight(.semibold))
+                    .monospaced()
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 32)
+            .background(Capsule().fill(Color(.tertiarySystemFill)))
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(String(localized: "common.currency"))
+        .accessibilityValue("\(selectedCurrency.symbol) \(selectedCurrency.localizedName)")
+        .sheet(isPresented: $showFullCurrencyPicker) {
+            CurrencyPickerView(selection: currencyPickerSelection)
+        }
+    }
+
+    private var commentField: some View {
+        TextField(String(localized: "transfer.comment"), text: $description)
+            .focused($commentFocused)
+            .submitLabel(.done)
+            .onSubmit { commentFocused = false }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+    }
+
+    // MARK: Numbers
+
+    private func loadBalances() {
+        let store = appViewModel.dataStore
+        var balances: [String: Decimal] = [:]
+        for account in accounts {
+            balances[account.id] = store.nativeBalance(for: account).displayAmount
+        }
+        nativeBalances = balances
+        hiddenBalances = HiddenBalancesStore.get()
+    }
+
+    private func balanceText(_ account: Account) -> String {
+        FormAccountBalance.text(
+            nativeBalances[account.id],
+            account: account,
+            hidden: hiddenBalances,
+            currencyManager: appViewModel.currencyManager
+        )
+    }
+
+    /// The typed amount in `account`'s currency; nil without a rate.
+    private func amount(in account: Account) -> Decimal? {
+        let amount = calculatorState.getResult() ?? 0
+        guard account.currencyCode != selectedCurrency else { return amount }
+        return PriceScanMath.convert(
+            amount, from: selectedCurrency.code, to: account.currencyCode.code,
+            rates: appViewModel.currencyManager.rates
+        )
+    }
+
+    private func format(_ value: Decimal, _ account: Account) -> String {
+        let text = appViewModel.currencyManager.formatInCurrency(value, currency: account.currencyCode)
+        return value < 0 ? CurrencyManager.signed(text, prefix: "-") : text
+    }
+
+    /// «Останется» on «Откуда» after this transfer — a new one only (an
+    /// edited transfer is already in the balance).
+    private var remainingText: String? {
+        guard !isEditing, let account = fromAccount, !hiddenBalances.contains(account.id),
+              let balance = nativeBalances[account.id], let moved = amount(in: account) else { return nil }
+        return format(TransferFormNumbers.after(balance: balance, moved: moved, incoming: false), account)
+    }
+
+    /// «Станет» on «Куда» after this transfer.
+    private var becomesText: String? {
+        guard !isEditing, let account = toAccount, !hiddenBalances.contains(account.id),
+              let balance = nativeBalances[account.id], let moved = amount(in: account) else { return nil }
+        return format(TransferFormNumbers.after(balance: balance, moved: moved, incoming: true), account)
+    }
+
+    /// «1 $ ≈ 82,1 ₽», with the rate's age when it is old.
+    private var rateText: String? {
+        guard let account = toAccount, account.currencyCode != selectedCurrency else { return nil }
+        let cm = appViewModel.currencyManager
+        guard let line = PriceScanMath.rateLine(from: selectedCurrency, to: account.currencyCode, rates: cm.rates) else {
+            return String(format: String(localized: "priceScan.noRate %@"), account.currencyCode.code)
+        }
+        switch PriceScanMath.rateAge(from: selectedCurrency.code, to: account.currencyCode.code, quotedAt: cm.rateQuotedAt) {
+        case .fresh:
+            return line
+        case .stale(let date):
+            return line + " · " + String(format: String(localized: "priceScan.rate.stale %@"), AppDateFormatters.dayMonth.string(from: date))
+        case .approximate:
+            return line + " · " + String(localized: "priceScan.rate.approximate")
+        }
+    }
+
+    /// What arrives on «Куда», in its currency.
+    private var arrivingText: String {
+        guard let account = toAccount else {
+            return TransactionFormView.formatRawAmount(calculatorState.getResult() ?? 0, currency: selectedCurrency)
+        }
+        guard let value = amount(in: account) else { return "—" }
+        return format(value, account)
     }
 
     private func prefillIfEditing() {

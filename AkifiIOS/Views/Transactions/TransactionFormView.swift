@@ -33,6 +33,9 @@ struct TransactionFormView: View {
     /// A new row was saved: its account and «Оплачено с» (nil for a plain
     /// expense) — see `onCreateSave`.
     private var onCreated: (@MainActor (_ accountId: String?, _ paymentSourceId: String?) -> Void)?
+    /// Set when this form sits inside the transfer form: «Перевод» hands
+    /// back to it instead of opening another one.
+    private var switchHandler: (@MainActor (TransactionType, OperationDraft) -> Void)?
 
     @State private var calculatorState = CalculatorState()
     @State private var description = ""
@@ -43,14 +46,25 @@ struct TransactionFormView: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var showCategoryPicker = false
-    @AppStorage(CategoryLayout.storageKey) private var categoryLayout: CategoryLayout = .grid
-    /// The keypad; «OK» folds it into the amount row, a tap there opens it.
-    @State private var showCalculator = true
+    /// The keypad: open for a new operation, folded while editing a saved
+    /// one (a category or date is what usually changes there); a tap on the
+    /// amount opens or folds it.
+    @State private var showCalculator: Bool
+    @State private var showDatePicker = false
+    /// The note is being typed: the keypad gives way to the keyboard.
+    @FocusState private var noteFocused: Bool
+    /// Balances in each account's own currency, read once when the form
+    /// opens (O(transactions) per account — not on every keystroke).
+    @State private var nativeBalances: [String: Decimal] = [:]
+    @State private var hiddenBalances: Set<String> = []
+    /// Switched to «Перевод»: the transfer form, with what was typed.
+    @State private var transferDraft: OperationDraft?
+    /// Height of the area above the keypad — the column fills it.
+    @State private var scrollHeight: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The values the form opened with (prefill / the edited row) — closing
     /// asks first once they changed.
     @State private var baseline: FormSnapshot?
-    @State private var showDiscardConfirm = false
     /// Entry currency + "the user picked it" (M4). Programmatic sync goes
     /// through `follow` / `load`; only the picker's setter calls
     /// `userSelected`.
@@ -136,6 +150,7 @@ struct TransactionFormView: View {
         self.accounts = accounts.moneyAccounts
         self.editingTransaction = editingTransaction
         self.onSave = onSave
+        _showCalculator = State(initialValue: editingTransaction == nil)
         if let defaultType, editingTransaction == nil {
             _selectedType = State(initialValue: defaultType)
         }
@@ -167,6 +182,13 @@ struct TransactionFormView: View {
     func onUndoSave(_ action: @escaping @MainActor () -> Void) -> TransactionFormView {
         var form = self
         form.onUndo = action
+        return form
+    }
+
+    /// Inside the transfer form: the type pills hand the draft back to it.
+    func switchesType(_ handler: @escaping @MainActor (TransactionType, OperationDraft) -> Void) -> TransactionFormView {
+        var form = self
+        form.switchHandler = handler
         return form
     }
 
@@ -392,289 +414,369 @@ struct TransactionFormView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                if isLockedToPayer {
-                    Section {
-                        Label(String(localized: "tx.error.onlyPayerCanEdit"), systemImage: "lock.fill")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-
-                Section {
-                    Picker(String(localized: "common.type"), selection: $selectedType.withHaptic()) {
-                        Text(String(localized: "common.expense")).tag(TransactionType.expense)
-                        Text(String(localized: "common.income")).tag(TransactionType.income)
-                    }
-                    .pickerStyle(.segmented)
-                }
-
-                Section(String(localized: "common.amount")) {
-                    amountSectionContent
-                }
-
-                if !accounts.isEmpty {
-                    Section(String(localized: "common.account")) {
-                        Picker(String(localized: "common.account"), selection: $selectedAccountId) {
-                            Text(String(localized: "transaction.noAccount")).tag(nil as String?)
-                            ForEach(accounts) { account in
-                                Text("\(account.icon) \(account.name)").tag(account.id as String?)
-                            }
-                        }
-                        .onChange(of: selectedAccountId) { _, newId in
-                            // Default to "this account (regular expense)" on
-                            // every target switch. Saved defaults still mark
-                            // the ⭐ in the picker label so the user can spot
-                            // their previous pick, but we never auto-apply
-                            // them — too sticky and conflicted with the
-                            // settings screen ("removed in Settings, kept
-                            // coming back"). Edit mode is handled by
-                            // prefillIfEditing — don't clobber it here.
-                            if !isEditing {
-                                selectedPaymentSourceId = nil
-                            }
-                            // Auto-sync entry currency to the account's currency
-                            // unless the user has manually picked a currency.
-                            // Without this, a default selectedCurrency=.rub on a
-                            // VND account caused 2M VND → 26277 USD save bugs.
-                            if !isEditing {
-                                entryCurrency.follow(
-                                    accountCurrency: newId.flatMap { id in accounts.first(where: { $0.id == id }) }?.currencyCode
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if shouldShowOnboardingBanner {
-                    onboardingBannerSection
-                }
-
-                if shouldShowPaymentSource {
-                    paymentSourceSection
-                }
-
-                if shouldShowPersonalSpending, let me = currentUserId {
-                    PersonalSpendingSection(
-                        isOn: $personalDebtOn,
-                        memberId: $personalDebtMemberId,
-                        me: me,
-                        parties: personalParties,
-                        paidFromSharedMoney: resolvedPaymentSource() == nil,
-                        nameFor: { appViewModel.dataStore.profilesMap[$0]?.fullName ?? String(localized: "personalDebt.member.unknown") }
-                    )
-                }
-
-                Section(String(localized: "common.category")) {
-                    // «Кольцо» opens the picker even for a few categories —
-                    // a circle doesn't fit inline in the form.
-                    if filteredCategories.count > 8 || categoryLayout == .wheel {
-                        Button {
-                            showCategoryPicker = true
-                        } label: {
-                            HStack {
-                                if let catId = selectedCategoryId,
-                                   let cat = filteredCategories.first(where: { $0.id == catId }) {
-                                    Text(cat.icon)
-                                    Text(cat.name)
-                                        .foregroundStyle(.primary)
-                                } else {
-                                    Text(String(localized: "transaction.selectCategory"))
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .foregroundStyle(.tertiary)
-                            }
-                        }
-                    } else if categoryLayout == .list {
-                        // Settings → «Вид категорий» → «Список».
-                        ForEach(filteredCategories) { category in
-                            CategoryListRow(category: category, isSelected: selectedCategoryId == category.id) {
-                                if selectedCategoryId != category.id { HapticManager.selection() }
-                                selectedCategoryId = category.id
-                            }
-                        }
-                    } else {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 70))], spacing: 12) {
-                            ForEach(filteredCategories) { category in
-                                CategoryChip(
-                                    category: category,
-                                    isSelected: selectedCategoryId == category.id
-                                ) {
-                                    if selectedCategoryId != category.id { HapticManager.selection() }
-                                    selectedCategoryId = category.id
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Section(String(localized: "transaction.details")) {
-                    TextField(String(localized: "transaction.description"), text: $description)
-                    DatePicker(String(localized: "transaction.dateTime"), selection: $date, displayedComponents: [.date, .hourAndMinute])
-                }
-
-                // «Чек · N позиций» when the expense came from a receipt.
-                if let tx = editingTransaction, tx.type == .expense, !tx.isTransfer {
-                    ReceiptItemsSection(transactionId: tx.id, fallbackCurrency: tx.foreignCurrency.flatMap { Currency(code: $0) } ?? selectedCurrency)
-                }
-
-                if let errorMessage {
-                    Section {
-                        Text(errorMessage)
-                            .foregroundStyle(.red)
-                            .font(.caption)
-                    }
-                }
+        if let transferDraft {
+            TransferFormView(
+                accounts: accounts,
+                prefill: TransferFormPrefill(
+                    amount: transferDraft.amount,
+                    currencyCode: transferDraft.currencyCode,
+                    fromAccountId: transferDraft.accountId,
+                    date: transferDraft.date,
+                    description: transferDraft.description
+                ),
+                onSave: onSave
+            )
+            .switchesType { type, draft in
+                returnFromTransfer(type: type, draft: draft)
             }
-            .navigationTitle(isEditing ? String(localized: "common.editing") : String(localized: "transaction.newTransaction"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "common.cancel")) {
-                        if isDirty { showDiscardConfirm = true } else { dismiss() }
-                    }
-                    .confirmationDialog(
-                        String(localized: "form.discard.title"),
-                        isPresented: $showDiscardConfirm,
-                        titleVisibility: .visible
-                    ) {
-                        Button(String(localized: "form.discard.confirm"), role: .destructive) { dismiss() }
-                        Button(String(localized: "form.discard.keepEditing"), role: .cancel) {}
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    // «Сохранить» for an edit too — «Обновить» read as
-                    // "refresh the data".
-                    Button(String(localized: "common.save")) {
-                        Task { await save() }
-                    }
-                    .disabled(calculatorState.getResult() == nil || isLoading || isLockedToPayer)
-                }
-            }
-            // A swipe down no longer throws away what was typed.
-            .interactiveDismissDisabled(isDirty)
-            .onAppear {
-                // Once: a sheet re-appearing (category picker closed) must
-                // not reset the opening values.
-                guard baseline == nil else { return }
-                prefillIfEditing()
-                baseline = snapshot
-            }
-            .onChange(of: selectedPaymentSourceId) { _, newValue in
-                // First time the user explicitly picks a source counts as
-                // "onboarded" — no need to keep nagging. `nil` = "this account"
-                // default and doesn't count as explicit engagement.
-                if newValue != nil {
-                    dismissOnboarding()
-                }
-            }
-            .alert(
-                String(localized: "transaction.confirmLargeExpense.title"),
-                isPresented: $showLargeExpenseAlert,
-                presenting: largeExpenseDecision
-            ) { _ in
-                // Not `.destructive`: a red «Сохранить» read as «Удалить».
-                Button(String(localized: "transaction.confirmLargeExpense.confirm")) {
-                    Task { await performSave() }
-                }
-                Button(String(localized: "transaction.confirmLargeExpense.cancel"), role: .cancel) {
-                    // Stay on the form so the user can fix the amount or
-                    // currency. No state mutation needed — `isLoading`
-                    // was never set, the `.disabled` Save button will
-                    // re-enable as soon as the alert dismisses.
-                }
-            } message: { decision in
-                Text(largeExpenseAlertMessage(for: decision))
-            }
-            .task {
-                await loadUserDefaults()
-            }
-            .task {
-                await appViewModel.dataStore.accountMembership.refresh(viewerId: currentUserId)
-            }
-            .sheet(isPresented: $showCategoryPicker) {
-                CategoryPickerView(
-                    categories: categories,
-                    transactionType: selectedType,
-                    selectedCategoryId: $selectedCategoryId
-                )
-                .presentationDetents([.medium])
-            }
+            .transition(.opacity)
+        } else {
+            form
+                .transition(.opacity)
         }
     }
 
-    // MARK: - Onboarding banner (first-time Payment-Source discovery)
-
-    /// Light teaching moment for users who land on a shared-account expense
-    /// form and haven't yet discovered the "Paid from" feature. Self-
-    /// dismissing on first interaction — either Understood tap, or first
-    /// explicit source pick via the picker itself.
-    @ViewBuilder
-    private var onboardingBannerSection: some View {
-        Section {
-            HStack(alignment: .top, spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.accent.opacity(0.25), Color.accent.opacity(0.12)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 34, height: 34)
-                    Image(systemName: "lightbulb.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Color.accent)
-                }
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(String(localized: "tx.paymentSource.onboarding.title"))
-                        .font(.subheadline.weight(.semibold))
-                    Text(String(localized: "tx.paymentSource.onboarding.body"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Spacer(minLength: 4)
-
-                Button {
-                    dismissOnboarding()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(.secondary)
-                        .padding(6)
-                        .background(Color(.tertiarySystemGroupedBackground))
-                        .clipShape(Circle())
-                        // The small circle stays; the tap area is 44 pt.
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(String(localized: "tx.paymentSource.onboarding.dismiss"))
-            }
-            .padding(.vertical, 4)
-        }
-        .listRowBackground(
-            LinearGradient(
-                colors: [Color.accent.opacity(0.09), Color.accent.opacity(0.04)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+    /// What is typed so far, for the other form.
+    private var draft: OperationDraft {
+        OperationDraft(
+            amount: calculatorState.getResult(),
+            currencyCode: entryCurrency.userPicked ? selectedCurrency.code : nil,
+            accountId: selectedAccountId,
+            date: date,
+            description: description
         )
     }
 
-    // MARK: - Payment source section
+    /// The type pills: an expense or an income here; «Перевод» opens the
+    /// transfer form with what was typed (new operations only — an Apple
+    /// Pay payment stays an expense).
+    private var availableTypes: [TransactionType] {
+        let canTransfer = !isEditing && accounts.count >= 2 && onUndo == nil && onCreated == nil
+        return canTransfer ? [.expense, .income, .transfer] : [.expense, .income]
+    }
 
+    private func selectType(_ type: TransactionType) {
+        guard type == .transfer else {
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { selectedType = type }
+            return
+        }
+        noteFocused = false
+        if let switchHandler {
+            switchHandler(.transfer, draft)
+        } else {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { transferDraft = draft }
+        }
+    }
+
+    /// Back from the transfer form to an expense or an income.
+    private func returnFromTransfer(type: TransactionType, draft: OperationDraft) {
+        apply(draft)
+        selectedType = type
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { transferDraft = nil }
+    }
+
+    private func apply(_ draft: OperationDraft) {
+        if let amount = draft.amount, amount > 0 {
+            calculatorState.setValue(amount)
+        }
+        if let id = draft.accountId, accounts.contains(where: { $0.id == id }) {
+            selectedAccountId = id
+        }
+        if let code = draft.currencyCode.flatMap(CurrencyCode.init(code:)) {
+            entryCurrency.userSelected(code)
+        }
+        date = draft.date
+        description = draft.description
+    }
+
+    private var form: some View {
+        VStack(spacing: 0) {
+            header
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 2)
+
+            // The free height goes BETWEEN the blocks (up to a point each),
+            // not into one hole over the keypad (device, 2026-11-30: «всё
+            // сверху в кучу прилипло»); what is left centres the column. A
+            // small phone scrolls instead.
+            ScrollView {
+                VStack(spacing: 0) {
+                    if isLockedToPayer {
+                        lockedBanner
+                            .padding(.bottom, 8)
+                    }
+                    FormGap(max: 20)
+                    amountBlock
+                    FormGap(max: 32)
+                    if !accounts.isEmpty {
+                        accountCards
+                        FormGap(max: 24)
+                    }
+                    VStack(spacing: 10) {
+                        sharedAccountOptions
+                        noteField
+                    }
+                    FormGap(max: 28)
+                    categoryStrip
+                    // «Чек · N позиций» when the expense came from a receipt.
+                    if let tx = editingTransaction, tx.type == .expense, !tx.isTransfer {
+                        ReceiptItemsSection(
+                            transactionId: tx.id,
+                            fallbackCurrency: tx.foreignCurrency.flatMap { Currency(code: $0) } ?? selectedCurrency,
+                            inCard: true
+                        )
+                        .padding(.top, 12)
+                    }
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 16)
+                            .padding(.top, 8)
+                    }
+                    FormGap(max: 20)
+                }
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: scrollHeight)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { scrollHeight = $0 }
+
+            VStack(spacing: 10) {
+                if showCalculator && !noteFocused {
+                    FormAmountKeypad(state: calculatorState)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                saveButton
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 8)
+        }
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: noteFocused)
+        // A swipe down no longer throws away what was typed.
+        .interactiveDismissDisabled(isDirty)
+        .onAppear {
+            // Once: a sheet re-appearing (category picker closed) must
+            // not reset the opening values.
+            guard baseline == nil else { return }
+            prefillIfEditing()
+            baseline = snapshot
+            loadBalances()
+        }
+        .onChange(of: selectedAccountId) { _, newId in
+            // Default to "this account (regular expense)" on every target
+            // switch. Saved defaults still mark the ⭐ in the picker label
+            // so the user can spot their previous pick, but we never
+            // auto-apply them — too sticky and conflicted with the settings
+            // screen ("removed in Settings, kept coming back"). Edit mode is
+            // handled by prefillIfEditing — don't clobber it here.
+            if !isEditing {
+                selectedPaymentSourceId = nil
+            }
+            // Auto-sync entry currency to the account's currency unless the
+            // user has manually picked a currency. Without this, a default
+            // selectedCurrency=.rub on a VND account caused 2M VND → 26277
+            // USD save bugs.
+            if !isEditing {
+                entryCurrency.follow(
+                    accountCurrency: newId.flatMap { id in accounts.first(where: { $0.id == id }) }?.currencyCode
+                )
+            }
+        }
+        .onChange(of: selectedType) { _, _ in
+            // An expense category means nothing on an income.
+            if let id = selectedCategoryId, !filteredCategories.contains(where: { $0.id == id }) {
+                selectedCategoryId = nil
+            }
+        }
+        .onChange(of: selectedPaymentSourceId) { _, newValue in
+            // First time the user explicitly picks a source counts as
+            // "onboarded" — no need to keep nagging. `nil` = "this account"
+            // default and doesn't count as explicit engagement.
+            if newValue != nil {
+                dismissOnboarding()
+            }
+        }
+        .alert(
+            String(localized: "transaction.confirmLargeExpense.title"),
+            isPresented: $showLargeExpenseAlert,
+            presenting: largeExpenseDecision
+        ) { _ in
+            // Not `.destructive`: a red «Сохранить» read as «Удалить».
+            Button(String(localized: "transaction.confirmLargeExpense.confirm")) {
+                Task { await performSave() }
+            }
+            Button(String(localized: "transaction.confirmLargeExpense.cancel"), role: .cancel) {
+                // Stay on the form so the user can fix the amount or
+                // currency. No state mutation needed — `isLoading` was never
+                // set, the disabled Save button re-enables as soon as the
+                // alert dismisses.
+            }
+        } message: { decision in
+            Text(largeExpenseAlertMessage(for: decision))
+        }
+        .task {
+            await loadUserDefaults()
+        }
+        .task {
+            await appViewModel.dataStore.accountMembership.refresh(viewerId: currentUserId)
+        }
+        .sheet(isPresented: $showCategoryPicker) {
+            CategoryPickerView(
+                categories: categories,
+                transactionType: selectedType,
+                selectedCategoryId: $selectedCategoryId
+            )
+            .presentationDetents([.medium])
+        }
+        .sheet(isPresented: $showDatePicker) {
+            FormDatePickerSheet(date: $date)
+        }
+    }
+
+    private func loadBalances() {
+        let store = appViewModel.dataStore
+        var balances: [String: Decimal] = [:]
+        for account in accounts {
+            balances[account.id] = store.nativeBalance(for: account).displayAmount
+        }
+        nativeBalances = balances
+        hiddenBalances = HiddenBalancesStore.get()
+    }
+
+    // MARK: - Header
+
+    /// ✕ · «Расход / Доход / Перевод» · the date.
+    private var header: some View {
+        HStack(spacing: 8) {
+            FormCloseButton(isDirty: isDirty) { dismiss() }
+            Spacer(minLength: 0)
+            FormTypePills(selection: selectedType, types: availableTypes) { selectType($0) }
+                .disabled(isLockedToPayer)
+            Spacer(minLength: 0)
+            FormDateMenu(date: $date, showsPicker: $showDatePicker)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(isEditing ? String(localized: "common.editing") : String(localized: "transaction.newTransaction"))
+    }
+
+    private var lockedBanner: some View {
+        Label(String(localized: "tx.error.onlyPayerCanEdit"), systemImage: "lock.fill")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+            .padding(.horizontal, 16)
+    }
+
+    // MARK: - Amount
+
+    /// The amount, its currency and «≈ 1 548 ₽» on the account. A tap on
+    /// the amount opens the keypad (folded while editing a saved row) or
+    /// folds it.
+    private var amountBlock: some View {
+        VStack(spacing: 6) {
+            FormAmountDisplay(
+                state: calculatorState,
+                currency: selectedCurrency,
+                tint: selectedType == .income ? .income : .primary
+            ) {
+                noteFocused = false
+                setKeypadShown(!showCalculator)
+            }
+            HStack(spacing: 10) {
+                currencyChip
+                if shouldShowAccountFXPreview {
+                    Text(accountFXPreviewText)
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    // MARK: - Accounts
+
+    /// The accounts as a carousel, the chosen one in the middle.
+    private var accountCards: some View {
+        FormAccountCarousel(accounts: accounts, selectedId: $selectedAccountId) { account in
+            FormAccountBalance.text(
+                nativeBalances[account.id],
+                account: account,
+                hidden: hiddenBalances,
+                currencyManager: appViewModel.currencyManager
+            )
+        }
+    }
+
+    // MARK: - Shared account
+
+    /// «Оплачено с» and «Личная трата» — only for an expense on a shared
+    /// account, as small chips instead of two sections.
     @ViewBuilder
-    private var paymentSourceSection: some View {
-        Section(String(localized: "tx.paymentSource")) {
+    private var sharedAccountOptions: some View {
+        if shouldShowPaymentSource || shouldShowPersonalSpending {
+            VStack(alignment: .leading, spacing: 10) {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        if shouldShowPaymentSource {
+                            paymentSourceMenu
+                        }
+                        if shouldShowPersonalSpending, let me = currentUserId {
+                            personalChip
+                            if personalDebtOn && personalParties.count > 1 {
+                                personalMemberMenu(me: me)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .scrollIndicators(.hidden)
+
+                if shouldShowOnboardingBanner {
+                    onboardingTip
+                }
+                if shouldShowPaymentSource,
+                   let sourceId = selectedPaymentSourceId,
+                   let source = accounts.first(where: { $0.id == sourceId }),
+                   let target = selectedAccount {
+                    hintBubble(source: source, target: target)
+                        .padding(.horizontal, 16)
+                }
+                if shouldShowPersonalSpending, personalDebtOn, let me = currentUserId {
+                    Text(PersonalSpendingSection.footer(
+                        chosen: personalDebtMemberId ?? me,
+                        me: me,
+                        paidFromSharedMoney: resolvedPaymentSource() == nil,
+                        nameFor: memberName
+                    ))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16)
+                }
+            }
+        }
+    }
+
+    private func memberName(_ id: String) -> String {
+        appViewModel.dataStore.profilesMap[id]?.fullName ?? String(localized: "personalDebt.member.unknown")
+    }
+
+    private var paymentSourceMenu: some View {
+        let sourceName = selectedPaymentSourceId
+            .flatMap { id in accounts.first(where: { $0.id == id }) }?.name
+            ?? String(localized: "transaction.form.paidFrom.self")
+        return Menu {
             Picker(selection: $selectedPaymentSourceId) {
                 Text(selfPaymentLabel).tag(nil as String?)
                 ForEach(eligibleSources) { acc in
@@ -683,88 +785,188 @@ struct TransactionFormView: View {
             } label: {
                 EmptyView()
             }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .disabled(paymentSourceDisabled)
-
-            if let sourceId = selectedPaymentSourceId,
-               let source = accounts.first(where: { $0.id == sourceId }),
-               let target = selectedAccount {
-                hintBubble(source: source, target: target)
-            }
+        } label: {
+            FormChipLabel(
+                systemImage: "arrow.left.arrow.right",
+                title: String(format: String(localized: "transaction.form.paidFrom %@"), sourceName),
+                isOn: selectedPaymentSourceId != nil,
+                showsChevron: true
+            )
         }
+        .disabled(paymentSourceDisabled)
+        .accessibilityLabel(String(localized: "tx.paymentSource"))
+        .accessibilityValue(sourceName)
     }
 
-    /// Live preview text rendered as an accent-tinted bubble. Split out so
-    /// the parent `@ViewBuilder` doesn't have to host imperative `let`
-    /// bindings alongside View statements.
-    @ViewBuilder
-    private func hintBubble(source: Account, target: Account) -> some View {
-        let amountValue = calculatorState.getResult() ?? 0
-        let targetStr = Self.formatRawAmount(amountValue, currency: selectedCurrency)
-        let hint = buildHint(source: source, target: target, amount: amountValue, targetStr: targetStr)
-        HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "arrow.left.arrow.right.circle.fill")
-                .font(.system(size: 14))
+    private var personalChip: some View {
+        Button {
+            HapticManager.selection()
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { personalDebtOn.toggle() }
+        } label: {
+            FormChipLabel(
+                systemImage: personalDebtOn ? "person.fill.checkmark" : "person",
+                title: String(localized: "transaction.form.personal"),
+                isOn: personalDebtOn
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: "personalDebt.toggle"))
+        .accessibilityAddTraits(personalDebtOn ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private func personalMemberMenu(me: String) -> some View {
+        let chosen = personalDebtMemberId ?? me
+        let title = chosen.lowercased() == me.lowercased() ? String(localized: "personalDebt.member.me") : memberName(chosen)
+        return Menu {
+            Picker(selection: Binding(get: { personalDebtMemberId ?? me }, set: { personalDebtMemberId = $0 })) {
+                ForEach(personalParties) { party in
+                    Text(party.userId == me.lowercased() ? String(localized: "personalDebt.member.me") : memberName(party.userId))
+                        .tag(party.userId)
+                }
+            } label: {
+                EmptyView()
+            }
+        } label: {
+            FormChipLabel(systemImage: "person.2", title: title, showsChevron: true)
+        }
+        .accessibilityLabel(String(localized: "personalDebt.member"))
+        .accessibilityValue(title)
+    }
+
+    // MARK: - Onboarding tip (first-time Payment-Source discovery)
+
+    /// Light teaching moment for users who land on a shared-account expense
+    /// form and haven't yet discovered «Оплачено с». Self-dismissing on
+    /// first interaction — ✕, or the first explicit source pick.
+    private var onboardingTip: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "lightbulb.fill")
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Color.accent)
-            Text(hint)
-                .font(.caption)
-                .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(String(localized: "tx.paymentSource.onboarding.title"))
+                    .font(.subheadline.weight(.semibold))
+                Text(String(localized: "tx.paymentSource.onboarding.body"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 4)
+            Button {
+                dismissOnboarding()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+                    .padding(6)
+                    .background(Circle().fill(Color(.tertiarySystemFill)))
+                    // The small circle stays; the tap area is 44 pt.
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, -10)
+            .padding(.trailing, -10)
+            .accessibilityLabel(String(localized: "tx.paymentSource.onboarding.dismiss"))
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.accent.opacity(0.08))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(Color.accent.opacity(0.22), lineWidth: 0.5)
-        )
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.accent.opacity(0.08)))
+        .padding(.horizontal, 16)
     }
 
-    // MARK: - Amount section (calculator + currency chip)
+    // MARK: - Note
 
-    /// Stacked layout: calculator on top, currency chip pinned to the
-    /// right edge directly under it. Visually anchors "this number is
-    /// in *this* currency" so the user can't miss the unit before
-    /// hitting Save — the bug class this whole feature exists to
-    /// prevent (entering 350 000 ₽ on a VND account).
-    @ViewBuilder
-    private var amountSectionContent: some View {
-        VStack(spacing: 12) {
-            if showCalculator {
-                CalculatorKeyboardView(state: calculatorState) { _ in setKeypadShown(false) }
-            } else {
-                FoldedAmountRow(text: calculatorState.displayValue) { setKeypadShown(true) }
-            }
+    private var noteField: some View {
+        TextField(String(localized: "transaction.description"), text: $description)
+            .focused($noteFocused)
+            .submitLabel(.done)
+            .onSubmit { noteFocused = false }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+            .padding(.horizontal, 16)
+    }
 
-            HStack(spacing: 8) {
-                Spacer()
-                currencyChip
-                if shouldShowAccountFXPreview {
-                    Text(accountFXPreviewText)
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+    // MARK: - Categories
+
+    private var selectedCategory: Category? {
+        selectedCategoryId.flatMap { id in filteredCategories.first(where: { $0.id == id }) }
+    }
+
+    /// The categories in a row, «Все» first (the full picker — grid, list
+    /// or ring, as set in Settings); the chosen one's name under the row.
+    private var categoryStrip: some View {
+        VStack(spacing: 2) {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 4) {
+                        FormAllCategoriesButton {
+                            noteFocused = false
+                            showCategoryPicker = true
+                        }
+                        ForEach(filteredCategories) { category in
+                            FormCategoryCircle(category: category, isSelected: selectedCategoryId == category.id) {
+                                if selectedCategoryId != category.id { HapticManager.selection() }
+                                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
+                                    selectedCategoryId = category.id
+                                }
+                            }
+                            .id(category.id)
+                        }
+                    }
+                    .padding(.horizontal, 13)
+                }
+                .scrollIndicators(.hidden)
+                .onAppear {
+                    if let id = selectedCategoryId { proxy.scrollTo(id, anchor: .center) }
+                }
+                .onChange(of: selectedCategoryId) { _, id in
+                    guard let id else { return }
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { proxy.scrollTo(id, anchor: .center) }
                 }
             }
+            Text(selectedCategory?.name ?? String(localized: "transaction.noCategory"))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(selectedCategory == nil ? Color.secondary : Color.primary)
+                .lineLimit(1)
+                .contentTransition(.opacity)
+                .accessibilityHidden(true)
         }
-        .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 12, trailing: 12))
     }
 
-    /// Tappable chip that opens an inline `Menu` of the user's active
-    /// currencies, with an "All currencies…" escape hatch that opens
-    /// the full searchable `CurrencyPickerView` as a sheet.
-    ///
-    /// Uses an accent-tinted border so it reads as an interactive
-    /// affordance, not a passive label — the prior inline `Picker`
-    /// blended into the secondary row text and got ignored.
+    // MARK: - Save
+
+    private var saveButton: some View {
+        Button {
+            noteFocused = false
+            Task { await save() }
+        } label: {
+            ZStack {
+                // «Сохранить» for an edit too — «Обновить» read as
+                // "refresh the data".
+                Text(String(localized: "common.save"))
+                    .opacity(isLoading ? 0 : 1)
+                if isLoading {
+                    ProgressView()
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.akifiPrimary)
+        .controlSize(.large)
+        .disabled(calculatorState.getResult() == nil || isLoading || isLockedToPayer)
+    }
+
+    // MARK: - Currency
+
+    /// The entry currency: one tap opens the user's active currencies, with
+    /// «Все валюты…» for the full searchable list. It sits right under the
+    /// amount so the unit can't be missed before Save — the bug class this
+    /// exists to prevent (350 000 ₽ typed on a VND account).
     ///
     /// Single-Text-per-row rule applies inside the menu (memory note:
     /// `feedback_swiftui_picker_rows`).
-    @ViewBuilder
     private var currencyChip: some View {
         Menu {
             ForEach(currencyPrefs.activeCurrencies) { c in
@@ -796,27 +998,20 @@ struct TransactionFormView: View {
             }
         } label: {
             // Single interpolated Text — keeps the menu trigger label
-            // visually stable across iOS builds (the previous two-Text
-            // HStack would lose the second Text on certain devices).
+            // visually stable across iOS builds.
             HStack(spacing: 6) {
                 Text("\(selectedCurrency.symbol)  \(selectedCurrency.code)")
                     .font(.subheadline.weight(.semibold))
                     .monospaced()
                 Image(systemName: "chevron.down")
                     .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
             }
-            .foregroundStyle(Color.accent)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .frame(minHeight: 44)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.accent.opacity(0.1))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(Color.accent.opacity(0.45), lineWidth: 1)
-            )
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 36)
+            .background(Capsule().fill(Color(.secondarySystemGroupedBackground)))
+            .contentShape(Capsule())
         }
         .accessibilityLabel(String(localized: "common.currency"))
         .accessibilityValue("\(selectedCurrency.symbol) \(selectedCurrency.localizedName)")
@@ -824,6 +1019,37 @@ struct TransactionFormView: View {
             // The binding's setter records the user's choice (M4).
             CurrencyPickerView(selection: currencyPickerSelection)
         }
+    }
+
+    // MARK: - Payment-source hint
+
+    /// Live preview text rendered as an accent-tinted bubble. Split out so
+    /// the parent `@ViewBuilder` doesn't have to host imperative `let`
+    /// bindings alongside View statements.
+    @ViewBuilder
+    private func hintBubble(source: Account, target: Account) -> some View {
+        let amountValue = calculatorState.getResult() ?? 0
+        let targetStr = Self.formatRawAmount(amountValue, currency: selectedCurrency)
+        let hint = buildHint(source: source, target: target, amount: amountValue, targetStr: targetStr)
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "arrow.left.arrow.right.circle.fill")
+                .font(.system(size: 14))
+                .foregroundStyle(Color.accent)
+            Text(hint)
+                .font(.caption)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.accent.opacity(0.08))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(Color.accent.opacity(0.22), lineWidth: 0.5)
+        )
     }
 
     /// True when we should render the small "≈ 1 900 ₽" preview next

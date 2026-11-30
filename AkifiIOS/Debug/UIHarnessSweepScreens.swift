@@ -29,6 +29,14 @@ enum UIHarnessSweepScreen: String, CaseIterable {
     // that match nothing, the «Удалено · Отменить» toast, the new-entry
     // forms (`transferForm`: quick entry's hand-over, 5 000 typed).
     case filterChips, filterEmpty, deleteToast, transactionForm, transferForm
+    // The one-screen operation form (2026-11-30): typed in another
+    // currency, and an existing row opened for editing (keypad folded).
+    case transactionFormFilled, transactionFormEdit, transactionFormIncome
+    // The amount typing itself, one key at a time (video checks of the
+    // rolling digits).
+    case amountTyping
+    // «Другая дата и время…» sized to its calendar.
+    case formDatePicker
     // Assistant states and AI settings (UIHarnessAssistant.swift)
     case assistantStates, assistantBudgets, assistantPending, assistantHistory, aiSettings
     // Receipt scanner (UIHarnessReceipt.swift, stream S8)
@@ -124,6 +132,45 @@ struct UIHarnessSweepScreenView: View {
         case .transactionForm:
             tabs.sheet(isPresented: $sheetShown) {
                 TransactionFormView(categories: app.dataStore.displayCategories, accounts: app.dataStore.accounts) {}
+            }
+        case .transactionFormFilled:
+            tabs.sheet(isPresented: $sheetShown) {
+                TransactionFormView(
+                    categories: app.dataStore.displayCategories,
+                    accounts: app.dataStore.accounts,
+                    prefill: TransactionFormPrefill(
+                        type: .expense, amount: 500, currencyCode: "USD",
+                        accountId: app.dataStore.accounts.first?.id,
+                        categoryId: app.dataStore.displayCategories.first(where: { $0.type == .expense })?.id,
+                        date: Date(), description: ""
+                    )
+                ) {}
+            }
+        case .amountTyping:
+            UIHarnessAmountTyping()
+        case .formDatePicker:
+            tabs.sheet(isPresented: $sheetShown) {
+                FormDatePickerSheet(date: .constant(Date()))
+            }
+        case .transactionFormIncome:
+            tabs.sheet(isPresented: $sheetShown) {
+                TransactionFormView(
+                    categories: app.dataStore.displayCategories,
+                    accounts: app.dataStore.accounts,
+                    prefill: TransactionFormPrefill(
+                        type: .income, amount: 85_000, currencyCode: nil,
+                        accountId: app.dataStore.accounts.last?.id,
+                        categoryId: nil, date: Date(), description: ""
+                    )
+                ) {}
+            }
+        case .transactionFormEdit:
+            tabs.sheet(isPresented: $sheetShown) {
+                TransactionFormView(
+                    categories: app.dataStore.displayCategories,
+                    accounts: app.dataStore.accounts,
+                    editingTransaction: app.dataStore.transactions.first(where: { $0.type == .expense && !$0.isTransfer })
+                ) {}
             }
         case .transferForm:
             tabs.sheet(isPresented: $sheetShown) {
@@ -264,6 +311,32 @@ struct UIHarnessSweepScreenView: View {
             UIHarnessReceiptScreen(screen: screen)
         case .priceScan, .priceScanSelected, .priceScanDenied:
             UIHarnessPriceScanScreen(screen: screen)
+        }
+    }
+}
+
+/// `FormAmountDisplay` typing «1», «2», «5», «0», «0», «0», then «+», «5»,
+/// «0», «0» and ⌫ — one key every 0.7 s — for a video of the rolling digits.
+struct UIHarnessAmountTyping: View {
+    @State private var state = CalculatorState()
+
+    var body: some View {
+        VStack {
+            Spacer()
+            FormAmountDisplay(state: state, currency: .rub) {}
+            Spacer()
+        }
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .task {
+            try? await Task.sleep(for: .seconds(1.5))
+            for key in ["1", "2", "5", "0", "0", "0", "+", "5", "0", "0", "⌫", "⌫"] {
+                switch key {
+                case "+": state.handleOperator(.add)
+                case "⌫": state.handleBackspace()
+                default: state.handleDigit(key)
+                }
+                try? await Task.sleep(for: .seconds(0.7))
+            }
         }
     }
 }

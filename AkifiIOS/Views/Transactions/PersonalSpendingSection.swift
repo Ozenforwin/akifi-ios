@@ -37,6 +37,12 @@ struct PersonalSpendingSection: View {
     }
 
     private var footer: String {
+        Self.footer(chosen: chosen, me: me, paidFromSharedMoney: paidFromSharedMoney, nameFor: nameFor)
+    }
+
+    /// What the mark means for whom — also under the operation form's
+    /// «Личная трата» chip.
+    static func footer(chosen: String, me: String, paidFromSharedMoney: Bool, nameFor: (String) -> String) -> String {
         let isMe = chosen.lowercased() == me.lowercased()
         if paidFromSharedMoney {
             return isMe
