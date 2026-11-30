@@ -113,6 +113,9 @@ struct AccountDeckView: View {
     static let startsFanned = false
     #endif
     @State private var dragX: CGFloat = 0
+    /// A swipe's touch-up must not press the eye under the finger, nor
+    /// bring a card behind forward.
+    @State private var tapGuard = CardSwipeTapGuard()
     @State private var cardWidth: CGFloat = 0
     /// The strips grow with Dynamic Type so their line of text fits.
     @ScaledMetric(relativeTo: .subheadline) private var peek: CGFloat = AccountDeckLayout.peek
@@ -141,7 +144,8 @@ struct AccountDeckView: View {
                             onEditAccount: onEditAccount,
                             onShareAccount: onShareAccount,
                             onSetPrimary: onSetPrimary,
-                            peeking: peeking
+                            peeking: peeking,
+                            tapGuard: tapGuard
                         )
                     }
                 }
@@ -196,8 +200,10 @@ struct AccountDeckView: View {
         // movement (the scroll view keeps it), and a drag the system
         // cancels springs back (UX audit, 2026-11-29).
         .gesture(HorizontalPanGesture(isEnabled: isFront && total > 1 && !isFanned) { dx in
+            tapGuard.dragChanged()
             dragX = dx
         } onEnded: { end in
+            tapGuard.dragEnded()
             finishSwipe(end)
         })
     }
@@ -205,6 +211,7 @@ struct AccountDeckView: View {
     /// The visible strip of a card behind: one tap brings it forward.
     private func bringForwardButton(title: String, index: Int) -> some View {
         Button {
+            guard tapGuard.allowsTap() else { return }
             bringForward(index)
         } label: {
             Color.clear

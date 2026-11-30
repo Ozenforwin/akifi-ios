@@ -47,6 +47,8 @@ struct AccountCarouselView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hiddenBalances: Set<String> = HiddenBalancesStore.get()
     @State private var dragOffset: CGFloat = 0
+    /// A swipe's touch-up must not press the eye under the finger.
+    @State private var tapGuard = CardSwipeTapGuard()
     @State private var isAnimating = false
     /// The carousel's width — one card. Measured (instead of a
     /// `GeometryReader` with a fixed height), so the card's height follows
@@ -101,9 +103,11 @@ struct AccountCarouselView: View {
             // scroll that begins on the card never moves it, and a drag the
             // system cancels springs back (UX audit, 2026-11-29).
             .gesture(HorizontalPanGesture(isEnabled: pageCount > 1) { dx in
+                tapGuard.dragChanged()
                 guard !isAnimating else { return }
                 dragOffset = dx
             } onEnded: { end in
+                tapGuard.dragEnded()
                 guard !isAnimating else { return }
                 finishDrag(end)
             })
@@ -224,7 +228,8 @@ struct AccountCarouselView: View {
             hiddenBalances: $hiddenBalances,
             onEditAccount: onEditAccount,
             onShareAccount: onShareAccount,
-            onSetPrimary: onSetPrimary
+            onSetPrimary: onSetPrimary,
+            tapGuard: tapGuard
         )
         // One view per ACCOUNT, not per slot: after a swipe the slot shows
         // another account as a fresh card (its cover already in memory),
@@ -311,6 +316,10 @@ struct HomeAccountCard: View {
     var onSetPrimary: ((Account) -> Void)?
     /// Behind the front card of the deck: only the top strip shows.
     var peeking = false
+    /// The carousel's / deck's swipes: the end of one is not a tap.
+    var tapGuard: CardSwipeTapGuard?
+
+    private var tapAllowed: Bool { tapGuard?.allowsTap() ?? true }
 
     var body: some View {
         AccountCardView(
@@ -318,12 +327,13 @@ struct HomeAccountCard: View {
             balance: balance,
             isBalanceHidden: hiddenBalances.contains(account.id),
             onToggleHidden: {
+                guard tapAllowed else { return }
                 HapticManager.light()
                 hiddenBalances = HiddenBalancesStore.toggle(account.id)
             },
-            onTogglePrimary: { onSetPrimary?(account) },
-            onShare: { onShareAccount?(account) },
-            onEdit: { onEditAccount?(account) },
+            onTogglePrimary: { if tapAllowed { onSetPrimary?(account) } },
+            onShare: { if tapAllowed { onShareAccount?(account) } },
+            onEdit: { if tapAllowed { onEditAccount?(account) } },
             peeking: peeking,
             availableToday: peeking ? nil : availableToday
         )
