@@ -288,6 +288,11 @@ struct TxnSettlementSheetView: View {
                 )
             )
             .frame(width: 32, height: 32)
-            .overlay { Text(letter).font(.system(size: 13, weight: .bold)).foregroundStyle(.white) }
+            .overlay {
+                Text(letter)
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(.white)
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            }
     }
 }

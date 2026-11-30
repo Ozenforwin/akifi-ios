@@ -3,7 +3,10 @@ import Charts
 
 struct ReportsView: View {
     @Environment(AppViewModel.self) private var appViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var vm = ReportsViewModel()
+    /// The operation a row opened in the edit form.
+    @State private var editingTransaction: Transaction?
     /// Icon circle of the category / transfer rows; grows with Dynamic Type.
     @ScaledMetric(relativeTo: .body) private var rowIconSize: CGFloat = 40
     /// Row separators start under the text, past the icon.
@@ -39,7 +42,12 @@ struct ReportsView: View {
 
     var body: some View {
         Group {
-            if vm.selectedSegment == .transfers {
+            if appViewModel.showsFirstLoadSkeleton {
+                // The session's first load runs with nothing in memory:
+                // «Нет данных» would read as real (device feedback
+                // 2026-11-29).
+                firstLoadSkeleton
+            } else if vm.selectedSegment == .transfers {
                 transfersContent
             } else {
                 categoriesContent
@@ -83,9 +91,13 @@ struct ReportsView: View {
                         Image(systemName: "square.and.arrow.up")
                     }
                 }
-                .disabled(isGeneratingPDF)
+                // Not a report of zeros while the first load runs.
+                .disabled(isGeneratingPDF || appViewModel.showsFirstLoadSkeleton)
                 .accessibilityLabel(String(localized: "reports.exportPDF"))
             }
+        }
+        .sheet(item: $editingTransaction) { tx in
+            TransactionEditSheet(transaction: tx)
         }
         .sheet(item: $sheetData) { data in
             ReportCategoryDetailSheet(
@@ -169,6 +181,23 @@ struct ReportsView: View {
 
     // MARK: - Segment content
 
+    /// The donut and the category list in their shapes, redacted.
+    private var firstLoadSkeleton: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                Circle()
+                    .stroke(Color(.tertiarySystemFill), lineWidth: 28)
+                    .frame(width: 180, height: 180)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: .infinity)
+                AkifiSkeletonRows(count: 5)
+                    .akifiCard()
+            }
+            .padding(.horizontal)
+        }
+        .akifiSkeleton(true)
+    }
+
     @ViewBuilder
     private var categoriesContent: some View {
         let items = vm.categoryBreakdown(from: dataStore.transactions, categories: dataStore.categories, dataStore: dataStore)
@@ -210,7 +239,7 @@ struct ReportsView: View {
     }
 
     private var donutMotion: Animation {
-        .spring(response: 0.38, dampingFraction: 0.72)
+        reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.38, dampingFraction: 0.72)
     }
 
     /// Filters to the category named `name`, or clears when it already is.
@@ -222,7 +251,7 @@ struct ReportsView: View {
     }
 
     private func transactions(of item: ReportsViewModel.CategoryBreakdownItem) -> [Transaction] {
-        vm.transactions(inCategoryNamed: item.category.name, from: dataStore.transactions, categories: dataStore.categories)
+        vm.transactions(inCategoryNamed: item.category.name, from: dataStore.transactions, categories: dataStore.categories, categoryId: item.category.id, dataStore: dataStore)
             .sorted { $0.rawDateTime > $1.rawDateTime }
     }
 
@@ -254,34 +283,44 @@ struct ReportsView: View {
 
                 Spacer(minLength: 8)
 
-                Text(CurrencyManager.signed(cm.formatAmount(item.amount.displayAmount), prefix: isExpense ? "-" : "+"))
+                Text(CurrencyManager.signed(cm.formatTotal(item.amount.displayAmount), prefix: isExpense ? "-" : "+"))
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
             }
 
             ForEach(txs.prefix(5)) { tx in
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(tx.description?.isEmpty == false ? tx.description! : item.category.name)
-                            .font(.subheadline)
-                            .lineLimit(1)
-                        Text(tx.formattedDateTime)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 8)
-                    Text(CurrencyManager.signed(
-                        cm.formatAmount(dataStore.amountInBaseDisplay(tx)),
-                        prefix: isExpense ? "-" : "+"
-                    ))
+                // A row opens the operation, like in Operations.
+                Button {
+                    editingTransaction = tx
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(AnalyticsDerivations.rowTitle(description: tx.description, fallback: item.category.name))
+                                .font(.subheadline)
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Text(tx.formattedDateTime)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        Text(CurrencyManager.signed(
+                            cm.formatAmount(dataStore.amountInBaseDisplay(tx)),
+                            prefix: isExpense ? "-" : "+"
+                        ))
                         .font(.subheadline.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(isExpense ? Color.expense : Color.income)
+                    }
+                    .padding(.vertical, 6)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
-                .padding(.vertical, 6)
-                .frame(minHeight: 44)
+                .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint(String(localized: "analytics.openOperation.hint"))
             }
 
             Button {
@@ -638,6 +677,7 @@ struct ReportsView: View {
                 items: items.map { item in
                     DonutSlice(
                         id: item.category.name,
+                        name: item.category.name,
                         icon: item.category.icon,
                         colorHex: item.category.color,
                         amount: item.amount,
@@ -645,12 +685,12 @@ struct ReportsView: View {
                     )
                 },
                 total: total,
-                totalLabel: cm.formatAmount(total.displayAmount),
+                totalLabel: cm.formatTotal(total.displayAmount),
                 typeLabel: vm.selectedType == .expense
                     ? String(localized: "common.expenses")
                     : String(localized: "common.incomes"),
                 selectedId: filter?.category.name,
-                selectedLabel: filter.map { cm.formatAmount($0.amount.displayAmount) },
+                selectedLabel: filter.map { cm.formatTotal($0.amount.displayAmount) },
                 onTap: { hit in
                     switch hit {
                     case .hole:
@@ -675,6 +715,7 @@ struct ReportsView: View {
                 items: items.map { item in
                     DonutSlice(
                         id: item.directionKey,
+                        name: "\(item.fromLabel) → \(item.toLabel)",
                         icon: item.fromIcon,
                         colorHex: item.colorHex,
                         amount: item.amount,
@@ -682,7 +723,7 @@ struct ReportsView: View {
                     )
                 },
                 total: total,
-                totalLabel: cm.formatAmount(total.displayAmount),
+                totalLabel: cm.formatTotal(total.displayAmount),
                 typeLabel: String(localized: "common.transfers")
             )
         }
@@ -714,7 +755,7 @@ struct ReportsView: View {
                     Spacer()
 
                     // Transfers are neutral — no sign.
-                    Text(cm.formatAmount(item.amount.displayAmount))
+                    Text(cm.formatTotal(item.amount.displayAmount))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                         .monospacedDigit()
@@ -761,7 +802,7 @@ struct ReportsView: View {
                         Spacer()
 
                         let sign = vm.selectedType == .expense ? "-" : "+"
-                        Text(CurrencyManager.signed(cm.formatAmount(item.amount.displayAmount), prefix: sign))
+                        Text(CurrencyManager.signed(cm.formatTotal(item.amount.displayAmount), prefix: sign))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                             .monospacedDigit()
@@ -803,6 +844,8 @@ private struct ActivityViewController: UIViewControllerRepresentable {
 /// so the donut renders either world without knowing about Category.
 struct DonutSlice: Identifiable {
     let id: String
+    /// Spoken name (VoiceOver, Audio Graphs).
+    let name: String
     let icon: String
     let colorHex: String
     let amount: Int64
@@ -821,6 +864,7 @@ private struct ReportDonutChart: View {
     /// Taps (slice / hole); nil keeps the donut a picture.
     var onTap: ((DonutHit) -> Void)?
 
+    @Environment(AppViewModel.self) private var appViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Drives the entrance: the ring turns in and grows.
     @State private var shown = false
@@ -833,17 +877,25 @@ private struct ReportDonutChart: View {
 
     var body: some View {
         ZStack {
-            donutChart
-            linesCanvas
-            iconLabels
+            // The ring and its labels turn in and grow on entrance; the
+            // centre label stays still (it spun with the ring) and fades.
+            ZStack {
+                donutChart
+                linesCanvas
+                iconLabels
+            }
+            .rotationEffect(.degrees(shown || reduceMotion ? 0 : -120))
+            .scaleEffect(shown || reduceMotion ? 1 : 0.6)
+
+            centerLabel
+                .frame(width: donutSize * DonutHit.innerRatio, height: donutSize * DonutHit.innerRatio)
+                .allowsHitTesting(false)
         }
         .frame(width: totalSize, height: totalSize)
         // Fixed radial geometry: labels follow Dynamic Type up to xLarge,
         // beyond that they would collide (the list below scales fully).
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .padding(.vertical, 8)
-        .rotationEffect(.degrees(shown || reduceMotion ? 0 : -120))
-        .scaleEffect(shown ? 1 : 0.6)
         .opacity(shown ? 1 : 0)
         .onAppear {
             withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.7, dampingFraction: 0.78)) {
@@ -868,41 +920,53 @@ private struct ReportDonutChart: View {
             .opacity(selectedId == nil || isSelected ? 1 : 0.3)
         }
         .frame(width: donutSize, height: donutSize)
-        .chartBackground { _ in
-            VStack(spacing: 2) {
-                if let selected {
-                    Text(selected.icon)
-                        .font(.title3)
-                    Text(String(format: "%.0f%%", selected.percentage))
-                        .font(.title3.weight(.semibold))
-                        .monospacedDigit()
-                    if let selectedLabel {
-                        Text(selectedLabel)
-                            .font(.caption)
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                    }
-                } else {
-                    Text(totalLabel)
-                        .font(.subheadline.weight(.semibold))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Text(typeLabel)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .id(selectedId ?? "total")
-            .transition(.scale(scale: 0.8).combined(with: .opacity))
-        }
+        .accessibilityChartDescriptor(MoneyChartDescriptor(
+            title: typeLabel,
+            summary: totalLabel,
+            xTitle: String(localized: "common.category"),
+            categories: items.map(\.name),
+            yTitle: String(localized: "chart.amount"),
+            symbol: appViewModel.currencyManager.selectedCurrency.symbol,
+            series: [.init(name: typeLabel, values: items.map { slice in
+                Double(truncating: appViewModel.currencyManager.convert(slice.amount.displayAmount) as NSDecimalNumber)
+            })]
+        ))
         if let onTap {
             chart.donutTapGesture(onTap: onTap)
         } else {
             chart
         }
+    }
+
+    private var centerLabel: some View {
+        VStack(spacing: 2) {
+            if let selected {
+                Text(selected.icon)
+                    .font(.title3)
+                Text(String(format: "%.0f%%", selected.percentage))
+                    .font(.title3.weight(.semibold))
+                    .monospacedDigit()
+                if let selectedLabel {
+                    Text(selectedLabel)
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+            } else {
+                Text(totalLabel)
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text(typeLabel)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .id(selectedId ?? "total")
+        .transition(reduceMotion ? .opacity : .scale(scale: 0.8).combined(with: .opacity))
     }
 
     private var visibleItems: [DonutSlice] {
@@ -967,7 +1031,9 @@ private struct ReportDonutChart: View {
             }
             .position(x: c.x + iconRadius * cos(angle), y: c.y + iconRadius * sin(angle))
             .opacity(selectedId == nil || item.id == selectedId ? 1 : 0.3)
-            .scaleEffect(item.id == selectedId ? 1.15 : 1)
+            // The chosen label grows a little; with Reduce Motion the
+            // dimming of the others marks it instead.
+            .scaleEffect(item.id == selectedId && !reduceMotion ? 1.15 : 1)
             .allowsHitTesting(false)
         }
     }
@@ -982,6 +1048,8 @@ private struct ReportCategoryDetailSheet: View {
     let cm: CurrencyManager
     @Environment(AppViewModel.self) private var appViewModel
     @Environment(\.dismiss) private var dismiss
+    /// The operation a row opened in the edit form.
+    @State private var editingTransaction: Transaction?
 
     private var dataStore: DataStore { appViewModel.dataStore }
 
@@ -1013,6 +1081,9 @@ private struct ReportCategoryDetailSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .sheet(item: $editingTransaction) { tx in
+            TransactionEditSheet(transaction: tx)
+        }
     }
 
     private var summaryRow: some View {
@@ -1028,7 +1099,7 @@ private struct ReportCategoryDetailSheet: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            Text(cm.formatAmount(item.amount.displayAmount))
+            Text(cm.formatTotal(item.amount.displayAmount))
                 .font(.title3.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(isExpense ? Color.expense : Color.income)
@@ -1036,22 +1107,31 @@ private struct ReportCategoryDetailSheet: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// A row opens the operation in the edit form, like in Operations; an
+    /// empty description falls back to the category name.
     private func transactionRow(_ tx: Transaction) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(tx.description ?? item.category.name)
-                    .font(.subheadline)
-                Text(tx.formattedDateTime)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        Button {
+            editingTransaction = tx
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(AnalyticsDerivations.rowTitle(description: tx.description, fallback: item.category.name))
+                        .font(.subheadline)
+                        .foregroundStyle(Color.primary)
+                    Text(tx.formattedDateTime)
+                        .font(.caption)
+                        .foregroundStyle(Color.secondary)
+                }
+                Spacer(minLength: 8)
+                Text(CurrencyManager.signed(cm.formatAmount(dataStore.amountInBaseDisplay(tx)), prefix: isExpense ? "-" : "+"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(isExpense ? Color.expense : Color.income)
+                    .monospacedDigit()
             }
-            Spacer(minLength: 8)
-            let sign = isExpense ? "-" : "+"
-            Text("\(sign)\(cm.formatAmount(dataStore.amountInBaseDisplay(tx)))")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(isExpense ? Color.expense : Color.income)
-                .monospacedDigit()
+            .contentShape(Rectangle())
         }
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(String(localized: "analytics.openOperation.hint"))
     }
 }

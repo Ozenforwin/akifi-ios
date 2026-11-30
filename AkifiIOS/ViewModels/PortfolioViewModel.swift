@@ -42,6 +42,9 @@ final class PortfolioViewModel {
 
     var isLoading = false
     var errorMessage: String?
+    /// The first load came back (or failed): until then the dashboard is
+    /// a skeleton — not «0 ₽» and «нет позиций».
+    private(set) var hasLoaded = false
 
     private let holdingRepo = InvestmentHoldingRepository()
     private let assetRepo = AssetRepository()
@@ -99,6 +102,7 @@ final class PortfolioViewModel {
 
         recomputeSummary(currencyManager: currencyManager)
         isLoading = false
+        hasLoaded = true
     }
 
     // MARK: - CRUD

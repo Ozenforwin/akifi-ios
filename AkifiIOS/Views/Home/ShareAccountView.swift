@@ -12,6 +12,10 @@ struct ShareAccountView: View {
     @State private var isGenerating = false
     @State private var copied = false
     @State private var members: [AccountMember] = []
+    /// The members came back (or failed): until then «Только вы» would be
+    /// a guess and the shares have nothing to edit — a skeleton row
+    /// instead (device feedback 2026-11-29).
+    @State private var hasLoadedMembers = false
     @State private var error: String?
     /// Draft split percentages (0...100) per userId. Normalized from the
     /// raw `split_weight` values on load and renormalized to sum-to-100
@@ -52,7 +56,22 @@ struct ShareAccountView: View {
         NavigationStack {
             List {
                 Section(String(localized: "share.members")) {
-                    if members.isEmpty {
+                    if AkifiLoadState.showsSkeleton(hasLoaded: hasLoadedMembers, hasData: !members.isEmpty) {
+                        HStack {
+                            Image(systemName: "person.circle.fill")
+                                .foregroundStyle(Color.accent)
+                            Text(String(localized: "common.you"))
+                                .font(.subheadline)
+                            Spacer()
+                            Text(AccountRole.owner.rawValue.capitalized)
+                                .font(.caption)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(Color(.tertiarySystemFill), in: Capsule())
+                        }
+                        .padding(.vertical, 2)
+                        .akifiSkeleton(true)
+                    } else if members.isEmpty {
                         Text(String(localized: "share.onlyYou"))
                             .foregroundStyle(.secondary)
                     } else {
@@ -182,6 +201,7 @@ struct ShareAccountView: View {
     }
 
     private func loadMembers() async {
+        defer { hasLoadedMembers = true }
         do {
             members = try await SupabasePaging.all("account_members") { count in
                 supabase

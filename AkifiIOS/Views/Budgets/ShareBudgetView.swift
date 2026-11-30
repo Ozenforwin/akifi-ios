@@ -14,6 +14,9 @@ struct ShareBudgetView: View {
     @State private var isGenerating = false
     @State private var copied = false
     @State private var members: [BudgetMember] = []
+    /// The members came back (or failed): until then «Только вы» would be
+    /// a guess — a skeleton row instead (device feedback 2026-11-29).
+    @State private var hasLoadedMembers = false
     @State private var error: String?
 
     private let supabase = SupabaseManager.shared.client
@@ -22,25 +25,15 @@ struct ShareBudgetView: View {
         NavigationStack {
             List {
                 Section(String(localized: "share.members")) {
-                    if members.isEmpty {
+                    if AkifiLoadState.showsSkeleton(hasLoaded: hasLoadedMembers, hasData: !members.isEmpty) {
+                        memberRow(name: String(localized: "common.you"), role: AccountRole.owner.rawValue.capitalized)
+                            .akifiSkeleton(true)
+                    } else if members.isEmpty {
                         Text(String(localized: "share.onlyYou"))
                             .foregroundStyle(.secondary)
                     } else {
                         ForEach(members) { member in
-                            HStack {
-                                Image(systemName: "person.circle.fill")
-                                    .foregroundStyle(Color.accent)
-                                Text(memberName(member.userId))
-                                    .font(.subheadline)
-                                Spacer()
-                                Text(member.role.rawValue.capitalized)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
-                                    .background(Color(.tertiarySystemFill), in: Capsule())
-                            }
-                            .padding(.vertical, 2)
+                            memberRow(name: memberName(member.userId), role: member.role.rawValue.capitalized)
                         }
                     }
                 }
@@ -121,6 +114,23 @@ struct ShareBudgetView: View {
         .presentationDetents([.medium, .large])
     }
 
+    private func memberRow(name: String, role: String) -> some View {
+        HStack {
+            Image(systemName: "person.circle.fill")
+                .foregroundStyle(Color.accent)
+            Text(name)
+                .font(.subheadline)
+            Spacer()
+            Text(role)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Color(.tertiarySystemFill), in: Capsule())
+        }
+        .padding(.vertical, 2)
+    }
+
     private func formatCode(_ token: String) -> String {
         let short = String(token.prefix(16)).uppercased()
         var result = ""
@@ -151,6 +161,7 @@ struct ShareBudgetView: View {
     }
 
     private func loadMembers() async {
+        defer { hasLoadedMembers = true }
         // Prefer the already-loaded map; fall back to a direct fetch when
         // the sheet opens before loadAll caught up.
         if let cached = appViewModel.dataStore.budgetMembersByBudget[budget.id], !cached.isEmpty {

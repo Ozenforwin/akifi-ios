@@ -5,9 +5,14 @@ struct SettingsView: View {
     @AppStorage("appLanguage") private var appLanguage = "system"
     @State private var showDeleteConfirmation = false
     @State private var showReceiptScanner = false
+    @State private var showPriceScan = false
     @State private var showDeleteFinalConfirmation = false
     @State private var deleteError: String?
     @State private var showSignOutPendingWarning = false
+
+    private static var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+    }
 
     private var currentLanguageName: String {
         switch appLanguage {
@@ -21,6 +26,13 @@ struct SettingsView: View {
     /// Pushed onto Home's navigation stack (1.6): the stack, the back
     /// button and the bar belong to Home — this screen brings its list.
     var body: some View {
+        // The first load of the session runs with no profile in memory
+        // (nothing cached yet): «User», the default avatar and 0 · 0 · 0
+        // would read as the account — placeholders instead.
+        let isHeaderSkeleton = AkifiLoadState.showsSkeleton(
+            hasLoaded: appViewModel.isInitialLoadComplete,
+            hasData: appViewModel.dataStore.profile != nil
+        )
         List {
             // Profile header + stats — the account card at the top of
             // the system Settings app.
@@ -32,6 +44,7 @@ struct SettingsView: View {
                     email: appViewModel.authManager.currentUser?.email
                         ?? appViewModel.dataStore.profile?.email
                 )
+                .akifiSkeleton(isHeaderSkeleton)
 
                 HStack(spacing: 0) {
                     StatBadge(value: "\(appViewModel.dataStore.accounts.count)", label: String(localized: "stats.accounts"))
@@ -41,23 +54,19 @@ struct SettingsView: View {
                     StatBadge(value: "\(appViewModel.dataStore.displayCategories.count)", label: String(localized: "stats.categories"))
                 }
                 .padding(.vertical, 4)
-            }
+                .akifiSkeleton(isHeaderSkeleton)
 
-            Section(header: Text(String(localized: "settings.section.general"))) {
                 NavigationLink {
                     ProfileEditView()
                 } label: {
                     SettingsRow(icon: "person.fill", color: .accent, title: String(localized: "settings.profile"))
                 }
-
-                NavigationLink {
-                    CategoriesManagementView()
-                } label: {
-                    SettingsRow(icon: "tag.fill", color: .orange, title: String(localized: "budgets.categories"))
-                }
             }
 
-            Section(header: Text(String(localized: "settings.section.settings"))) {
+            // Groups (UX audit 2026-11-29): Финансы · Внешний вид ·
+            // Уведомления и AI · Данные · Достижения и обучение · Бета ·
+            // Помощь · О приложении. Headers in sentence case.
+            Section(String(localized: "settings.section.finance")) {
                 NavigationLink {
                     BaseCurrencyPickerView()
                 } label: {
@@ -77,7 +86,7 @@ struct SettingsView: View {
                         color: .green,
                         title: String(localized: "settings.activeCurrencies.title"),
                         value: String(
-                            format: String(localized: "settings.activeCurrencies.row %lld"),
+                            format: String(localized: "settings.activeCurrencies.row %lld"), locale: AppLanguage.locale,
                             UserCurrencyPreferences.shared.activeCodes.count
                         )
                     )
@@ -89,27 +98,50 @@ struct SettingsView: View {
                 // "Display" indistinguishable in the user's head.
 
                 NavigationLink {
-                    LanguagePickerView()
+                    CategoriesManagementView()
                 } label: {
-                    SettingsRow(icon: "globe", color: .blue, title: String(localized: "settings.language"), value: currentLanguageName)
+                    SettingsRow(icon: "tag.fill", color: .orange, title: String(localized: "budgets.categories"))
                 }
 
                 NavigationLink {
-                    AISettingsView()
+                    PaymentDefaultsView()
                 } label: {
-                    SettingsRow(icon: "sparkles", color: .purple, title: String(localized: "settings.aiAssistant"))
+                    SettingsRow(icon: "creditcard.fill", color: .blue, title: String(localized: "settings.paymentDefaults"))
                 }
 
                 NavigationLink {
-                    NotificationSettingsView()
+                    ApplePaySetupView()
                 } label: {
-                    SettingsRow(icon: "bell.fill", color: .red, title: String(localized: "settings.notifications"))
+                    SettingsRow(
+                        icon: "bolt.fill", color: .indigo, title: String(localized: "payments.setup.title"),
+                        value: "Apple Pay"
+                    )
                 }
 
+                NavigationLink {
+                    AcceptInviteView()
+                } label: {
+                    SettingsRow(icon: "person.badge.plus", color: .blue, title: String(localized: "invite.title"))
+                }
+
+                NavigationLink {
+                    TotalsSettingsView()
+                } label: {
+                    SettingsRow(icon: "sum", color: .orange, title: String(localized: "totals.section"))
+                }
+            }
+
+            Section(String(localized: "settings.section.appearance")) {
                 NavigationLink {
                     ThemePickerView()
                 } label: {
                     SettingsRow(icon: "paintbrush.fill", color: .indigo, title: String(localized: "settings.theme"), value: appViewModel.themeManager.themeName)
+                }
+
+                NavigationLink {
+                    LanguagePickerView()
+                } label: {
+                    SettingsRow(icon: "globe", color: .blue, title: String(localized: "settings.language"), value: currentLanguageName)
                 }
 
                 AccountCardsStyleRow()
@@ -118,52 +150,29 @@ struct SettingsView: View {
 
                 HapticToggleRow()
 
-                // «Обучение»: progress, the whole tour again, each lesson.
+                // Daily norm, accounts, currency, Lock Screen privacy.
                 NavigationLink {
-                    TutorialView()
+                    WidgetSettingsView()
                 } label: {
-                    SettingsRow(icon: "graduationcap.fill", color: .yellow, title: String(localized: "settings.tutorial"))
+                    SettingsRow(icon: "widget.small", color: .cyan, title: String(localized: "settings.widgets"))
                 }
             }
 
-            Section(header: Text(String(localized: "settings.section.accounts"))) {
+            Section(String(localized: "settings.section.notificationsAI")) {
                 NavigationLink {
-                    AcceptInviteView()
+                    NotificationSettingsView()
                 } label: {
-                    SettingsRow(icon: "person.badge.plus", color: .blue, title: String(localized: "invite.title"))
+                    SettingsRow(icon: "bell.fill", color: .red, title: String(localized: "settings.notifications"))
                 }
 
                 NavigationLink {
-                    PaymentDefaultsView()
+                    AISettingsView()
                 } label: {
-                    SettingsRow(icon: "creditcard.fill", color: .blue, title: String(localized: "settings.paymentDefaults"))
-                }
-            }
-
-            Section(header: Text(String(localized: "settings.section.finance"))) {
-                NavigationLink {
-                    AchievementsView()
-                } label: {
-                    SettingsRow(icon: "trophy.fill", color: .yellow, title: String(localized: "achievements.title"))
-                }
-
-                // Net Worth, Assets, Liabilities, Savings, Deposits,
-                // Challenges and Reports all live under "Beta features"
-                // until they graduate — single entry, one BETA badge at
-                // the door, consistent expectation-setting for the user.
-                NavigationLink {
-                    BetaFeaturesView()
-                } label: {
-                    SettingsRow(
-                        icon: "flask.fill",
-                        color: .orange,
-                        title: String(localized: "settings.beta.title"),
-                        badge: "BETA"
-                    )
+                    SettingsRow(icon: "sparkles", color: .purple, title: String(localized: "settings.aiAssistant"))
                 }
             }
 
-            Section(header: Text(String(localized: "settings.section.data"))) {
+            Section(String(localized: "settings.section.data")) {
                 NavigationLink {
                     CurrencyReconciliationView()
                 } label: {
@@ -190,13 +199,60 @@ struct SettingsView: View {
                 } label: {
                     SettingsRow(icon: "doc.text.viewfinder", color: .orange, title: String(localized: "settings.scanReceipt"))
                 }
+
+                Button {
+                    AnalyticsService.logEvent("price_scan_opened", params: ["source": "settings"])
+                    showPriceScan = true
+                } label: {
+                    SettingsRow(icon: "dollarsign.arrow.circlepath", color: .teal, title: String(localized: "priceScan.entry.title"))
+                }
+            }
+
+            Section(String(localized: "settings.section.progress")) {
+                NavigationLink {
+                    AchievementsView()
+                } label: {
+                    SettingsRow(icon: "trophy.fill", color: .yellow, title: String(localized: "achievements.title"))
+                }
+
+                // «Обучение»: progress, the whole tour again, each lesson.
+                NavigationLink {
+                    TutorialView()
+                } label: {
+                    SettingsRow(icon: "graduationcap.fill", color: .yellow, title: String(localized: "settings.tutorial"))
+                }
+            }
+
+            // Net Worth, Assets, Liabilities, Savings, Deposits, Challenges,
+            // Reports and the Journal live under "Beta features" until they
+            // graduate — one entry, one BETA badge at the door.
+            Section {
+                NavigationLink {
+                    BetaFeaturesView()
+                } label: {
+                    SettingsRow(
+                        icon: "flask.fill",
+                        color: .orange,
+                        title: String(localized: "settings.beta.title"),
+                        badge: "BETA"
+                    )
+                }
+            }
+
+            Section(String(localized: "settings.section.help")) {
+                // The contact published in the privacy policy
+                // (akifi.pro/privacy → «Contact Us»).
+                Link(destination: SupportContact.mailURL(
+                    appVersion: Self.appVersion,
+                    systemVersion: UIDevice.current.systemVersion,
+                    language: AppLanguage.code
+                )) {
+                    SettingsRow(icon: "envelope.fill", color: .blue, title: String(localized: "settings.contactUs"), isExternalLink: true)
+                }
             }
 
             Section(String(localized: "settings.about")) {
-                LabeledContent(
-                    String(localized: "common.version"),
-                    value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
-                )
+                LabeledContent(String(localized: "common.version"), value: Self.appVersion)
 
                 ShareLink(
                     item: URL(string: "https://apps.apple.com/tj/app/akifi/id6761304897")!,
@@ -273,7 +329,7 @@ struct SettingsView: View {
             }
         } message: {
             Text(String(
-                format: String(localized: "signout.pendingWarning"),
+                format: String(localized: "signout.pendingWarning"), locale: AppLanguage.locale,
                 appViewModel.dataStore.offlineQueue.unsyncedCount
             ))
         }
@@ -304,6 +360,9 @@ struct SettingsView: View {
         } message: {
             Text(deleteError ?? "")
         }
+        .fullScreenCover(isPresented: $showPriceScan) {
+            PriceScanView()
+        }
         .sheet(isPresented: $showReceiptScanner) {
             ReceiptScannerView {
                 await appViewModel.dataStore.loadAll()
@@ -315,6 +374,24 @@ struct SettingsView: View {
 }
 
 // MARK: - Components
+
+/// Settings → «Помощь» → «Написать нам»: a mail to the contact published in
+/// the privacy policy, with the app version, iOS version and language filled
+/// in (nothing about the user or their data).
+enum SupportContact {
+    static let email = "info@devrush.ru"
+
+    static func mailURL(appVersion: String, systemVersion: String, language: String) -> URL {
+        var components = URLComponents()
+        components.scheme = "mailto"
+        components.path = email
+        components.queryItems = [
+            URLQueryItem(name: "subject", value: "Akifi \(appVersion)"),
+            URLQueryItem(name: "body", value: "\n\n—\nAkifi \(appVersion) · iOS \(systemVersion) · \(language)"),
+        ]
+        return components.url ?? URL(string: "mailto:\(email)")!
+    }
+}
 
 /// Top row of Settings: photo, name and email, left-aligned like the
 /// account row of the system Settings app.
@@ -621,8 +698,6 @@ struct HapticToggleRow: View {
 struct LanguagePickerView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @AppStorage("appLanguage") private var appLanguage = "system"
-    @State private var showRestartAlert = false
-
     private let languages: [(id: String, name: String, flag: String)] = [
         ("system", "System", "🌐"),
         ("ru", "Русский", "🇷🇺"),
@@ -635,12 +710,14 @@ struct LanguagePickerView: View {
             ForEach(languages, id: \.id) { lang in
                 Button {
                     let oldLang = appLanguage
+                    guard oldLang != lang.id else { return }
+                    HapticManager.selection()
                     appLanguage = lang.id
-                    applyLanguage(lang.id)
-                    if oldLang != lang.id {
-                        showRestartAlert = true
-                        Task { await rescheduleLocalizedNotifications() }
-                    }
+                    AnalyticsService.logChangeLanguage(to: lang.id)
+                    // Applied at once: the whole interface is rebuilt in
+                    // the new language (and returns to the first screen).
+                    AppLanguageState.shared.select(lang.id)
+                    Task { await rescheduleLocalizedNotifications() }
                 } label: {
                     HStack(spacing: 12) {
                         Text(lang.flag)
@@ -658,20 +735,6 @@ struct LanguagePickerView: View {
         }
         .navigationTitle(String(localized: "settings.language"))
         .navigationBarTitleDisplayMode(.inline)
-        .alert(String(localized: "settings.language.restartTitle"), isPresented: $showRestartAlert) {
-            Button(String(localized: "settings.language.later"), role: .cancel) {}
-        } message: {
-            Text(String(localized: "settings.language.restartMessage"))
-        }
-    }
-
-    private func applyLanguage(_ code: String) {
-        if code == "system" {
-            UserDefaults.standard.removeObject(forKey: "AppleLanguages")
-        } else {
-            UserDefaults.standard.set([code], forKey: "AppleLanguages")
-        }
-        AnalyticsService.logChangeLanguage(to: code)
     }
 
     /// When the user changes language, locally-scheduled notifications still

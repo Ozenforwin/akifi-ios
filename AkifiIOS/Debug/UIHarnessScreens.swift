@@ -47,8 +47,21 @@ final class UIHarnessStubProtocol: URLProtocol, @unchecked Sendable {
 
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
+    /// `-AkifiUIHarnessNetworkDelay <seconds>`: every answer comes that late
+    /// — the screens' loading states (skeletons) stay up for a screenshot.
+    private static let delay: TimeInterval = {
+        let args = ProcessInfo.processInfo.arguments
+        guard let index = args.firstIndex(of: "-AkifiUIHarnessNetworkDelay"), index + 1 < args.count else { return 0 }
+        return TimeInterval(args[index + 1]) ?? 0
+    }()
+
     override func startLoading() {
         let reply = UIHarnessFixtures.reply(to: request)
+        guard Self.delay > 0 else { deliver(reply); return }
+        DispatchQueue.global().asyncAfter(deadline: .now() + Self.delay) { [self] in deliver(reply) }
+    }
+
+    private func deliver(_ reply: UIHarnessFixtures.Reply) {
         if let url = request.url,
            let response = HTTPURLResponse(url: url, statusCode: reply.status,
                                           httpVersion: "HTTP/1.1", headerFields: reply.headers) {
@@ -320,13 +333,14 @@ enum UIHarnessScreen: String, CaseIterable, Hashable {
     // Settings and its pushes
     case settings, beta, profile, categories, notifications, ai, theme, language
     case baseCurrency, activeCurrencies, paymentDefaults, export, bankImport, reconciliation
-    case premium, tags
+    case premium, tags, widgets
     // Beta features
     case savings, savingsDetail, savingsForm, contribution
     case deposits, depositDetail, depositForm
     case challenges, challengeDetail, challengeForm
     case achievements, skillTree, levelUp, streak
     case fire, compound
+    case netWorth, assets, debts
     case journal, journalDetail, journalForm
     // Shared components
     case components, receipt, currencyPicker
@@ -341,7 +355,7 @@ enum UIHarnessScreen: String, CaseIterable, Hashable {
 
     var presentation: Presentation {
         switch self {
-        case .settings, .journal, .components: .root
+        case .settings, .components: .root
         case .savingsForm, .contribution, .depositForm, .challengeDetail, .challengeForm,
              .journalForm, .receipt, .currencyPicker: .sheet
         case .levelUp, .streak: .overlay
@@ -390,8 +404,6 @@ struct UIHarnessScreenHost: View {
     @ViewBuilder
     private var rootScreen: some View {
         switch screen {
-        case .journal:
-            JournalTabView()
         case .components:
             NavigationStack { UIHarnessComponentsGallery() }
         default:
@@ -436,6 +448,7 @@ private struct UIHarnessPushedScreen: View {
         case .reconciliation: CurrencyReconciliationView()
         case .premium: PremiumPaywallView()
         case .tags: TagManagementView()
+        case .widgets: WidgetSettingsView()
         case .savings: SavingsGoalListView()
         case .savingsDetail: savingsDetail
         case .deposits: DepositListView()
@@ -445,6 +458,10 @@ private struct UIHarnessPushedScreen: View {
         case .skillTree: SkillTreeView()
         case .fire: FIREProjectionView()
         case .compound: CompoundCalculatorView()
+        case .netWorth: NetWorthDashboardView()
+        case .assets: AssetListView(viewModel: NetWorthViewModel())
+        case .debts: DebtsListView()
+        case .journal: JournalView()
         case .journalDetail:
             if let note = UIHarnessFixtures.notes().first(where: { $0.noteType == .reflection }) {
                 JournalNoteDetailView(note: note, viewModel: app.journalViewModel, dataStore: app.dataStore)

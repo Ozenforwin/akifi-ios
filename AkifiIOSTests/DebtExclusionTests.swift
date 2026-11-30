@@ -155,12 +155,14 @@ final class DebtExclusionGuardTests: XCTestCase {
         "Services/DebtMath.swift": "the «Долги» flows",
         "ViewModels/DebtsStore.swift": "the «Долги» flows",
         "Views/Debts/DebtsListView.swift": "the «Долги» flows",
+        "Views/Home/HomeQuickActions.swift": "the «Долги» pill refreshes when a debt account appears (ids only, as DebtsHomeEntry did)",
         "Views/Journal/JournalNoteDetailView.swift": "id → currency lookups",
         "Views/Reports/ReportsView.swift": "PDF id → name / currency lookups",
         "Views/Settings/CurrencyReconciliationView.swift": "id lookups for legacy rows",
         "Views/Settings/ExportView.swift": "CSV names every row's account",
         "Debug/UIHarness.swift": "DEBUG-only screenshot fixtures write the store (compiled out of Release)",
         "Debug/UIHarnessWidgets.swift": "DEBUG-only widget fixtures write the store (compiled out of Release)",
+        "Debug/UIHarnessOnboarding.swift": "DEBUG-only first-run fixtures write the store (compiled out of Release)",
     ]
 
     /// Any use of the identifiers (with or without `dataStore.` — the

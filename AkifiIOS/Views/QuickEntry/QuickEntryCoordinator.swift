@@ -6,7 +6,9 @@ enum FABRoute: Equatable {
     /// The quick-entry sheet. `accountId` only when the user is looking at
     /// a specific account (see `QuickEntryCoordinator.pinnedAccountId`).
     case quickEntry(mode: QuickEntryLaunchMode, categoryId: String?, accountId: String?)
-    case transfer
+    /// The transfer form; `fromAccountId` as `accountId` above (nil = the
+    /// form's default, the primary account).
+    case transfer(fromAccountId: String?)
     case receipt
     case debt(DebtAction)
 }
@@ -19,24 +21,28 @@ struct QuickEntryPresentation: Identifiable {
 }
 
 /// Presentation state of quick entry inside `MainTabView`: which sheet is
-/// open, the «Записано · Отменить» toast, and the hand-over to the full
-/// form («Подробнее»).
+/// open, the «Записано · Отменить» toast (through the app's shared
+/// `UndoToastCenter`), and the hand-over to the full form («Подробнее») or
+/// the transfer form («Перевод»).
 ///
 /// Entry points:
 /// - the «+» tap / long-press menu → `route(_:selectedTab:contextAccountId:accounts:)`;
 /// - `QuickEntryInbox` (links, Home-screen quick actions, Control Center,
-///   Siri) → `takeInboxRequest(from:otherSheetPresented:now:)`;
+///   Siri, the empty states' «Добавить операцию») →
+///   `takeInboxRequest(from:otherSheetPresented:now:)`;
 /// - the assistant's «add expense / income».
 @Observable @MainActor
 final class QuickEntryCoordinator {
 
     /// The open sheet; nil = closed.
     var presented: QuickEntryPresentation?
-    /// The last saved entry while its undo toast is up.
-    private(set) var toast: QuickEntrySaved?
 
     @ObservationIgnored private var pendingDetails: TransactionFormPrefill?
-    @ObservationIgnored private var pendingTransfer = false
+    @ObservationIgnored private var pendingTransfer: TransferFormPrefill?
+    /// The store of the open sheet — what «Отменить» deletes from.
+    @ObservationIgnored private weak var dataStore: DataStore?
+    /// Where the saved toast goes (tests pass their own).
+    @ObservationIgnored var toasts: UndoToastCenter = .shared
 
     /// Speech seam: a fresh recognizer per sheet.
     @ObservationIgnored var makeSpeech: @MainActor () -> SpeechQuickEntry = { SpeechQuickEntry() }
@@ -70,7 +76,7 @@ final class QuickEntryCoordinator {
         case .income(let categoryId):
             return .quickEntry(mode: .income, categoryId: categoryId, accountId: pinned)
         case .transfer:
-            return .transfer
+            return .transfer(fromAccountId: pinned)
         case .receipt:
             return .receipt
         case .debt(let action):
@@ -96,6 +102,7 @@ final class QuickEntryCoordinator {
         var submitter = QuickEntrySubmitter(dataStore: dataStore, currencyManager: currencyManager)
         configureSubmitter?(&submitter)
         let model = QuickEntrySheetModel(context: context, request: request, submitter: submitter, speech: makeSpeech())
+        self.dataStore = dataStore
         presented?.model.cancelVoice()
         presented = QuickEntryPresentation(request: request, model: model)
         #if DEBUG
@@ -113,9 +120,19 @@ final class QuickEntryCoordinator {
 
     // MARK: - Leaving the sheet
 
+    /// The sheet saved: it closes, «Записано: Кофе 300 ₽ · Отменить» shows.
+    /// «Отменить» deletes the entry through the normal delete path (online,
+    /// or the offline queue — a queued create is cancelled there).
     func didSave(_ saved: QuickEntrySaved) {
         presented = nil
-        toast = saved
+        guard let dataStore else { return }
+        let method = saved.method.rawValue
+        toasts.showSaved(
+            label: saved.label,
+            transactionIds: [saved.transaction.id],
+            dataStore: dataStore,
+            onUndo: { AnalyticsService.logEvent("quick_entry_undo", params: ["method": method]) }
+        )
     }
 
     /// «Подробнее»: close the sheet, then open the form with the draft.
@@ -127,19 +144,20 @@ final class QuickEntryCoordinator {
     }
 
     /// «Перевод» in the type control: close the sheet, then open the
-    /// transfer form.
+    /// transfer form with what was typed — the amount, and the draft's
+    /// account (the one the user was looking at) as «откуда».
     func openTransfer() {
         guard let model = presented?.model else { return }
         model.cancelVoice()
         pendingDetails = nil
-        pendingTransfer = true
+        pendingTransfer = model.transferPrefill
         presented = nil
     }
 
-    /// The sheet finished its dismissal: whether «Перевод» asked for the
-    /// transfer form.
-    func takePendingTransfer() -> Bool {
-        defer { pendingTransfer = false }
+    /// The sheet finished its dismissal: the transfer form to open, if
+    /// «Перевод» asked for one.
+    func takePendingTransfer() -> TransferFormPrefill? {
+        defer { pendingTransfer = nil }
         return pendingTransfer
     }
 
@@ -148,26 +166,5 @@ final class QuickEntryCoordinator {
     func takePendingDetails() -> TransactionFormPrefill? {
         defer { pendingDetails = nil }
         return pendingDetails
-    }
-
-    // MARK: - Toast
-
-    func dismissToast(id: UUID) {
-        if toast?.id == id { toast = nil }
-    }
-
-    /// «Отменить»: deletes the entry through the normal delete path (online,
-    /// or the offline queue — a queued create is cancelled there).
-    @discardableResult
-    func undo(_ saved: QuickEntrySaved, dataStore: DataStore) async -> Bool {
-        dismissToast(id: saved.id)
-        // The live row (a queued placeholder may have been replaced by the
-        // server row since); gone already = nothing to undo.
-        guard let row = dataStore.transactions.first(where: { $0.id == saved.transaction.id }) else { return false }
-        let deleted = await dataStore.deleteTransaction(row)
-        if deleted {
-            AnalyticsService.logEvent("quick_entry_undo", params: ["method": saved.method.rawValue])
-        }
-        return deleted
     }
 }

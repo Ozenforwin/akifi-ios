@@ -21,6 +21,15 @@ final class AppViewModel {
     var hasCompletedOnboarding = UserDefaults.standard.bool(forKey: "onboarding_completed")
     private(set) var hasLoadedData = false
 
+    /// The first load of this session has something to show or decide on:
+    /// the disk cache had data, or the server refresh finished (or failed).
+    /// Until then Home shows placeholders instead of the demo, and the
+    /// onboarding gate waits instead of greeting a returning user as new.
+    private(set) var isInitialLoadComplete = false
+    /// The onboarding's loading screen stopped waiting for the first load
+    /// (slow or no network) — the gate decides without the server.
+    private(set) var gaveUpWaitingForInitialLoad = false
+
     /// The network refresh started by `loadAfterAuth()`. When cached data
     /// exists it runs behind the already-visible UI (P3).
     @ObservationIgnored private var backgroundRefresh: Task<Void, Never>?
@@ -109,11 +118,13 @@ final class AppViewModel {
     func open(_ url: URL) {
         // akifi://quick-add?… waits in QuickEntryInbox for the signed-in UI.
         if QuickEntryInbox.shared.open(url) { return }
+        // akifi://price-scan (Control Center) — the camera, once signed in.
+        if PriceScanInbox.shared.open(url) { return }
         guard let link = DeepLink.parse(url) else { return }
         switch link {
         case .authCallback(let callback):
             Task { await authManager.handleAuthCallback(callback) }
-        case .tab, .account, .accountInvite, .budgetInvite:
+        case .tab, .account, .accountInvite, .budgetInvite, .screen:
             pendingDeepLink = link
         }
     }
@@ -175,6 +186,8 @@ final class AppViewModel {
         }
         let hasCache = await dataStore.loadCachedDataIfNeeded()
         guard epoch == dataStore.sessionEpoch else { return }
+        // Cached data is enough to show Home and to know the user isn't new.
+        if hasCache { finishInitialLoad() }
 
         let refresh = Task { @MainActor [weak self] () -> Void in
             await self?.refreshAfterAuth()
@@ -216,8 +229,61 @@ final class AppViewModel {
         // Re-run after both finish so balances and `amountInBase(_:)`
         // see the live FX table.
         dataStore.currencyContextDidChange()
+        finishInitialLoad()
         if online { await sessionEffects.registerPushToken() }
     }
+
+    // MARK: - Onboarding gate
+
+    /// What the gate decides right now (`OnboardingGate`).
+    var onboardingDecision: OnboardingGate.Decision {
+        OnboardingGate.decide(OnboardingGate.Input(
+            completedOnDevice: hasCompletedOnboarding,
+            hasAccounts: !dataStore.accounts.isEmpty,
+            hasTransactions: !dataStore.transactions.isEmpty,
+            initialLoadFinished: isInitialLoadComplete,
+            serverConfirmed: dataStore.lastCompleteLoadAt != nil,
+            gaveUpWaiting: gaveUpWaitingForInitialLoad
+        ))
+    }
+
+    /// The first load finished: Home stops showing placeholders, and a user
+    /// whose data is on the server skips the onboarding. Applied once per
+    /// session — later loads (the onboarding's own account creation) never
+    /// pull the user out of the onboarding.
+    private func finishInitialLoad() {
+        guard !isInitialLoadComplete else { return }
+        isInitialLoadComplete = true
+        applyOnboardingDecision()
+    }
+
+    /// The onboarding's loading screen waited long enough: decide without
+    /// the server (the app, not the onboarding — see `OnboardingGate`).
+    func stopWaitingForInitialLoad() {
+        guard !isInitialLoadComplete, !gaveUpWaitingForInitialLoad else { return }
+        gaveUpWaitingForInitialLoad = true
+        applyOnboardingDecision()
+    }
+
+    private func applyOnboardingDecision() {
+        guard !hasCompletedOnboarding, case .main(let remember) = onboardingDecision else { return }
+        if remember { UserDefaults.standard.set(true, forKey: "onboarding_completed") }
+        hasCompletedOnboarding = true
+    }
+
+    /// The onboarding's last step: into the app, for good on this device.
+    func completeOnboarding() {
+        UserDefaults.standard.set(true, forKey: "onboarding_completed")
+        hasCompletedOnboarding = true
+    }
+
+    #if DEBUG
+    /// UI harness: the fixture counts as loaded (or as still loading)
+    /// without a session.
+    func markInitialLoadCompleteForHarness(_ complete: Bool = true) {
+        isInitialLoadComplete = complete
+    }
+    #endif
 
     /// Last FX table `ExchangeRateService` cached (same UserDefaults slot),
     /// used for the instant start before the network refresh.
@@ -261,9 +327,14 @@ final class AppViewModel {
     /// from scratch.
     func resetForSignOut(preserveQueue: Bool = false) {
         hasLoadedData = false
+        isInitialLoadComplete = false
+        gaveUpWaitingForInitialLoad = false
         pendingDeepLink = nil
         pendingHomeAccountId = nil
         QuickEntryInbox.shared.reset()
+        PriceScanInbox.shared.reset()
+        // Apple Pay payments waiting to be filed belong to this user.
+        PendingPaymentsStore.shared.removeAll()
         // In-flight work of the previous user finishes on its own; the data
         // store discards its results (session epoch). The next sign-in
         // starts fresh instead of joining it.

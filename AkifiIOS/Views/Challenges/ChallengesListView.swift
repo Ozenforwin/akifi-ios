@@ -10,7 +10,14 @@ struct ChallengesListView: View {
 
     var body: some View {
         List {
-            if vm.challenges.isEmpty && !vm.isLoading {
+            if AkifiLoadState.showsSkeleton(hasLoaded: vm.hasLoaded, hasData: !vm.challenges.isEmpty) {
+                // Before the first answer: cards in the list's shape.
+                Section(String(localized: "challenges.active")) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        AkifiSkeletonRows(count: 1)
+                    }
+                }
+            } else if vm.challenges.isEmpty {
                 Section {
                     emptyState
                         .listRowBackground(Color.clear)
@@ -60,6 +67,7 @@ struct ChallengesListView: View {
         }
         .sheet(isPresented: $showForm) {
             ChallengeFormView { _ in
+                AchievementCenter.shared.requestCheck(dataStore: dataStore)
                 Task {
                     await vm.load()
                     await vm.reconcileProgress(transactions: dataStore.transactions, currencyContext: dataStore.currencyContext)

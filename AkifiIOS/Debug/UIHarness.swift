@@ -18,6 +18,7 @@ import UIKit
 /// | `-AkifiUIHarnessGallery` | design-system gallery instead of the tabs |
 /// | `-AkifiUIHarnessScreen <name>` | open one screen directly (`UIHarnessScreen` in `UIHarnessScreens.swift`) |
 /// | `-AkifiUIHarnessSweep <name>` | Transactions / Assistant / Auth / onboarding screens and sheets (`UIHarnessSweepScreen` in `UIHarnessSweepScreens.swift`) |
+/// | `-AkifiUIHarnessHome <state>` | Home before data: noTransactions, empty, loading (`UIHarnessFirstRun` in `UIHarnessOnboarding.swift`) |
 /// | `-AkifiUIHarnessCapture <dir> -AkifiUIHarnessPlan name@look,…` | the app snapshots each planned `UIHarnessSweepScreen` into `<dir>` itself |
 /// | `-AkifiUIHarnessQuickEntry <state>` | quick-entry sheet with a Russian fixture: empty, typed, voice (`UIHarnessQuickEntry`) |
 /// | `-AkifiUIHarnessWidgets` | UUID-id accounts + «Повторить» history written into the App Group snapshot, for the real widgets (`UIHarnessWidgets`); `-AkifiUIHarnessWidgetsMany` adds five more accounts |
@@ -70,7 +71,32 @@ enum UIHarness {
         store.transactions = (DemoData.transactions + extraTransactions())
             .sorted { $0.date > $1.date }
         store.budgets = [DemoData.budget]
-        store.subscriptions = DemoData.subscriptions
+        store.subscriptions = DemoData.subscriptions + harnessSubscriptions()
+        // `-AkifiUIHarnessBudgets two` adds a second budget (the summary
+        // card); `mixed` adds three in every state — near the limit with a
+        // forecast over it, over the limit, and one with a subscriptions
+        // reserve; `empty` clears budgets and subscriptions (empty states).
+        switch arguments.firstIndex(of: "-AkifiUIHarnessBudgets").flatMap({ arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }) {
+        case "two":
+            store.budgets.append(Budget(
+                id: "demo-budget-2", userId: "demo", budgetName: "Кафе", amount: 8_000_00,
+                billingPeriod: .monthly, categoryIds: ["demo-cat-3"], alertThresholds: [80], isActive: true
+            ))
+        case "mixed":
+            store.budgets += [
+                Budget(id: "demo-budget-2", userId: "demo", budgetName: "Кафе", amount: 4_800_00,
+                       billingPeriod: .monthly, categoryIds: ["demo-cat-3"], alertThresholds: [80], isActive: true),
+                Budget(id: "demo-budget-3", userId: "demo", budgetName: "Транспорт", amount: 5_000_00,
+                       billingPeriod: .monthly, categoryIds: ["demo-cat-2"], alertThresholds: [80], isActive: true),
+                Budget(id: "demo-budget-4", userId: "demo", budgetName: "Развлечения", amount: 9_000_00,
+                       billingPeriod: .monthly, categoryIds: ["demo-cat-4"], alertThresholds: [80], isActive: true),
+            ]
+        case "empty":
+            store.budgets = []
+            store.subscriptions = []
+        default:
+            break
+        }
         store.rebuildCaches()
         store.currencyContextDidChange()
         // Account covers (UIHarnessCovers.swift): cover accounts first.
@@ -85,6 +111,10 @@ enum UIHarness {
             if let request = UIHarnessQuickEntry.request() {
                 QuickEntryInbox.shared.submit(request)
             }
+        }
+        // Receipt scanner states (UIHarnessReceipt.swift).
+        if UIHarnessReceipt.isRequested {
+            store.allAccounts = UIHarnessReceipt.accounts
         }
         if UIHarnessWidgets.isEnabled {
             UIHarnessWidgets.install(in: store, currencyManager: app.currencyManager)
@@ -102,10 +132,36 @@ enum UIHarness {
         if let tab = initialTab {
             app.pendingDeepLink = .tab(tab)
         }
+        // Loaded (no session finishes a load here) + `-AkifiUIHarnessHome`
+        // first-run states (UIHarnessOnboarding.swift).
+        UIHarnessFirstRun.prepare(app)
         return app
     }
 
     /// Enough rows for the lists to scroll.
+    /// More kinds of subscriptions for the «Подписки» screenshots: one in
+    /// dollars on an account, a yearly one, one paused, one archived.
+    private static func harnessSubscriptions() -> [SubscriptionTracker] {
+        let cal = AppDateFormatters.localCalendar
+        func day(_ offset: Int) -> String {
+            AppDateFormatters.isoDate.string(from: cal.date(byAdding: .day, value: offset, to: Date())!)
+        }
+        return [
+            SubscriptionTracker(id: "demo-sub-4", userId: "demo", serviceName: "ChatGPT Plus", amount: 20_00, currency: "USD",
+                                billingPeriod: .monthly, startDate: day(-29), nextPaymentDate: day(1), categoryId: "demo-cat-4",
+                                accountId: "demo-acc-1", reminderDays: 1, iconColor: "#10A37F"),
+            SubscriptionTracker(id: "demo-sub-5", userId: "demo", serviceName: "Яндекс Плюс", amount: 3_990_00, currency: "RUB",
+                                billingPeriod: .yearly, startDate: day(-200), nextPaymentDate: day(165), categoryId: "demo-cat-4",
+                                reminderDays: 7, iconColor: "#FC3F1D"),
+            SubscriptionTracker(id: "demo-sub-6", userId: "demo", serviceName: "Okko", amount: 399_00, currency: "RUB",
+                                billingPeriod: .monthly, startDate: day(-40), nextPaymentDate: day(20), reminderDays: 1,
+                                iconColor: "#7B61FF", status: .paused),
+            SubscriptionTracker(id: "demo-sub-7", userId: "demo", serviceName: "Иви", amount: 399_00, currency: "RUB",
+                                billingPeriod: .monthly, startDate: day(-120), nextPaymentDate: day(-60), reminderDays: 1,
+                                iconColor: "#EA003D", isActive: false, status: .cancelled),
+        ]
+    }
+
     private static func extraTransactions() -> [Transaction] {
         let categories = ["demo-cat-1", "demo-cat-2", "demo-cat-3", "demo-cat-4", "demo-cat-5"]
         return (0..<30).map { i in

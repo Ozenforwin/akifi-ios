@@ -213,7 +213,8 @@ struct InvestmentHoldingFormView: View {
                         .controlSize(.small)
                 } else {
                     Image(systemName: "arrow.down.circle.fill")
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(.title3.weight(.semibold))
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                         .foregroundStyle(canPull ? Color.accent : Color.secondary.opacity(0.4))
                 }
             }
@@ -222,7 +223,8 @@ struct InvestmentHoldingFormView: View {
             .accessibilityLabel(String(localized: "holding.form.pullPrice"))
         } else {
             Image(systemName: "hand.point.up.left.fill")
-                .font(.system(size: 18))
+                .font(.body)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
         }
@@ -311,7 +313,7 @@ struct InvestmentHoldingFormView: View {
     private var emptyParentsState: some View {
         VStack(spacing: 14) {
             Image(systemName: "tray.fill")
-                .font(.system(size: 36))
+                .font(.largeTitle)
                 .foregroundStyle(.tertiary)
             Text(String(localized: "holding.form.empty.title"))
                 .font(.headline)

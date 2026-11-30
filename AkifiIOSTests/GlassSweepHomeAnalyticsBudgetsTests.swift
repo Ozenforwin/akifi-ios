@@ -11,24 +11,27 @@ final class GlassSweepHomeAnalyticsBudgetsTests: XCTestCase {
 
     // MARK: - Home: recent transactions list height
 
-    func test_recentList_height_usesMeasuredRowsPlusInsets() {
+    func test_recentList_height_usesMeasuredRowsAndDayHeadings() {
+        // Rows sit edge to edge in their day's card; headings add their own.
         let height = RecentTransactionsView.listHeight(
             rowIds: ["a", "b"],
-            measured: ["a": 70, "b": 110],
-            estimate: 80,
-            verticalInset: 4
+            headerIds: ["day:1"],
+            measured: ["a": 70, "b": 110, "day:1": 42],
+            estimate: 64,
+            headerEstimate: 40
         )
-        XCTAssertEqual(height, 70 + 8 + 110 + 8)
+        XCTAssertEqual(height, 70 + 110 + 42)
     }
 
-    func test_recentList_height_fallsBackToEstimateForUnmeasuredRows() {
+    func test_recentList_height_fallsBackToEstimatesUntilMeasured() {
         let height = RecentTransactionsView.listHeight(
             rowIds: ["a", "b", "c"],
-            measured: ["b": 120],
-            estimate: 80,
-            verticalInset: 4
+            headerIds: ["day:1", "day:2"],
+            measured: ["b": 120, "day:2": 44],
+            estimate: 64,
+            headerEstimate: 40
         )
-        XCTAssertEqual(height, (80 + 8) + (120 + 8) + (80 + 8))
+        XCTAssertEqual(height, 64 + 120 + 64 + 40 + 44)
     }
 
     func test_recentList_height_ignoresRowsNoLongerShown() {
@@ -36,20 +39,18 @@ final class GlassSweepHomeAnalyticsBudgetsTests: XCTestCase {
         // make the list taller.
         let height = RecentTransactionsView.listHeight(
             rowIds: ["a"],
-            measured: ["a": 90, "gone": 500],
-            estimate: 80,
-            verticalInset: 4
+            measured: ["a": 90, "gone": 500, "day:old": 300],
+            estimate: 64
         )
-        XCTAssertEqual(height, 98)
+        XCTAssertEqual(height, 90)
     }
 
-    func test_recentList_height_emptyIsZero_andDefaultsMatchTheView() {
+    func test_recentList_height_emptyIsZero_andMeasuredWins() {
         XCTAssertEqual(RecentTransactionsView.listHeight(rowIds: [], measured: [:]), 0)
-        // Large Dynamic Type rows are taller than the old fixed 88 pt slot;
-        // the measured height wins.
-        let tall = RecentTransactionsView.listHeight(rowIds: ["x"], measured: ["x": 180])
-        XCTAssertEqual(tall, 180 + 2 * RecentTransactionsView.rowVerticalInset)
-        XCTAssertGreaterThan(tall, 88)
+        // Large Dynamic Type rows are taller than the estimate; the
+        // measured height wins.
+        let tall = RecentTransactionsView.listHeight(rowIds: ["x"], headerIds: ["day:x"], measured: ["x": 180])
+        XCTAssertEqual(tall, 180 + RecentTransactionsView.estimatedHeaderHeight)
     }
 
     // MARK: - Analytics: account scope in the toolbar

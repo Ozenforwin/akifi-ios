@@ -34,7 +34,10 @@ enum QuickEntrySubmitError: LocalizedError, Equatable {
 ///   queue, session-epoch checks, cache, widget snapshot, auto-match;
 /// - no payment source: new entries start as a plain expense on the
 ///   account, like the form (the «Оплачено с» default is never
-///   auto-applied).
+///   auto-applied). The one exception is an Apple Pay payment whose card
+///   the user filed «Оплачено с» before (`CardAccountMemory`): the caller
+///   passes that source explicitly and it is written like the form writes
+///   it — an expense with its auto-transfer.
 @MainActor
 struct QuickEntrySubmitter {
     let dataStore: DataStore
@@ -70,14 +73,20 @@ struct QuickEntrySubmitter {
     }
 
     /// Saves `draft`. Returns the stored (or queued) transaction.
+    /// `paymentSourceId` — «Оплачено с»: the expense on a shared account is
+    /// paid from this own account (an auto-transfer, as the form writes it).
     @discardableResult
-    func submit(_ draft: QuickEntryDraft) async throws -> Transaction {
+    func submit(_ draft: QuickEntryDraft, paymentSourceId: String? = nil) async throws -> Transaction {
         let account = try validatedAccount(for: draft)
         let accountCurrency = account.currency.uppercased()
         let entryCurrency = draft.currencyCode.uppercased()
-        let rates = entryCurrency == accountCurrency ? [:] : await rates([entryCurrency, accountCurrency])
+        let source = paymentSourceId.flatMap { id in dataStore.accounts.first { $0.id == id } }
+        var codes: Set<String> = [entryCurrency, accountCurrency]
+        if let source { codes.insert(source.currency.uppercased()) }
+        let rates = codes.count == 1 ? [:] : await rates(codes.sorted())
         let userId = try await userId()
-        let input = try Self.makeInput(draft: draft, account: account, userId: userId, rates: rates, categories: dataStore.displayCategories)
+        let input = try Self.makeInput(draft: draft, account: account, userId: userId, rates: rates,
+                                       categories: dataStore.displayCategories, paymentSource: source)
         return try await dataStore.addTransaction(input)
     }
 
@@ -97,7 +106,8 @@ struct QuickEntrySubmitter {
         account: Account,
         userId: String,
         rates: [String: Double],
-        categories: [Category]
+        categories: [Category],
+        paymentSource: Account? = nil
     ) throws -> CreateTransactionInput {
         guard draft.type == .expense || draft.type == .income else { throw QuickEntrySubmitError.unsupportedType }
         guard let raw = draft.amount, raw > 0 else { throw QuickEntrySubmitError.missingAmount }
@@ -121,6 +131,16 @@ struct QuickEntrySubmitter {
             rates: rates
         )
         let description = draft.description.trimmingCharacters(in: .whitespacesAndNewlines)
+        // «Оплачено с»: an expense only, never the account itself. A source
+        // in another currency gets its transfer-out leg in that currency
+        // (the form's `sourceLegAmount`; a missing rate throws, never 1:1).
+        let source = draft.type == .expense && paymentSource?.id != account.id ? paymentSource : nil
+        var sourceAmount: Decimal?
+        var sourceCurrency: String?
+        if let source, source.currency.uppercased() != accountCurrency {
+            sourceCurrency = source.currency.uppercased()
+            sourceAmount = try TransactionMath.convertForStorage(entry.native, from: accountCurrency, to: source.currency.uppercased(), rates: rates)
+        }
         return CreateTransactionInput(
             user_id: userId,
             account_id: account.id,
@@ -134,7 +154,10 @@ struct QuickEntrySubmitter {
             date: TransactionFormDates.string(from: draft.date),
             description: description.isEmpty ? nil : description,
             category_id: draft.categoryId,
-            merchant_name: nil
+            merchant_name: nil,
+            payment_source_account_id: source?.id,
+            source_amount: sourceAmount,
+            source_currency: sourceCurrency
         )
     }
 }

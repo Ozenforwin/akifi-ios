@@ -16,8 +16,30 @@ struct DebtsListView: View {
         let open = entries.filter(\.isOpen)
         let closed = entries.filter(\.isClosed)
         let totals = DebtMath.totals(entries)
+        // Before the first summary (and the session's first load) an empty
+        // list means «not loaded yet», not «no debts»: rows in their real
+        // shape, redacted — it was a spinner, and a pull on an empty list
+        // brought the spinner back over «Нет долгов».
+        let isSkeleton = AkifiLoadState.showsSkeleton(
+            hasLoaded: debts.hasLoaded && appViewModel.isInitialLoadComplete,
+            hasData: !entries.isEmpty
+        )
 
         List {
+            if isSkeleton {
+                Section {
+                    DebtTotalsRow(total: DebtsSummary.Total(currency: "RUB", owedToMe: 2_000_00, iOwe: 1_000_00, openCount: 3),
+                                  showsCurrency: false)
+                        .akifiSkeleton(true)
+                }
+                Section {
+                    ForEach(DebtsStore.skeletonEntries) { entry in
+                        DebtRow(entry: entry)
+                            .akifiSkeleton(true)
+                    }
+                }
+            }
+
             if !totals.isEmpty {
                 Section {
                     ForEach(totals, id: \.currency) { total in
@@ -60,14 +82,14 @@ struct DebtsListView: View {
         }
         .listStyle(.insetGrouped)
         .overlay {
-            if entries.isEmpty && !debts.isLoading {
-                ContentUnavailableView {
-                    Label(String(localized: "debts.empty.title"), systemImage: "person.2")
-                } description: {
-                    Text(String(localized: "debts.empty.body"))
-                } actions: {
-                    Button(String(localized: "debts.addPerson")) { showAddPerson = true }
-                        .buttonStyle(.borderedProminent)
+            if entries.isEmpty && !isSkeleton {
+                EmptyStateView(
+                    title: String(localized: "debts.empty.title"),
+                    systemImage: "person.2",
+                    description: String(localized: "debts.empty.body"),
+                    actionTitle: String(localized: "debts.addPerson")
+                ) {
+                    showAddPerson = true
                 }
             }
         }
@@ -85,7 +107,9 @@ struct DebtsListView: View {
         .sheet(isPresented: $showAddPerson) {
             DebtFormSheet(mode: .create(initial: nil))
         }
-        .task { await debts.refresh(dataStore: dataStore) }
+        .task {
+            await debts.refresh(dataStore: dataStore)
+        }
         .refreshable {
             await dataStore.loadAll()
             await debts.refresh(dataStore: dataStore)

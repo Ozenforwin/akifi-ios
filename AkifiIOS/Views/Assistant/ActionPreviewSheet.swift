@@ -7,6 +7,25 @@ struct ActionPreviewSheet: View {
     let onConfirm: () -> Void
     let onCancel: () -> Void
 
+    /// With a list of changes the sheet opens full height: everything that
+    /// will change is visible before «Подтвердить», not under it.
+    @State private var detent: PresentationDetent
+
+    init(
+        action: AssistantAction,
+        preview: ActionPreview,
+        isProcessing: Bool,
+        onConfirm: @escaping () -> Void,
+        onCancel: @escaping () -> Void
+    ) {
+        self.action = action
+        self.preview = preview
+        self.isProcessing = isProcessing
+        self.onConfirm = onConfirm
+        self.onCancel = onCancel
+        _detent = State(initialValue: preview.changes.isEmpty ? .medium : .large)
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -58,7 +77,9 @@ struct ActionPreviewSheet: View {
                     }
                 }
             }
-            .akifiSafeAreaBar(edge: .bottom) {
+            // Hard edge: the list ends above the button instead of running
+            // under it, so the last change is never hidden behind «Подтвердить».
+            .akifiSafeAreaBar(edge: .bottom, hardEdge: true) {
                 Button {
                     onConfirm()
                 } label: {
@@ -89,7 +110,7 @@ struct ActionPreviewSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
     }
 
     private var riskBadge: some View {

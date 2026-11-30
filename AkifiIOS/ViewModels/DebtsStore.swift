@@ -17,6 +17,10 @@ final class DebtsStore {
     private(set) var isLoading = false
     /// The last refresh failed (offline): numbers are local.
     private(set) var isOffline = false
+    /// A refresh of this session came back (or failed). Before it an empty
+    /// «Долги» is «not loaded yet», not «no debts» — the list shows a
+    /// skeleton; afterwards every refresh keeps what is on screen.
+    private(set) var hasLoaded = false
 
     @ObservationIgnored private var summaryUserId: String?
     @ObservationIgnored private var summaryFetchedAt: Date?
@@ -58,6 +62,16 @@ final class DebtsStore {
             transactions: dataStore.transactions,
             preferServerBalance: prefersServerBalance(dataStore),
             today: today
+        )
+    }
+
+    /// Rows in the list's shape while nothing is loaded yet (shown
+    /// redacted; the values are never read).
+    nonisolated static let skeletonEntries: [DebtEntry] = (0..<3).map { index in
+        DebtEntry(
+            accountId: "skeleton-\(index)", name: "Akifi Akifi", icon: DebtDefaults.icon, color: nil,
+            currency: "RUB", balance: index == 1 ? -1_000_00 : 1_000_00, contact: nil, dueDate: nil,
+            remind: false, note: nil, closedAt: nil, hasDetails: false, isOverdue: false, createdAt: nil
         )
     }
 
@@ -110,6 +124,7 @@ final class DebtsStore {
             isOffline = true
             AppLogger.data.info("debts_summary unavailable, local balances: \(error.localizedDescription)")
         }
+        hasLoaded = true
         await rescheduleReminders(dataStore: dataStore)
     }
 
@@ -128,6 +143,7 @@ final class DebtsStore {
         summaryFetchedAt = nil
         summaryMutationMark = nil
         isOffline = false
+        hasLoaded = false
     }
 
     /// Server vs local disagreeing while both are complete and fresh is a

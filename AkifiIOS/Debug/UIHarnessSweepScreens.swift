@@ -15,20 +15,61 @@ enum UIHarnessSweepScreen: String, CaseIterable {
     // Auth / onboarding (signed-out roots and their sheets)
     case login, emailAuth, emailPending, forgotPassword, migration, newPassword
     case errorToast, onboarding, splash
-    case onboardingCurrency, onboardingAccount, onboardingFeatures, onboardingNotifications, onboardingDone
+    // The onboarding's steps (UIHarnessOnboarding.swift)
+    case onboardingWaiting, onboardingCurrency, onboardingAccount, onboardingAccountTyping, onboardingAccountCreated
+    case onboardingExpense, onboardingExpenseTyping, onboardingExpenseTyped, onboardingCelebrate
     // Tab roots
     case tabTransactions, tabAssistant
     // Sheets over the signed-in tabs
-    case invite, inviteCode, filters, subscriptionForm, categoryPicker
+    case invite, inviteCode, filters, subscriptionForm, subscriptionEdit, subscriptionDetail, budgetForm, budgetEdit, budgetDetail, categoryPicker
     case transactionDetail, homeSearch, feedback
     // Assistant with a fixture conversation (and its sheets)
     case assistantChat, chatEnd, actionPreview, aiConsent
+    // Operations and forms (UX audit S2a): the active-filter chips, filters
+    // that match nothing, the «Удалено · Отменить» toast, the new-entry
+    // forms (`transferForm`: quick entry's hand-over, 5 000 typed).
+    case filterChips, filterEmpty, deleteToast, transactionForm, transferForm
+    // The one-screen operation form (2026-11-30): typed in another
+    // currency, and an existing row opened for editing (keypad folded).
+    case transactionFormFilled, transactionFormEdit, transactionFormIncome
+    // The amount typing itself, one key at a time (video checks of the
+    // rolling digits).
+    case amountTyping
+    // «Другая дата и время…» sized to its calendar.
+    case formDatePicker
+    // Assistant states and AI settings (UIHarnessAssistant.swift)
+    case assistantStates, assistantBudgets, assistantPending, assistantHistory, aiSettings
+    // Receipt scanner (UIHarnessReceipt.swift, stream S8)
+    case receiptStage2, receiptStage5, receiptResult, receiptMismatch, receiptSplit, receiptFallback
+    case receiptDetails, receiptLive, receiptLiveOffline
+    // «Пересчёт цен» over a drawn shelf (UIHarnessPriceScan.swift)
+    case priceScan, priceScanSelected, priceScanDenied
 
     static var requested: UIHarnessSweepScreen? {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-AkifiUIHarnessSweep"),
               index + 1 < arguments.count else { return nil }
         return UIHarnessSweepScreen(rawValue: arguments[index + 1])
+    }
+
+    /// The filters the Transactions tab opens with on `filterChips` /
+    /// `filterEmpty`.
+    static var seededTransactionFilters: TransactionFilterState? {
+        guard UIHarness.isEnabled else { return nil }
+        var filters = TransactionFilterState()
+        switch requested {
+        case .filterChips:
+            filters.type = .expense
+            filters.period = .month
+            filters.categoryIds = ["demo-cat-3", "demo-cat-1"]
+            filters.accountIds = ["demo-acc-1"]
+        case .filterEmpty:
+            filters.type = .income
+            filters.categoryIds = ["demo-cat-3"]
+        default:
+            return nil
+        }
+        return filters
     }
 }
 
@@ -42,11 +83,13 @@ struct UIHarnessSweepScreenView: View {
     @State private var toast: String? = String(localized: "auth.error.network")
 
     // Filter sheet bindings
-    @State private var filterAccountIds: Set<String> = []
-    @State private var filterCategoryIds: Set<String> = ["demo-cat-3"]
-    @State private var filterDateFrom: Date?
-    @State private var filterDateTo: Date?
-    @State private var filterType: TransactionTypeFilter = .expense
+    @State private var filters: TransactionFilterState = {
+        var filters = TransactionFilterState()
+        filters.categoryIds = ["demo-cat-3"]
+        filters.type = .expense
+        filters.period = .week
+        return filters
+    }()
     @State private var categoryId: String? = "demo-cat-1"
     @State private var feedbackReason: FeedbackReason = .wrongData
     @State private var feedbackText = ""
@@ -75,18 +118,70 @@ struct UIHarnessSweepScreenView: View {
     @ViewBuilder
     private var content: some View {
         switch screen {
-        case .tabTransactions, .tabAssistant:
+        case .tabTransactions, .tabAssistant, .filterChips, .filterEmpty:
             tabs
-        case .onboardingCurrency:
-            OnboardingStepReplica(step: 1)
-        case .onboardingAccount:
-            OnboardingStepReplica(step: 2)
-        case .onboardingFeatures:
-            OnboardingStepReplica(step: 3)
-        case .onboardingNotifications:
-            OnboardingStepReplica(step: 4)
-        case .onboardingDone:
-            OnboardingStepReplica(step: 5)
+        case .deleteToast:
+            tabs.task {
+                // The toast stays up and nothing is sent: no timer.
+                UndoToastCenter.shared.runsTimer = false
+                try? await Task.sleep(for: .seconds(1.2))
+                if let tx = app.dataStore.transactions.first(where: { $0.type == .expense && !$0.isTransfer }) {
+                    UndoToastCenter.shared.deleteRow(tx, dataStore: app.dataStore, currencyManager: app.currencyManager)
+                }
+            }
+        case .transactionForm:
+            tabs.sheet(isPresented: $sheetShown) {
+                TransactionFormView(categories: app.dataStore.displayCategories, accounts: app.dataStore.accounts) {}
+            }
+        case .transactionFormFilled:
+            tabs.sheet(isPresented: $sheetShown) {
+                TransactionFormView(
+                    categories: app.dataStore.displayCategories,
+                    accounts: app.dataStore.accounts,
+                    prefill: TransactionFormPrefill(
+                        type: .expense, amount: 500, currencyCode: "USD",
+                        accountId: app.dataStore.accounts.first?.id,
+                        categoryId: app.dataStore.displayCategories.first(where: { $0.type == .expense })?.id,
+                        date: Date(), description: ""
+                    )
+                ) {}
+            }
+        case .amountTyping:
+            UIHarnessAmountTyping()
+        case .formDatePicker:
+            tabs.sheet(isPresented: $sheetShown) {
+                FormDatePickerSheet(date: .constant(Date()))
+            }
+        case .transactionFormIncome:
+            tabs.sheet(isPresented: $sheetShown) {
+                TransactionFormView(
+                    categories: app.dataStore.displayCategories,
+                    accounts: app.dataStore.accounts,
+                    prefill: TransactionFormPrefill(
+                        type: .income, amount: 85_000, currencyCode: nil,
+                        accountId: app.dataStore.accounts.last?.id,
+                        categoryId: nil, date: Date(), description: ""
+                    )
+                ) {}
+            }
+        case .transactionFormEdit:
+            tabs.sheet(isPresented: $sheetShown) {
+                TransactionFormView(
+                    categories: app.dataStore.displayCategories,
+                    accounts: app.dataStore.accounts,
+                    editingTransaction: app.dataStore.transactions.first(where: { $0.type == .expense && !$0.isTransfer })
+                ) {}
+            }
+        case .transferForm:
+            tabs.sheet(isPresented: $sheetShown) {
+                TransferFormView(
+                    accounts: app.dataStore.accounts,
+                    prefill: TransferFormPrefill(amount: 5000, fromAccountId: app.dataStore.accounts.last?.id)
+                ) {}
+            }
+        case .onboarding, .onboardingWaiting, .onboardingCurrency, .onboardingAccount, .onboardingAccountTyping, .onboardingAccountCreated,
+             .onboardingExpense, .onboardingExpenseTyping, .onboardingExpenseTyped, .onboardingCelebrate:
+            UIHarnessOnboardingScreen(screen: screen)
         case .chatEnd:
             UIHarnessAssistantHost(prepare: { _ in })
                 .task {
@@ -107,8 +202,6 @@ struct UIHarnessSweepScreenView: View {
             NewPasswordView()
         case .errorToast:
             LoginView().errorToast($toast)
-        case .onboarding:
-            OnboardingView()
         case .splash:
             SplashView()
         case .invite:
@@ -128,17 +221,44 @@ struct UIHarnessSweepScreenView: View {
                 TransactionFilterSheet(
                     accounts: app.dataStore.accounts,
                     categories: app.dataStore.displayCategories,
-                    selectedAccountIds: $filterAccountIds,
-                    selectedCategoryIds: $filterCategoryIds,
-                    dateFrom: $filterDateFrom,
-                    dateTo: $filterDateTo,
-                    selectedType: $filterType
+                    filters: $filters
                 )
                 .presentationDetents([.fraction(0.75), .large])
             }
         case .subscriptionForm:
             tabs.sheet(isPresented: $sheetShown) {
-                SubscriptionFormView { _, _, _, _, _, _, _, _, _, _ in nil }
+                SubscriptionFormView {}
+            }
+        case .subscriptionEdit:
+            tabs.sheet(isPresented: $sheetShown) {
+                if let sub = app.dataStore.subscriptions.first {
+                    SubscriptionFormView(subscription: sub) {}
+                }
+            }
+        case .budgetForm:
+            tabs.task { await UIHarnessBudgetForm.stage(app.dataStore) }.sheet(isPresented: $sheetShown) {
+                BudgetFormView(categories: app.dataStore.displayCategories, accounts: app.dataStore.accounts) {}
+            }
+        case .budgetEdit:
+            tabs.task { await UIHarnessBudgetForm.stage(app.dataStore) }.sheet(isPresented: $sheetShown) {
+                if let budget = app.dataStore.budgets.first {
+                    BudgetFormView(categories: app.dataStore.displayCategories, accounts: app.dataStore.accounts, editingBudget: budget) {}
+                }
+            }
+        case .budgetDetail:
+            tabs.sheet(isPresented: $sheetShown) {
+                // The list's first budget, or `-AkifiUIHarnessBudgetDetail
+                // all|over|shared` (UIHarnessBudgetDetail.swift).
+                if let item = UIHarnessBudgetDetail.item(in: app.dataStore) {
+                    BudgetDetailView(budget: item.budget, resolved: item.resolved)
+                        .task { await UIHarnessBudgetDetail.scrollIfRequested() }
+                }
+            }
+        case .subscriptionDetail:
+            tabs.sheet(isPresented: $sheetShown) {
+                if let sub = app.dataStore.subscriptions.first {
+                    SubscriptionDetailView(subscriptionId: sub.id, initial: sub)
+                }
             }
         case .categoryPicker:
             tabs.sheet(isPresented: $sheetShown) {
@@ -176,40 +296,48 @@ struct UIHarnessSweepScreenView: View {
             })
         case .aiConsent:
             UIHarnessAssistantHost(prepare: { vm in vm.showAIConsent = true })
+        case .assistantStates:
+            UIHarnessAssistantHost(prepare: { vm in UIHarnessAssistantStates.prepareStates(vm) })
+        case .assistantBudgets:
+            UIHarnessAssistantHost(prepare: { vm in UIHarnessAssistantStates.prepareBudgets(vm) })
+        case .assistantPending:
+            UIHarnessAssistantHost(prepare: { vm in UIHarnessAssistantStates.preparePending(vm) })
+        case .assistantHistory:
+            UIHarnessAssistantHost(prepare: { vm in vm.showConversations = true })
+        case .aiSettings:
+            UIHarnessAISettings()
+        case .receiptStage2, .receiptStage5, .receiptResult, .receiptMismatch, .receiptSplit,
+             .receiptFallback, .receiptDetails, .receiptLive, .receiptLiveOffline:
+            UIHarnessReceiptScreen(screen: screen)
+        case .priceScan, .priceScanSelected, .priceScanDenied:
+            UIHarnessPriceScanScreen(screen: screen)
         }
     }
 }
 
-/// One onboarding step inside the same chrome as `OnboardingView` (its
-/// page index is private state; the steps themselves are the real views).
-private struct OnboardingStepReplica: View {
-    let step: Int
+/// `FormAmountDisplay` typing «1», «2», «5», «0», «0», «0», then «+», «5»,
+/// «0», «0» and ⌫ — one key every 0.7 s — for a video of the rolling digits.
+struct UIHarnessAmountTyping: View {
+    @State private var state = CalculatorState()
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                ForEach(0..<6) { index in
-                    Circle()
-                        .fill(index <= step ? Color.accent : Color(.systemFill))
-                        .frame(width: 8, height: 8)
-                }
-            }
-            .padding(.top, 20)
-
-            Group {
-                switch step {
-                case 1: CurrencyStepView {}
-                case 2: AccountStepView {}
-                case 3: FeaturesStepView {}
-                case 4: NotificationsStepView {}
-                default: CompletionStepView {}
-                }
-            }
-            .fitsOrScrolls()
-            .frame(maxHeight: .infinity)
+        VStack {
+            Spacer()
+            FormAmountDisplay(state: state, currency: .rub) {}
+            Spacer()
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
-        .tint(Color.accent)
+        .task {
+            try? await Task.sleep(for: .seconds(1.5))
+            for key in ["1", "2", "5", "0", "0", "0", "+", "5", "0", "0", "⌫", "⌫"] {
+                switch key {
+                case "+": state.handleOperator(.add)
+                case "⌫": state.handleBackspace()
+                default: state.handleDigit(key)
+                }
+                try? await Task.sleep(for: .seconds(0.7))
+            }
+        }
     }
 }
 
@@ -320,8 +448,7 @@ private struct EmailPendingReplica: View {
                 )
                 .padding(24)
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle(String(localized: "auth.signUp"))
+            .authSheetBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -357,6 +484,8 @@ private struct UIHarnessAssistantHost: View {
         .tint(Color.accent)
         .onAppear {
             viewModel.dataStore = app.dataStore
+            // Fixtures instead of the server (history, a pending answer).
+            viewModel.repo = UIHarnessAssistantBackend()
             // A current conversation keeps the welcome screen from asking
             // the server for the last chat.
             viewModel.currentConversation = AiConversation(

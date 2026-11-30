@@ -36,6 +36,15 @@ final class SavingsGoalRepository: Sendable {
             .execute()
     }
 
+    /// The goal form's edit (see `EditSavingsGoalInput`).
+    func update(id: String, edit input: EditSavingsGoalInput) async throws {
+        try await supabase
+            .from("savings_goals")
+            .update(input)
+            .eq("id", value: id)
+            .execute()
+    }
+
     func delete(id: String) async throws {
         try await supabase
             .from("savings_goals")
@@ -91,6 +100,61 @@ struct CreateSavingsGoalInput: Encodable, Sendable {
     /// "annual" | "monthly".
     let interest_type: String
     let interest_compound: Bool
+}
+
+/// Everything the goal form edits (UX audit 2026-11-29: a goal could not be
+/// edited at all). `deadline` and `account_id` are written as JSON `null`
+/// when cleared — a nil left out of the body would keep the old value.
+/// `completed_at` follows the status the edit leads to (a new target can
+/// complete a goal or reopen it).
+struct EditSavingsGoalInput: Encodable, Sendable, Equatable {
+    enum CompletedAt: Equatable, Sendable {
+        case keep
+        case set(String)
+        case clear
+    }
+
+    let name: String
+    let icon: String
+    let color: String
+    let targetAmount: Int64
+    let deadline: String?
+    let accountId: String?
+    /// Percent, 0…100 (DB CHECK).
+    let interestRate: Decimal
+    let interestType: String
+    let interestCompound: Bool
+    let status: SavingsGoalStatus
+    let completedAt: CompletedAt
+
+    private enum CodingKeys: String, CodingKey {
+        case name, icon, color, deadline, status
+        case targetAmount = "target_amount"
+        case accountId = "account_id"
+        case interestRate = "interest_rate"
+        case interestType = "interest_type"
+        case interestCompound = "interest_compound"
+        case completedAt = "completed_at"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(name, forKey: .name)
+        try c.encode(icon, forKey: .icon)
+        try c.encode(color, forKey: .color)
+        try c.encode(targetAmount, forKey: .targetAmount)
+        try c.encode(deadline, forKey: .deadline)
+        try c.encode(accountId, forKey: .accountId)
+        try c.encode(interestRate, forKey: .interestRate)
+        try c.encode(interestType, forKey: .interestType)
+        try c.encode(interestCompound, forKey: .interestCompound)
+        try c.encode(status.rawValue, forKey: .status)
+        switch completedAt {
+        case .keep: break
+        case .set(let value): try c.encode(value, forKey: .completedAt)
+        case .clear: try c.encodeNil(forKey: .completedAt)
+        }
+    }
 }
 
 struct UpdateSavingsGoalInput: Encodable, Sendable {

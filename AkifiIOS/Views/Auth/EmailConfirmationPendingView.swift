@@ -19,46 +19,26 @@ struct EmailConfirmationPendingView: View {
     @State private var isResending = false
     @State private var errorMessage: String?
     @State private var notice: String?
-    @ScaledMetric(relativeTo: .largeTitle) private var iconSize: CGFloat = 56
 
     var body: some View {
         VStack(spacing: 20) {
-            VStack(spacing: 12) {
-                Image(systemName: "envelope.badge")
-                    .font(.system(size: iconSize))
-                    .foregroundStyle(Color.accent)
-                    .accessibilityHidden(true)
-
-                Text(String(localized: "auth.checkInbox"))
-                    .font(.title2.bold())
-                    .accessibilityAddTraits(.isHeader)
-
-                Text(String(localized: "auth.signUp.confirmSent \(email)"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Text(String(localized: "auth.signUp.spamHint"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+            // Аки waits for the mail, an envelope bobbing next to him.
+            AuthScreenHeader(
+                mood: .calm,
+                title: String(localized: "auth.checkInbox"),
+                subtitle: String(localized: "auth.signUp.confirmSent \(email)")
+            ) {
+                AkiBadge(systemImage: "envelope.fill", bobs: true)
             }
-            .padding(.top, 24)
+
+            Text(String(localized: "auth.signUp.spamHint"))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
 
             VStack(spacing: 12) {
-                if let mailURL = URL(string: "message://"), UIApplication.shared.canOpenURL(mailURL) {
-                    Button {
-                        UIApplication.shared.open(mailURL)
-                    } label: {
-                        Label(String(localized: "auth.openEmailApp"), systemImage: "envelope.open")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.akifiPrimary)
-                    .controlSize(.large)
-                }
+                OpenMailButton()
 
                 Button {
                     Task { await resend() }

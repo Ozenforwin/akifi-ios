@@ -29,14 +29,18 @@ struct SearchView: View {
                 } else if results.isEmpty {
                     ContentUnavailableView.search(text: searchText)
                 } else {
-                    List(results) { transaction in
-                        TransactionRowView(
-                            transaction: transaction,
-                            category: dataStore.category(for: transaction)
-                        )
-                        .listRowSeparator(.hidden)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                        .listRowBackground(Color.clear)
+                    List {
+                        ForEach(TransactionDayGrouping.groups(results)) { group in
+                            TransactionDayHeader(title: TransactionDayGrouping.title(for: group.day), total: nil)
+                                .transactionDayHeaderRow()
+                            ForEach(Array(group.transactions.enumerated()), id: \.element.id) { index, transaction in
+                                TransactionRowView(
+                                    transaction: transaction,
+                                    category: dataStore.category(for: transaction)
+                                )
+                                .transactionListRow(.at(index, of: group.transactions.count))
+                            }
+                        }
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)

@@ -12,6 +12,8 @@ struct DebtDetailView: View {
     @State private var showEditDetails = false
     @State private var showDeleteConfirm = false
     @State private var errorMessage: String?
+    /// A movement waiting for «Удалить?» (it used to go on the first tap).
+    @State private var pendingDeleteLeg: Transaction?
 
     private var dataStore: DataStore { appViewModel.dataStore }
     private var debts: DebtsStore { appViewModel.debts }
@@ -77,7 +79,7 @@ struct DebtDetailView: View {
                         .foregroundStyle(.primary)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button(role: .destructive) {
-                                Task { _ = await dataStore.deleteTransaction(leg) }
+                                pendingDeleteLeg = leg
                             } label: {
                                 Label(String(localized: "common.delete"), systemImage: "trash")
                             }
@@ -134,6 +136,28 @@ struct DebtDetailView: View {
         }
         .sheet(isPresented: $showEditDetails) {
             DebtFormSheet(mode: .edit(entry))
+        }
+        .confirmationDialog(
+            String(localized: "debts.movement.delete.title"),
+            isPresented: Binding(
+                get: { pendingDeleteLeg != nil },
+                set: { if !$0 { pendingDeleteLeg = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingDeleteLeg
+        ) { leg in
+            Button(String(localized: "common.delete"), role: .destructive) {
+                Task {
+                    // DataStore reports a failure in the top banner.
+                    if await dataStore.deleteTransaction(leg) {
+                        HapticManager.medium()
+                    } else {
+                        HapticManager.error()
+                    }
+                }
+            }
+        } message: { _ in
+            Text(String(localized: "debts.movement.delete.message"))
         }
         .confirmationDialog(
             String(localized: "debts.delete.title"),

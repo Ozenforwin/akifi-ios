@@ -277,16 +277,19 @@ final class ReportsViewModel {
     // currencies, so each amount_native must be FX-normalized into the
     // user's base currency before aggregation. Using `tx.amount` directly
     // let VND/USD rows appear at nominal value.
+    //
+    // Settings → «Итоги»: «Обзор» is every account together, so a transfer
+    // between them never counts — a loan does when «Долги в итогах» is on.
     func monthIncome(from transactions: [Transaction], dataStore: DataStore) -> Int64 {
         transactions
-            .filter { $0.type == .income && !$0.isTransfer }
-            .reduce(Int64(0)) { $0 + dataStore.amountInBase($1) }
+            .filter { dataStore.totalsRole(of: $0, scopeAccountId: nil)?.direction == .income }
+            .reduce(Int64(0)) { $0 + abs(dataStore.amountInBase($1)) }
     }
 
     func monthExpense(from transactions: [Transaction], dataStore: DataStore) -> Int64 {
         transactions
-            .filter { $0.type == .expense && !$0.isTransfer }
-            .reduce(Int64(0)) { $0 + dataStore.amountInBase($1) }
+            .filter { dataStore.totalsRole(of: $0, scopeAccountId: nil)?.direction == .expense }
+            .reduce(Int64(0)) { $0 + abs(dataStore.amountInBase($1)) }
     }
 
     func monthCashflow(from transactions: [Transaction], dataStore: DataStore) -> Int64 {
@@ -310,14 +313,17 @@ final class ReportsViewModel {
         dataStore: DataStore
     ) -> [CategoryBreakdownItem] {
         let monthTxs = monthTransactions(from: transactions)
+        // Settings → «Итоги»: a counted loan is the «Долги» slice (every
+        // account together — a transfer between them never counts).
+        let wanted: TotalsRole.Direction = selectedType == .income ? .income : .expense
+        var sliceById: [String: String] = [:]
         let filtered = monthTxs.filter { tx in
-            !tx.isTransfer && (
-                (selectedType == .expense && tx.type == .expense) ||
-                (selectedType == .income && tx.type == .income)
-            )
+            guard let slice = TotalsSlice.id(of: tx, role: dataStore.totalsRole(of: tx, scopeAccountId: nil), wanted: wanted) else { return false }
+            sliceById[tx.id] = slice
+            return true
         }
 
-        let total = filtered.reduce(Int64(0)) { $0 + dataStore.amountInBase($1) }
+        let total = filtered.reduce(Int64(0)) { $0 + abs(dataStore.amountInBase($1)) }
         guard total > 0 else { return [] }
 
         let categoryIndex = Dictionary(uniqueKeysWithValues: categories.map { ($0.id, $0) })
@@ -340,9 +346,20 @@ final class ReportsViewModel {
         var byNameCategory: [String: Category] = [:]
 
         for tx in filtered {
-            let cat = tx.categoryId.flatMap { categoryIndex[$0] } ?? fallbackCategory
-            let key = cat.name
-            byNameAmount[key, default: 0] += dataStore.amountInBase(tx)
+            let slice = sliceById[tx.id] ?? ""
+            let cat: Category
+            if TotalsSlice.isSynthetic(slice) {
+                cat = Category(
+                    id: slice, userId: "", accountId: nil,
+                    name: TotalsSlice.name(slice), icon: TotalsSlice.icon(slice), color: TotalsSlice.color(slice),
+                    type: selectedType, isActive: true, createdAt: nil
+                )
+            } else {
+                cat = tx.categoryId.flatMap { categoryIndex[$0] } ?? fallbackCategory
+            }
+            // A user category named «Долги» stays apart from the loans slice.
+            let key = TotalsSlice.isSynthetic(slice) ? slice : cat.name
+            byNameAmount[key, default: 0] += abs(dataStore.amountInBase(tx))
             byNameCount[key, default: 0] += 1
             if byNameCategory[key] == nil { byNameCategory[key] = cat }
         }
@@ -372,8 +389,17 @@ final class ReportsViewModel {
     func transactions(
         inCategoryNamed name: String,
         from transactions: [Transaction],
-        categories: [Category]
+        categories: [Category],
+        categoryId: String? = nil,
+        dataStore: DataStore? = nil
     ) -> [Transaction] {
+        // The «Долги» slice of Settings → «Итоги»: the loans it counted.
+        if let categoryId, TotalsSlice.isSynthetic(categoryId), let dataStore {
+            let wanted: TotalsRole.Direction = selectedType == .income ? .income : .expense
+            return monthTransactions(from: transactions).filter { tx in
+                TotalsSlice.id(of: tx, role: dataStore.totalsRole(of: tx, scopeAccountId: nil), wanted: wanted) == categoryId
+            }
+        }
         let categoryIndex = Dictionary(categories.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let fallbackName = String(localized: "transaction.noCategory")
         return monthTransactions(from: transactions).filter { tx in
@@ -546,12 +572,13 @@ final class ReportsViewModel {
         var dailyNet: [Int: Int64] = [:]
 
         for tx in transactions {
-            guard !tx.isTransfer else { continue }
+            // Settings → «Итоги»: a counted loan moves the line too.
+            guard let counted = dataStore.totalsRole(of: tx, scopeAccountId: nil) else { continue }
             guard let txDate = Self.txDateFormatter.date(from: tx.date) else { continue }
             let day = calendar.component(.day, from: txDate)
 
-            let amount = dataStore.amountInBase(tx)
-            let signed: Int64 = tx.type == .income ? amount : -amount
+            let amount = abs(dataStore.amountInBase(tx))
+            let signed: Int64 = counted.direction == .income ? amount : -amount
             dailyNet[day, default: 0] += signed
         }
 

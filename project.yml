@@ -74,7 +74,7 @@ targets:
         SupabaseAnonKey: $(SUPABASE_ANON_KEY)
         NSMicrophoneUsageDescription: Akifi uses the microphone to add transactions by voice and for voice messages to the AI financial assistant
         NSPhotoLibraryUsageDescription: Akifi needs access to your photos to set a profile picture or scan receipts
-        NSCameraUsageDescription: Akifi uses the camera to scan receipts and automatically create transactions
+        NSCameraUsageDescription: Akifi uses the camera to scan receipts and to show price tags in your currency
         NSSpeechRecognitionUsageDescription: Akifi recognizes your speech to add transactions by voice. When your iPhone supports it, recognition runs on the device
         # Siri hears the Russian name too («Добавь расход в Акифи»).
         INAlternativeAppNames:
@@ -91,6 +91,9 @@ targets:
           - UIApplicationShortcutItemType: ru.akifi.app.quickEntry.voice
             UIApplicationShortcutItemTitle: Голосом
             UIApplicationShortcutItemIconSymbolName: mic
+          - UIApplicationShortcutItemType: ru.akifi.app.priceScan
+            UIApplicationShortcutItemTitle: Пересчёт цен
+            UIApplicationShortcutItemIconSymbolName: dollarsign.arrow.circlepath
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UISupportedInterfaceOrientations~ipad:

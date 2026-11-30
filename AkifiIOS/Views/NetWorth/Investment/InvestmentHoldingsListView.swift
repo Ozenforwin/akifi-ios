@@ -50,9 +50,13 @@ struct InvestmentHoldingsListView: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(holdings) { h in
-                        holdingRow(h)
-                            .contentShape(Rectangle())
-                            .onTapGesture { editingHolding = h }
+                        Button {
+                            editingHolding = h
+                        } label: {
+                            holdingRow(h)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                         if h.id != holdings.last?.id {
                             Divider().padding(.leading, 56)
                         }
@@ -93,7 +97,8 @@ struct InvestmentHoldingsListView: View {
     private func holdingRow(_ h: InvestmentHolding) -> some View {
         HStack(spacing: 12) {
             Image(systemName: h.kind.symbol)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.footnote.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .foregroundStyle(.white)
                 .frame(width: 32, height: 32)
                 .background(Color(hex: h.kind.defaultHex))

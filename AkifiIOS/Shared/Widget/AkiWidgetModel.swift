@@ -68,15 +68,51 @@ enum AkiCopy {
 
     // MARK: Small cards
 
+    /// Settings → «Виджеты» (where «Настроить» leads).
+    static let settingsLink = "akifi://settings/widgets"
+
+    /// «перерасход 338 480 ₫»; empty when spent exactly to the limit.
+    static func overspend(_ exhausted: AkiDay.Exhausted, _ s: SharedSnapshot) -> String {
+        exhausted.overspend > 0
+            ? String(format: String(localized: "aki.norm.overspend", defaultValue: "перерасход %@"), money(exhausted.overspend, s))
+            : ""
+    }
+
+    /// «Бюджет «Байк» исчерпан» / «Месячная норма исчерпана».
+    static func exhaustedLine(_ exhausted: AkiDay.Exhausted) -> String {
+        if let name = exhausted.name {
+            return String(format: String(localized: "aki.head.exhausted.budget", defaultValue: "Бюджет «%@» исчерпан"), name)
+        }
+        return String(localized: "aki.head.exhausted.custom", defaultValue: "Месячная норма исчерпана")
+    }
+
+    /// «потрачено 450 из 1 200 ₽».
+    static func spentOfNorm(_ spent: Int64, _ limit: Int64, _ s: SharedSnapshot) -> String {
+        String(format: String(localized: "aki.norm.spentOf", defaultValue: "потрачено %1$@ из %2$@"), number(spent, s), money(limit, s))
+    }
+
     /// «Лимит на сегодня».
     static func limitCard(_ s: SharedSnapshot, day: AkiDay) -> AkiCard {
         let mood = AkiMoodResolver.mood(for: day, on: .limit)
         let label = String(localized: "aki.limit.label", defaultValue: "На сегодня")
+        if let exhausted = day.exhausted {
+            // Calm words for a budget that stays used up for days: no red.
+            return AkiCard(
+                mood: mood, label: label,
+                big: String(localized: "aki.norm.exhausted.big", defaultValue: "Исчерпан"),
+                caption: exhausted.name.map {
+                    String(format: String(localized: "aki.norm.exhausted.budget", defaultValue: "бюджет «%@»"), $0)
+                } ?? String(localized: "aki.norm.exhausted.custom", defaultValue: "месячная норма"),
+                progress: 1, foot: overspend(exhausted, s), deepLink: "akifi://budgets"
+            )
+        }
         guard let limit = day.limit, let remaining = day.remaining else {
             return AkiCard(
                 mood: mood == .worried || mood == .broke ? .calm : mood, label: label, big: "—",
-                caption: String(localized: "aki.limit.none", defaultValue: "создай бюджет — посчитаю лимит"),
-                progress: nil, foot: "", deepLink: "akifi://budgets"
+                caption: String(localized: "aki.norm.notSet.cap", defaultValue: "норма на день не задана"),
+                progress: nil,
+                foot: String(localized: "aki.norm.setUp", defaultValue: "Настроить"),
+                deepLink: settingsLink
             )
         }
         let caption: String
@@ -250,10 +286,11 @@ enum AkiCopy {
         default:
             break
         }
+        if let exhausted = day.exhausted {
+            return exhaustedLine(exhausted)
+        }
         guard day.limit != nil, let remaining = day.remaining else {
-            return day.expense > 0
-                ? String(format: String(localized: "aki.head.spent", defaultValue: "Сегодня потрачено %@"), money(day.expense, s))
-                : String(localized: "aki.head.nothing", defaultValue: "Сегодня пока без записей")
+            return String(localized: "aki.norm.notSet", defaultValue: "Норма не задана")
         }
         if remaining < 0 {
             return String(format: String(localized: "aki.head.broke", defaultValue: "Лимит пробит на %@. Завтра пересчитаю"), money(-remaining, s))
@@ -267,11 +304,17 @@ enum AkiCopy {
         return String(format: String(localized: "aki.head.calm", defaultValue: "Можно ещё %@ сегодня"), money(remaining, s))
     }
 
-    /// «450 из 1 200 ₽ · стрик 12 дней».
+    /// «потрачено 450 из 1 200 ₽ · стрик 12 дней» / «перерасход 338 480 ₫ ·
+    /// …» / «сегодня потрачено 450 ₽ · …» without a norm.
     static func meta(_ s: SharedSnapshot, day: AkiDay) -> String {
         var parts: [String] = []
-        if let limit = day.limit {
-            parts.append(spentOfLimit(day.spent, limit, s))
+        if let exhausted = day.exhausted {
+            let text = overspend(exhausted, s)
+            if !text.isEmpty { parts.append(text) }
+        } else if let limit = day.limit {
+            parts.append(spentOfNorm(day.spent, limit, s))
+        } else if day.expense > 0 {
+            parts.append(String(format: String(localized: "aki.head.spent", defaultValue: "Сегодня потрачено %@"), money(day.expense, s)))
         }
         if day.streak.days > 0 {
             parts.append(String(format: String(localized: "aki.meta.streak", defaultValue: "стрик %@"), days(day.streak.days)))
@@ -284,6 +327,11 @@ enum AkiCopy {
         if day.streak.atRisk, day.isEvening {
             return String(localized: "aki.inline.nudge", defaultValue: "Стрик сгорит в 23:59")
         }
+        if let exhausted = day.exhausted {
+            return exhausted.overspend > 0
+                ? String(format: String(localized: "aki.inline.overspend", defaultValue: "Норма исчерпана · перерасход %@"), money(exhausted.overspend, s))
+                : String(localized: "aki.lock.exhausted", defaultValue: "Норма исчерпана")
+        }
         guard day.limit != nil, let remaining = day.remaining else {
             return String(format: String(localized: "aki.meta.streak", defaultValue: "стрик %@"), days(day.streak.days))
         }
@@ -291,6 +339,20 @@ enum AkiCopy {
             return String(format: String(localized: "aki.inline.broke", defaultValue: "Сверх лимита на %@"), money(-remaining, s))
         }
         return String(format: String(localized: "aki.inline.calm", defaultValue: "Можно ещё %@ на сегодня"), money(remaining, s))
+    }
+
+    /// Whether the Lock Screen shows an amount (`inline`, the rectangular
+    /// limit lines). The evening nudge and the streak line carry no money.
+    static func lockScreenShowsMoney(day: AkiDay) -> Bool {
+        guard !(day.streak.atRisk && day.isEvening) else { return false }
+        if let exhausted = day.exhausted { return exhausted.overspend > 0 }
+        return day.limit != nil && day.remaining != nil
+    }
+
+    /// The amount is redacted while the iPhone is locked (like the «Счёт»
+    /// widget's money) — unless Settings → «Виджеты» says to show it.
+    static func lockScreenRedacts(day: AkiDay) -> Bool {
+        day.hidesAmountsWhenLocked && lockScreenShowsMoney(day: day)
     }
 
     // MARK: Week

@@ -438,6 +438,9 @@ final class QuickEntrySheetTests: XCTestCase {
         var submitter = QuickEntrySubmitter(dataStore: store, currencyManager: nil)
         submitter.userId = { "u-live" }
         let coordinator = QuickEntryCoordinator()
+        let toasts = UndoToastCenter(observesBackground: false)
+        toasts.runsTimer = false
+        coordinator.toasts = toasts
         coordinator.makeSpeech = { SpeechQuickEntry(recognizer: FakeRecognizer(), permissions: FakePermissions()) }
         coordinator.configureSubmitter = { $0.userId = { "u-live" } }
         coordinator.present(QuickEntryRequest(mode: .expense, source: .addButton), dataStore: store, currencyManager: nil)
@@ -458,15 +461,15 @@ final class QuickEntrySheetTests: XCTestCase {
 
         coordinator.didSave(saved)
         XCTAssertNil(coordinator.presented, "the sheet closes")
-        XCTAssertEqual(coordinator.toast, saved)
+        let toast = try XCTUnwrap(toasts.current, "«Записано · Отменить» shows")
+        XCTAssertEqual(toast.text, saved.toastText)
+        XCTAssertTrue(toast.offersUndo)
 
-        let undone = await coordinator.undo(saved, dataStore: store)
-        XCTAssertTrue(undone)
-        XCTAssertNil(coordinator.toast)
+        await toasts.undo(toast.id)?.value
+        XCTAssertNil(toasts.current)
         XCTAssertFalse(store.transactions.contains { $0.id == saved.transaction.id })
         XCTAssertFalse(store.offlineQueue.hasPending, "the queued create is cancelled, nothing reaches the server")
-        let again = await coordinator.undo(saved, dataStore: store)
-        XCTAssertFalse(again, "already gone")
+        XCTAssertNil(toasts.undo(toast.id), "already undone")
     }
 
     func testRepeatAndVoiceSavesAreTold() async throws {
@@ -551,10 +554,15 @@ final class QuickEntrySheetTests: XCTestCase {
         XCTAssertEqual(route(.income()), .quickEntry(mode: .income, categoryId: nil, accountId: nil))
         XCTAssertEqual(route(.expense()), .quickEntry(mode: .expense, categoryId: nil, accountId: nil))
         XCTAssertEqual(route(.expense(categoryId: "cat-cafe")), .quickEntry(mode: .expense, categoryId: "cat-cafe", accountId: nil))
-        XCTAssertEqual(route(.transfer), .transfer)
+        XCTAssertEqual(route(.transfer), .transfer(fromAccountId: nil))
         XCTAssertEqual(route(.receipt), .receipt)
         XCTAssertEqual(route(.debt(.lend)), .debt(.lend))
         XCTAssertEqual(route(.debt(.borrow)), .debt(.borrow))
+        // Over a chosen Home account the transfer starts from it.
+        XCTAssertEqual(
+            QuickEntryCoordinator.route(.transfer, selectedTab: .home, contextAccountId: "acc-cash", accounts: accounts),
+            .transfer(fromAccountId: "acc-cash")
+        )
     }
 
     func testContextualAccountCountsOnlyWhenItIsAChoice() {
@@ -648,14 +656,22 @@ final class QuickEntrySheetTests: XCTestCase {
         XCTAssertNil(coordinator.takePendingDetails(), "once")
     }
 
-    func testToastDismissMatchesItsEntry() {
+    func testToastDismissMatchesItsEntry() throws {
+        let store = offlineStore(transactions: history)
         let coordinator = QuickEntryCoordinator()
+        let toasts = UndoToastCenter(observesBackground: false)
+        toasts.runsTimer = false
+        coordinator.toasts = toasts
+        coordinator.makeSpeech = { SpeechQuickEntry(recognizer: FakeRecognizer(), permissions: FakePermissions()) }
+        coordinator.present(QuickEntryRequest(mode: .expense, source: .addButton), dataStore: store, currencyManager: nil)
         let saved = QuickEntrySaved(transaction: fakeTransaction(), label: "кофе 300 ₽", method: .text)
         coordinator.didSave(saved)
-        coordinator.dismissToast(id: UUID())
-        XCTAssertEqual(coordinator.toast, saved, "another toast's timer doesn't close this one")
-        coordinator.dismissToast(id: saved.id)
-        XCTAssertNil(coordinator.toast)
+        let toast = try XCTUnwrap(toasts.current)
+        XCTAssertEqual(toast.text, saved.toastText)
+        toasts.dismiss(UUID())
+        XCTAssertEqual(toasts.current, toast, "another toast's timer doesn't close this one")
+        toasts.dismiss(toast.id)
+        XCTAssertNil(toasts.current)
     }
 
     func testDayLabels() {
@@ -709,23 +725,41 @@ final class QuickEntrySheetTests: XCTestCase {
         XCTAssertEqual(model.draft.currencyCode, "EUR")
     }
 
-    func testTransferHandOverOpensTheTransferFormAfterTheSheet() {
+    func testTransferHandOverOpensTheTransferFormAfterTheSheet() throws {
         let store = offlineStore(transactions: history)
         let coordinator = QuickEntryCoordinator()
         coordinator.makeSpeech = { SpeechQuickEntry(recognizer: FakeRecognizer(), permissions: FakePermissions()) }
-        XCTAssertFalse(coordinator.takePendingTransfer())
+        XCTAssertNil(coordinator.takePendingTransfer())
         coordinator.present(QuickEntryRequest(mode: .expense, source: .addButton), dataStore: store, currencyManager: nil)
+        let draftAccount = try XCTUnwrap(coordinator.presented?.model.draft.accountId)
 
         coordinator.openTransfer()
         XCTAssertNil(coordinator.presented)
         XCTAssertNil(coordinator.takePendingDetails(), "a transfer is not the full form")
-        XCTAssertTrue(coordinator.takePendingTransfer())
-        XCTAssertFalse(coordinator.takePendingTransfer(), "once")
+        let prefill = try XCTUnwrap(coordinator.takePendingTransfer())
+        XCTAssertNil(prefill.amount, "nothing typed")
+        XCTAssertEqual(prefill.fromAccountId, draftAccount, "the draft's account is the source")
+        XCTAssertNil(coordinator.takePendingTransfer(), "once")
+    }
+
+    func testTransferHandOverKeepsTheTypedAmountAndTheChosenAccount() throws {
+        let store = offlineStore(transactions: history)
+        let coordinator = QuickEntryCoordinator()
+        coordinator.makeSpeech = { SpeechQuickEntry(recognizer: FakeRecognizer(), permissions: FakePermissions()) }
+        coordinator.present(
+            QuickEntryRequest(mode: .expense, source: .addButton, text: "5000", accountId: "acc-cash"),
+            dataStore: store, currencyManager: nil
+        )
+        coordinator.openTransfer()
+        let prefill = try XCTUnwrap(coordinator.takePendingTransfer())
+        XCTAssertEqual(prefill.amount, 5000, "the amount was lost before")
+        XCTAssertEqual(prefill.fromAccountId, "acc-cash", "the account the user was looking at")
+        XCTAssertNil(prefill.currencyCode, "in the account's own currency")
     }
 
     func testTransferWithoutAnOpenSheetDoesNothing() {
         let coordinator = QuickEntryCoordinator()
         coordinator.openTransfer()
-        XCTAssertFalse(coordinator.takePendingTransfer())
+        XCTAssertNil(coordinator.takePendingTransfer())
     }
 }

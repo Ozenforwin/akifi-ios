@@ -188,6 +188,18 @@ extension PrimitiveButtonStyle where Self == AkifiButtonStyle {
 }
 
 extension View {
+    /// A `Menu` whose label looks like the primary button (`.glassProminent`
+    /// on iOS 26+, `.borderedProminent` before) — for a menu that is the
+    /// main action of its row («Выбрать категорию» in «Новые оплаты»).
+    @ViewBuilder
+    func akifiPrimaryMenuButton() -> some View {
+        if #available(iOS 26.0, *) {
+            self.menuStyle(.button).buttonStyle(.glassProminent)
+        } else {
+            self.menuStyle(.button).buttonStyle(.borderedProminent)
+        }
+    }
+
     /// A `Menu` whose label looks like the secondary button (`.glass` on
     /// iOS 26+, `.bordered` before). A `Menu` ignores custom button styles
     /// such as `AkifiButtonStyle`, so it gets the system styles directly —
@@ -277,8 +289,9 @@ extension View {
 
 // MARK: - Floating banners
 
-/// Small floating glass banner near the top of the screen (offline state,
-/// data problems, undo toasts). A capsule while it fits one line; taller
+/// Small floating glass banner — above the «+» on the signed-in screens,
+/// near the top on the signed-out ones (offline state, data problems, undo
+/// toasts). A capsule while it fits one line; taller
 /// content keeps 24 pt continuous corners so text never runs into the curve.
 struct AkifiGlassBanner: ViewModifier {
     static let cornerRadius: CGFloat = 24
@@ -328,10 +341,26 @@ enum AkifiChrome {
     /// Horizontal inset of floating banners from the screen edges.
     static let screenEdgeInset: CGFloat = 16
 
-    /// Distance of the top banner stack from the top safe-area edge: the
-    /// navigation bar's 44 pt control row plus a small gap, so banners float
-    /// over the (large) title, never over toolbar buttons.
+    /// Distance of a top banner from the top safe-area edge on the
+    /// signed-out screens (no navigation bar there). The signed-in banner
+    /// stack sits at the bottom instead — see `bannerBottomInset`.
     static let bannerTopInset: CGFloat = 50
+
+    /// Gap between the banner stack and the «+» under it.
+    static let bannerGapAboveButton: CGFloat = 8
+    /// Gap between the banner stack and the keyboard — room for a one-line
+    /// field or composer resting on the keyboard.
+    static let bannerGapAboveKeyboard: CGFloat = 72
+
+    /// Bottom of the signed-in banner stack above the screen's bottom edge
+    /// (UX audit, 2026-11-29: at the top it covered the large title). Just
+    /// above the floating «+» whose bottom sits `buttonBottomInset` up —
+    /// the stack never covers the button, the tab bar, a title or a toolbar.
+    /// `buttonBottomInset` nil (keyboard up): measured from the keyboard.
+    static func bannerBottomInset(buttonBottomInset: CGFloat?, buttonSize: CGFloat) -> CGFloat {
+        guard let buttonBottomInset, buttonBottomInset.isFinite else { return bannerGapAboveKeyboard }
+        return buttonBottomInset + buttonSize + bannerGapAboveButton
+    }
 
     /// Trailing inset of the floating «+»: lines up with the trailing edge
     /// of the iOS 26 floating tab bar; the classic bar is edge to edge, so
@@ -389,6 +418,22 @@ extension View {
     func akifiTabBarMinimizeOnScroll() -> some View {
         if #available(iOS 26.0, *) {
             self.tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            self
+        }
+    }
+}
+
+// MARK: - Scroll edge
+
+extension View {
+    /// iOS 26: the hard scroll-edge effect at `edge` — scrolled content stops
+    /// showing through the bar (Home: the month card's large coloured sums
+    /// under the collapsed title). Earlier systems have opaque-enough bars.
+    @ViewBuilder
+    func akifiHardScrollEdge(_ edge: VerticalEdge) -> some View {
+        if #available(iOS 26.0, *) {
+            self.scrollEdgeEffectStyle(.hard, for: edge == .top ? .top : .bottom)
         } else {
             self
         }

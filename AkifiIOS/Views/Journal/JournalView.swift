@@ -1,6 +1,11 @@
 import SwiftUI
 
-struct JournalTabView: View {
+/// The Journal (Settings → «Бета-функции» → «Журнал», or the weekly-digest
+/// push via `AppScreenSheet`). Brings no navigation stack of its own: it is
+/// pushed onto Settings' stack, or wrapped in one by the sheet. Its own «+»
+/// (note / reflection) is a toolbar menu, apart from the app's floating «+»
+/// for operations.
+struct JournalView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @State private var showNoteForm = false
     @State private var showReflectionForm = false
@@ -11,52 +16,51 @@ struct JournalTabView: View {
     private static let visibleTagLimit = 5
 
     var body: some View {
-        NavigationStack {
-            notesList
-                .background(Color(.systemGroupedBackground))
-                .navigationTitle(String(localized: "journal.title"))
-                .navigationBarTitleDisplayMode(.large)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Menu {
-                            Button {
-                                showNoteForm = true
-                            } label: {
-                                Label(String(localized: "journal.newNote"), systemImage: "note.text.badge.plus")
-                            }
-                            Button {
-                                showReflectionForm = true
-                            } label: {
-                                Label(String(localized: "journal.newReflection"), systemImage: "brain.head.profile")
-                            }
+        notesList
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle(String(localized: "journal.title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button {
+                            showNoteForm = true
                         } label: {
-                            Image(systemName: "plus")
+                            Label(String(localized: "journal.newNote"), systemImage: "note.text.badge.plus")
                         }
-                        .accessibilityLabel(String(localized: "common.add"))
+                        Button {
+                            showReflectionForm = true
+                        } label: {
+                            Label(String(localized: "journal.newReflection"), systemImage: "brain.head.profile")
+                        }
+                    } label: {
+                        Image(systemName: "plus")
                     }
+                    .accessibilityLabel(String(localized: "common.add"))
                 }
-                .searchable(text: $searchText, prompt: String(localized: "journal.search"))
-                .onChange(of: searchText) { _, newValue in
-                    // Debounced, cancels the previous query, leaves the feed
-                    // alone (V6).
-                    viewModel.updateSearch(newValue)
-                }
-                .sheet(isPresented: $showNoteForm) {
-                    JournalNoteFormView(viewModel: viewModel, initialType: .note)
-                }
-                .sheet(isPresented: $showReflectionForm) {
-                    JournalNoteFormView(viewModel: viewModel, initialType: .reflection)
-                }
-                .sheet(isPresented: $showTagSheet) {
-                    TagFilterSheet(viewModel: viewModel)
-                }
-                .refreshable {
-                    await viewModel.loadInitial(force: true)
-                }
-                .task {
-                    await viewModel.loadInitialIfNeeded()
-                }
-        }
+            }
+            .searchable(text: $searchText, prompt: String(localized: "journal.search"))
+            .akifiSearchToolbarMinimize()
+            .onChange(of: searchText) { _, newValue in
+                // Debounced, cancels the previous query, leaves the feed
+                // alone (V6).
+                viewModel.updateSearch(newValue)
+            }
+            .sheet(isPresented: $showNoteForm) {
+                JournalNoteFormView(viewModel: viewModel, initialType: .note)
+            }
+            .sheet(isPresented: $showReflectionForm) {
+                JournalNoteFormView(viewModel: viewModel, initialType: .reflection)
+            }
+            .sheet(isPresented: $showTagSheet) {
+                TagFilterSheet(viewModel: viewModel)
+            }
+            .refreshable {
+                await viewModel.loadInitial(force: true)
+            }
+            .task {
+                await viewModel.loadInitialIfNeeded()
+            }
     }
 
     // MARK: - Filter Bar (spec R2.3)
@@ -137,9 +141,16 @@ struct JournalTabView: View {
             LazyVStack(spacing: 0) {
                 filterBar
 
-                if !viewModel.hasLoadedOnce && viewModel.isLoading {
-                    ProgressView()
-                        .padding(.top, 80)
+                if AkifiLoadState.showsSkeleton(hasLoaded: viewModel.hasLoaded, hasData: !viewModel.notes.isEmpty) {
+                    // Note cards in their real shape until the first answer
+                    // («Журнал пуст» flashed before it, then a spinner).
+                    VStack(spacing: 0) {
+                        ForEach(JournalViewModel.skeletonNotes) { note in
+                            JournalNoteCardView(note: note, dataStore: appViewModel.dataStore)
+                        }
+                    }
+                    .akifiSkeleton(true)
+                    .padding(.top, 16)
                 } else if viewModel.filteredNotes.isEmpty {
                     emptyState
                         .padding(.top, 24)

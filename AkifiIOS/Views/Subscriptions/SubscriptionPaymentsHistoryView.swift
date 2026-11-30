@@ -15,6 +15,9 @@ struct SubscriptionPaymentsHistoryView: View {
 
     @State private var payments: [SubscriptionPayment] = []
     @State private var isLoading = false
+    /// The first load came back (or failed). Before it the empty list read
+    /// as «Нет платежей» — a skeleton instead (device feedback 2026-11-29).
+    @State private var hasLoaded = false
     @State private var showAdd = false
     @State private var errorMessage: String?
 
@@ -24,8 +27,13 @@ struct SubscriptionPaymentsHistoryView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if isLoading && payments.isEmpty {
-                    LoadingView()
+                if AkifiLoadState.showsSkeleton(hasLoaded: hasLoaded, hasData: !payments.isEmpty) {
+                    List {
+                        ForEach(SubscriptionsViewModel.skeletonPayments(for: subscription)) { payment in
+                            paymentRow(payment)
+                        }
+                    }
+                    .akifiSkeleton(true)
                 } else if payments.isEmpty {
                     ContentUnavailableView(
                         String(localized: "subscriptions.noPayments"),
@@ -110,6 +118,7 @@ struct SubscriptionPaymentsHistoryView: View {
             errorMessage = error.localizedDescription
         }
         isLoading = false
+        hasLoaded = true
     }
 
     /// Deletes the rows and rolls the subscription's last / next payment

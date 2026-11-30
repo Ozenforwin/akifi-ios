@@ -21,6 +21,8 @@ struct CategoryBreakdownView: View {
     @State private var filterId: String?
     @State private var isExpanded = false
     @State private var sheetCategory: CategorySpending?
+    /// The operation a row opened in the edit form.
+    @State private var editingTransaction: Transaction?
     /// Drives the donut's entrance (and its replay on expense ⇄ income).
     @State private var donutShown = false
 
@@ -81,6 +83,9 @@ struct CategoryBreakdownView: View {
             )
             .presentationDetents([.medium, .large])
         }
+        .sheet(item: $editingTransaction) { tx in
+            TransactionEditSheet(transaction: tx)
+        }
         .onAppear {
             showDonut()
             if DonutHit.harnessPreselects, filterId == nil { filterId = data.first?.id }
@@ -127,15 +132,36 @@ struct CategoryBreakdownView: View {
         }
     }
 
+    /// The rows behind a slice — a category's, or the counted transfers /
+    /// loans of Settings → «Итоги» — exactly as `categorySpending` put them
+    /// there.
     private func transactions(of category: CategorySpending, in breakdown: CategoryBreakdown) -> [Transaction] {
-        breakdown.filtered
-            .filter { !$0.isTransfer && $0.categoryId == category.id }
+        let store = appViewModel.dataStore
+        let scope = state.selectedAccount?.id  // the scope the breakdown was keyed with
+        let wanted: TotalsRole.Direction = selectedType == .income ? .income : .expense
+        return breakdown.filtered
+            .filter { TotalsSlice.id(of: $0, role: store.totalsRole(of: $0, scopeAccountId: scope), wanted: wanted) == category.id }
             .sorted { $0.rawDateTime > $1.rawDateTime }
     }
 
     // MARK: - Donut
 
     private func donutChart(_ data: [CategorySpending], total: Decimal, filter: CategorySpending?) -> some View {
+        // The ring turns in and grows on entrance; the centre label sits
+        // outside that transform (it was in `chartBackground`, so the
+        // total spun with the ring) and only fades in.
+        ZStack {
+            donutRing(data, filter: filter)
+                .rotationEffect(.degrees(donutShown || reduceMotion ? 0 : -120))
+                .scaleEffect(donutShown || reduceMotion ? 1 : 0.6)
+            centerLabel(total: total, filter: filter)
+                .allowsHitTesting(false)
+        }
+        .frame(height: 220)
+        .opacity(donutShown ? 1 : 0)
+    }
+
+    private func donutRing(_ data: [CategorySpending], filter: CategorySpending?) -> some View {
         Chart(data) { item in
             let isSelected = filter?.id == item.id
             SectorMark(
@@ -149,13 +175,11 @@ struct CategoryBreakdownView: View {
             .cornerRadius(isSelected ? 6 : 4)
             .opacity(filter == nil || isSelected ? 1.0 : 0.3)
             .accessibilityLabel(Text(verbatim: item.name))
-            .accessibilityValue(Text(verbatim: "\(Int(item.percentage))%, \(appViewModel.currencyManager.formatAmount(item.amount))"))
+            .accessibilityValue(Text(verbatim: "\(Int(item.percentage))%, \(appViewModel.currencyManager.formatTotal(item.amount))"))
         }
         .chartLegend(.hidden)
         .frame(height: 220)
-        .chartBackground { _ in
-            centerLabel(total: total, filter: filter)
-        }
+        .accessibilityChartDescriptor(donutDescriptor(data))
         .donutTapGesture { hit in
             switch hit {
             case .hole:
@@ -167,10 +191,23 @@ struct CategoryBreakdownView: View {
                 break
             }
         }
-        // Entrance: the ring turns in and grows (again on expense ⇄ income).
-        .rotationEffect(.degrees(donutShown || reduceMotion ? 0 : -120))
-        .scaleEffect(donutShown ? 1 : 0.6)
-        .opacity(donutShown ? 1 : 0)
+    }
+
+    /// Audio Graphs: one bar per category, in the display currency.
+    private func donutDescriptor(_ data: [CategorySpending]) -> MoneyChartDescriptor {
+        let cm = appViewModel.currencyManager
+        let typeName = selectedType == .expense ? String(localized: "common.expenses") : String(localized: "common.incomes")
+        // allowlisted-amount: CategorySpending.amount is already FX-normalized via amountInBaseDisplay (one value per slice, no sum)
+        let values = data.map { Double(truncating: cm.convert($0.amount) as NSDecimalNumber) }
+        return MoneyChartDescriptor(
+            title: String(localized: "analytics.byCategory"),
+            summary: typeName,
+            xTitle: String(localized: "common.category"),
+            categories: data.map(\.name),
+            yTitle: String(localized: "chart.amount"),
+            symbol: cm.selectedCurrency.symbol,
+            series: [.init(name: typeName, values: values)]
+        )
     }
 
     @ViewBuilder
@@ -188,15 +225,17 @@ struct CategoryBreakdownView: View {
                     .font(.title2.weight(.semibold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
-                Text(appViewModel.currencyManager.formatAmount(filter.amount))
+                Text(appViewModel.currencyManager.formatTotal(filter.amount))
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText())
             } else {
-                Text(appViewModel.currencyManager.formatAmount(total))
+                Text(appViewModel.currencyManager.formatTotal(total))
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .contentTransition(.numericText())
                 Text(selectedType == .expense
                      ? String(localized: "common.expenses")
@@ -205,8 +244,9 @@ struct CategoryBreakdownView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .frame(maxWidth: 130)
         .id(filter?.id ?? "total")
-        .transition(.scale(scale: 0.8).combined(with: .opacity))
+        .transition(reduceMotion ? .opacity : .scale(scale: 0.8).combined(with: .opacity))
     }
 
     // MARK: - Filtered
@@ -270,27 +310,38 @@ struct CategoryBreakdownView: View {
         }
     }
 
+    /// Opens the operation in the edit form, like a row in Operations.
     private func transactionRow(_ tx: Transaction, category: CategorySpending) -> some View {
         let fmt = appViewModel.currencyManager
         let amount = fmt.formatAmount(appViewModel.dataStore.amountInBaseDisplay(tx))
-        return HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(tx.description?.isEmpty == false ? tx.description! : category.name)
-                    .font(.subheadline)
-                    .lineLimit(1)
-                Text(tx.formattedDateTime)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        return Button {
+            guard !state.isDemo else { return }
+            editingTransaction = tx
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(AnalyticsDerivations.rowTitle(description: tx.description, fallback: category.name))
+                        .font(.subheadline)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(tx.formattedDateTime)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                Text(CurrencyManager.signed(amount, prefix: selectedType == .expense ? "-" : "+"))
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(selectedType == .expense ? Color.expense : Color.income)
             }
-            Spacer(minLength: 8)
-            Text(CurrencyManager.signed(amount, prefix: selectedType == .expense ? "-" : "+"))
-                .font(.subheadline.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(selectedType == .expense ? Color.expense : Color.income)
+            .padding(.vertical, 6)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
-        .padding(.vertical, 6)
-        .frame(minHeight: 44)
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(String(localized: "analytics.openOperation.hint"))
     }
 
     // MARK: - Category List
@@ -315,7 +366,7 @@ struct CategoryBreakdownView: View {
                             .font(.subheadline)
                             .foregroundStyle(.primary)
                         Spacer()
-                        Text(appViewModel.currencyManager.formatAmount(item.amount))
+                        Text(appViewModel.currencyManager.formatTotal(item.amount))
                             .font(.subheadline.weight(.medium))
                             .monospacedDigit()
                             .foregroundStyle(.primary)
@@ -372,6 +423,9 @@ struct CategoryTransactionsSheet: View {
     let transactions: [Transaction]
     var type: CategoryType = .expense
 
+    /// The operation a row opened in the edit form.
+    @State private var editingTransaction: Transaction?
+
     private var isIncome: Bool { type == .income }
 
     var body: some View {
@@ -396,7 +450,7 @@ struct CategoryTransactionsSheet: View {
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer(minLength: 8)
-                                Text(appViewModel.currencyManager.formatAmount(category.amount))
+                                Text(appViewModel.currencyManager.formatTotal(category.amount))
                                     .font(.title3.weight(.semibold))
                                     .monospacedDigit()
                                     .foregroundStyle(isIncome ? Color.income : Color.expense)
@@ -406,24 +460,7 @@ struct CategoryTransactionsSheet: View {
 
                         Section {
                             ForEach(transactions) { tx in
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(tx.description ?? category.name)
-                                            .font(.subheadline)
-                                        Text(tx.formattedDateTime)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    Spacer(minLength: 8)
-                                    Text(CurrencyManager.signed(
-                                        appViewModel.currencyManager.formatAmount(appViewModel.dataStore.amountInBaseDisplay(tx)),
-                                        prefix: isIncome ? "+" : "-"
-                                    ))
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(isIncome ? Color.income : Color.expense)
-                                        .monospacedDigit()
-                                }
-                                .accessibilityElement(children: .combine)
+                                transactionRow(tx)
                             }
                         }
                     }
@@ -438,6 +475,40 @@ struct CategoryTransactionsSheet: View {
                 }
             }
         }
+        .sheet(item: $editingTransaction) { tx in
+            TransactionEditSheet(transaction: tx)
+        }
+    }
+
+    /// A row opens the operation in the edit form, like in Operations (it
+    /// was a plain row — nothing happened on tap).
+    private func transactionRow(_ tx: Transaction) -> some View {
+        Button {
+            editingTransaction = tx
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(AnalyticsDerivations.rowTitle(description: tx.description, fallback: category.name))
+                        .font(.subheadline)
+                        .foregroundStyle(Color.primary)
+                    Text(tx.formattedDateTime)
+                        .font(.caption)
+                        .foregroundStyle(Color.secondary)
+                }
+                Spacer(minLength: 8)
+                Text(CurrencyManager.signed(
+                    appViewModel.currencyManager.formatAmount(appViewModel.dataStore.amountInBaseDisplay(tx)),
+                    prefix: isIncome ? "+" : "-"
+                ))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(isIncome ? Color.income : Color.expense)
+                .monospacedDigit()
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(String(localized: "analytics.openOperation.hint"))
     }
 }
 

@@ -47,6 +47,8 @@ struct AccountCarouselView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hiddenBalances: Set<String> = HiddenBalancesStore.get()
     @State private var dragOffset: CGFloat = 0
+    /// A swipe's touch-up must not press the eye under the finger.
+    @State private var tapGuard = CardSwipeTapGuard()
     @State private var isAnimating = false
     /// The carousel's width — one card. Measured (instead of a
     /// `GeometryReader` with a fixed height), so the card's height follows
@@ -97,55 +99,18 @@ struct AccountCarouselView: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { cardWidth = $0 }
             .clipped()
             .contentShape(Rectangle())
-            .gesture(
-                pageCount > 1
-                ? DragGesture(minimumDistance: 15)
-                    .onChanged { value in
-                        guard !isAnimating else { return }
-                        dragOffset = value.translation.width
-                    }
-                    .onEnded { value in
-                        guard !isAnimating else { return }
-                        let threshold = cardWidth * 0.2
-                        let goNext = value.translation.width < -threshold || value.predictedEndTranslation.width < -cardWidth * 0.4
-                        let goPrev = value.translation.width > threshold || value.predictedEndTranslation.width > cardWidth * 0.4
-
-                        if goNext || goPrev {
-                            isAnimating = true
-                            // The tick lands as the card commits, not when
-                            // the slide ends.
-                            HapticManager.selection()
-                            let newPage = goNext ? nextPage : prevPage
-                            let target: CGFloat = goNext ? -pageStride : pageStride
-                            withAnimation(AccountCarouselMotion.commit(reduceMotion: reduceMotion)) {
-                                dragOffset = target
-                            } completion: {
-                                // Update both atomically, with no animation:
-                                // the slots swap accounts here, and a card's
-                                // cover ⇄ tint animation would otherwise play
-                                // across the swap — the flicker when leaving
-                                // an account with a photo (device, 2026-11-28).
-                                var swap = SwiftUI.Transaction()
-                                swap.disablesAnimations = true
-                                withTransaction(swap) {
-                                    if newPage == accounts.count {
-                                        onAddPage = true
-                                    } else {
-                                        onAddPage = false
-                                        selectedIndex = newPage
-                                    }
-                                    dragOffset = 0
-                                }
-                                isAnimating = false
-                            }
-                        } else {
-                            withAnimation(AccountCarouselMotion.settle(reduceMotion: reduceMotion)) {
-                                dragOffset = 0
-                            }
-                        }
-                    }
-                : nil
-            )
+            // A UIKit pan that starts only on a sideways movement: a vertical
+            // scroll that begins on the card never moves it, and a drag the
+            // system cancels springs back (UX audit, 2026-11-29).
+            .gesture(HorizontalPanGesture(isEnabled: pageCount > 1) { dx in
+                tapGuard.dragChanged()
+                guard !isAnimating else { return }
+                dragOffset = dx
+            } onEnded: { end in
+                tapGuard.dragEnded()
+                guard !isAnimating else { return }
+                finishDrag(end)
+            })
 
             pageControl
         }
@@ -154,6 +119,45 @@ struct AccountCarouselView: View {
         // «Новый счёт» card.
         .onChange(of: selectedIndex) { _, _ in onAddPage = false }
         .onChange(of: accounts.count) { _, _ in onAddPage = false }
+    }
+
+    /// The finger left the card (or the system took the drag away): slide
+    /// on to the neighbour, or spring back.
+    private func finishDrag(_ end: HorizontalPanGesture.End) {
+        let outcome = CardSwipeOutcome.resolve(
+            end, width: cardWidth,
+            distance: AccountCarouselMotion.commitDistance, fling: AccountCarouselMotion.commitFling
+        )
+        guard outcome != .stay else {
+            withAkifiMotion(.settle, reduceMotion: reduceMotion) { dragOffset = 0 }
+            return
+        }
+        isAnimating = true
+        // The tick lands as the card commits, not when the slide ends.
+        HapticManager.selection()
+        let goNext = outcome == .next
+        let newPage = goNext ? nextPage : prevPage
+        let target: CGFloat = goNext ? -pageStride : pageStride
+        withAnimation(AkifiMotion.commit.animation(reduceMotion: reduceMotion)) {
+            dragOffset = target
+        } completion: {
+            // Update both atomically, with no animation: the slots swap
+            // accounts here, and a card's cover ⇄ tint animation would
+            // otherwise play across the swap — the flicker when leaving an
+            // account with a photo (device, 2026-11-28).
+            var swap = SwiftUI.Transaction()
+            swap.disablesAnimations = true
+            withTransaction(swap) {
+                if newPage == accounts.count {
+                    onAddPage = true
+                } else {
+                    onAddPage = false
+                    selectedIndex = newPage
+                }
+                dragOffset = 0
+            }
+            isAnimating = false
+        }
     }
 
     // MARK: - Page control
@@ -170,7 +174,7 @@ struct AccountCarouselView: View {
                         Capsule()
                             .fill(index == currentPage ? Color(hex: accounts[index].color) : Color(.tertiaryLabel))
                             .frame(width: index == currentPage ? 20 : 6, height: 6)
-                            .animation(.easeInOut(duration: 0.2), value: selectedIndex)
+                            .akifiAnimation(.settle, value: selectedIndex)
                     }
                 }
                 .accessibilityElement()
@@ -208,7 +212,11 @@ struct AccountCarouselView: View {
         if page < accounts.count {
             cardView(for: page)
         } else {
-            AddAccountCard { onAddAccount?() }
+            // The glow runs only while this card is the one on screen or
+            // being dragged in. As the hidden neighbour of the first / last
+            // account it kept redrawing a blurred gradient every frame —
+            // Home scrolled at ~20 fps on «Семейный» (device, 2026-11-29).
+            AddAccountCard(onAdd: { onAddAccount?() }, glows: page == currentPage || dragOffset != 0)
         }
     }
 
@@ -220,7 +228,8 @@ struct AccountCarouselView: View {
             hiddenBalances: $hiddenBalances,
             onEditAccount: onEditAccount,
             onShareAccount: onShareAccount,
-            onSetPrimary: onSetPrimary
+            onSetPrimary: onSetPrimary,
+            tapGuard: tapGuard
         )
         // One view per ACCOUNT, not per slot: after a swipe the slot shows
         // another account as a fresh card (its cover already in memory),
@@ -255,12 +264,27 @@ enum AccountCarouselMotion {
         )
     }
 
-    static func commit(reduceMotion: Bool) -> Animation {
-        reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.38, dampingFraction: 0.82)
-    }
+    /// A drag past this share of the card's width goes on to the neighbour…
+    static let commitDistance: CGFloat = 0.2
+    /// …and so does a flick heading past this share.
+    static let commitFling: CGFloat = 0.4
+}
 
-    static func settle(reduceMotion: Bool) -> Animation {
-        reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.3, dampingFraction: 0.75)
+/// Where a sideways drag on Home's cards ends up — pure, unit-tested.
+/// Shared by the carousel and the deck (each with its own thresholds).
+enum CardSwipeOutcome: Equatable {
+    case next
+    case previous
+    case stay
+
+    /// `distance`: share of `width` the finger must travel; `fling`: share
+    /// the predicted end must pass. A drag the system cancelled stays.
+    static func resolve(_ end: HorizontalPanGesture.End, width: CGFloat, distance: CGFloat, fling: CGFloat) -> CardSwipeOutcome {
+        guard !end.cancelled, width > 0, end.translation.isFinite, end.velocity.isFinite else { return .stay }
+        let predicted = end.predictedTranslation
+        if end.translation < -width * distance || predicted < -width * fling { return .next }
+        if end.translation > width * distance || predicted > width * fling { return .previous }
+        return .stay
     }
 }
 
@@ -283,6 +307,7 @@ extension View {
 
 /// An account card on Home with its actions wired.
 struct HomeAccountCard: View {
+    @Environment(AppViewModel.self) private var appViewModel
     let account: Account
     let balance: Int64
     @Binding var hiddenBalances: Set<String>
@@ -291,6 +316,10 @@ struct HomeAccountCard: View {
     var onSetPrimary: ((Account) -> Void)?
     /// Behind the front card of the deck: only the top strip shows.
     var peeking = false
+    /// The carousel's / deck's swipes: the end of one is not a tap.
+    var tapGuard: CardSwipeTapGuard?
+
+    private var tapAllowed: Bool { tapGuard?.allowsTap() ?? true }
 
     var body: some View {
         AccountCardView(
@@ -298,13 +327,30 @@ struct HomeAccountCard: View {
             balance: balance,
             isBalanceHidden: hiddenBalances.contains(account.id),
             onToggleHidden: {
+                guard tapAllowed else { return }
                 HapticManager.light()
                 hiddenBalances = HiddenBalancesStore.toggle(account.id)
             },
-            onTogglePrimary: { onSetPrimary?(account) },
-            onShare: { onShareAccount?(account) },
-            onEdit: { onEditAccount?(account) },
-            peeking: peeking
+            onTogglePrimary: { if tapAllowed { onSetPrimary?(account) } },
+            onShare: { if tapAllowed { onShareAccount?(account) } },
+            onEdit: { if tapAllowed { onEditAccount?(account) } },
+            peeking: peeking,
+            availableToday: peeking ? nil : availableToday
+        )
+    }
+
+    /// «Доступно сегодня» for this account — Analytics' number, scoped to
+    /// the budgets that cover the account (`AccountAvailableToday`); nil
+    /// without one.
+    private var availableToday: Decimal? {
+        let store = appViewModel.dataStore
+        guard !store.budgets.isEmpty else { return nil }
+        let resolved = BudgetMetricsStore.shared.resolved(for: store)
+        return AccountAvailableToday.amount(
+            accountId: account.id,
+            budgets: store.budgets,
+            metrics: resolved.mapValues(\.metrics),
+            currencyContext: store.currencyContext
         )
     }
 }
@@ -361,14 +407,38 @@ struct AccountCardView: View {
     /// The same view throughout, so a card coming forward keeps its colour
     /// and the content fades in as it lands.
     var peeking = false
+    /// «Доступно сегодня» in the base currency (major units) — shown in the
+    /// empty middle of a card without a cover (Vladimir, UX audit
+    /// 2026-11-29); nil shows nothing (no budget covers the account).
+    var availableToday: Decimal?
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.redactionReasons) private var redactionReasons
 
     @ScaledMetric(relativeTo: .title3) private var iconTileSize: CGFloat = 40
     /// Floor for the content when the card is narrow; the card's height
     /// itself comes from `BankCardProportionLayout`.
     @ScaledMetric(relativeTo: .body) private var contentMinHeight: CGFloat = 158
 
+    /// Accessibility text sizes: the card drops the bank-card proportion
+    /// and grows with its content — the name wraps, the eye goes under the
+    /// balance (at AX3 the name read «C…» and the balance ran into the eye).
+    private var isAccessibilitySize: Bool { dynamicTypeSize.isAccessibilitySize }
+
+    /// The icon tile stops growing at accessibility sizes: at AX3 it took a
+    /// third of the card's width.
+    private var tileSize: CGFloat { isAccessibilitySize ? min(iconTileSize, 56) : iconTileSize }
+
     private var accountColor: Color { Color(hex: account.color) }
     private var fmt: CurrencyManager { appViewModel.currencyManager }
+
+    /// Whether «Доступно сегодня» shows: a number, no cover (a photo keeps
+    /// its card as it is), the balance not hidden with the eye, not a
+    /// privacy-redacted rendering, not a strip behind the deck's front card.
+    private var showsAvailableToday: Bool {
+        availableToday != nil && cover == nil && !isBalanceHidden && !peeking
+            && !redactionReasons.contains(.privacy)
+    }
 
     /// The account's cover photo once it is in memory; until then (and
     /// offline with nothing cached) the tinted card.
@@ -384,23 +454,30 @@ struct AccountCardView: View {
         let content = VStack(alignment: .leading, spacing: 12) {
             header
 
-            // Balance at the bottom edge, like a card in Wallet.
-            Spacer(minLength: 0)
+            // Balance at the bottom edge, like a card in Wallet; «Доступно
+            // сегодня» in the middle of the space between (accessibility
+            // sizes have no spare space — it is just the next line).
+            if !isAccessibilitySize { Spacer(minLength: 0) }
+            if showsAvailableToday {
+                availableTodayLine
+                if !isAccessibilitySize { Spacer(minLength: 0) }
+            }
 
             VStack(alignment: .leading, spacing: 2) {
                 balanceRow
                 monthFlowRow
             }
         }
-        .frame(minHeight: contentMinHeight, alignment: .topLeading)
+        .frame(minHeight: isAccessibilitySize ? nil : contentMinHeight, alignment: .topLeading)
         .opacity(peeking ? 0 : 1)
         .overlay(alignment: .topLeading) {
             if peeking { peekStrip }
         }
 
         // A bank card's proportions (Wallet): at least width ÷ 1.586 tall,
-        // taller only when Dynamic Type needs it.
-        BankCardProportionLayout(aspect: AccountCoverCrop.cardAspect) {
+        // taller only when Dynamic Type needs it; at accessibility sizes
+        // just as tall as its content.
+        BankCardProportionLayout(aspect: AccountCoverCrop.cardAspect, keepsProportion: !isAccessibilitySize) {
             if let cover {
                 // A cover replaces the tint: the photo under a scrim, light
                 // text, still content — no glass, no shadow (Vladimir, 1.6.0).
@@ -413,7 +490,7 @@ struct AccountCardView: View {
         }
         // Fades the photo in when it finishes loading (one card per account
         // — the carousel never reuses a card for another account).
-        .animation(.easeInOut(duration: 0.25), value: cover != nil)
+        .akifiAnimation(.fade, value: cover != nil)
         .task(id: account.coverPath) {
             await appViewModel.accountCovers.load(account.coverPath)
         }
@@ -442,39 +519,82 @@ struct AccountCardView: View {
         .accessibilityHidden(true)
     }
 
+    @ViewBuilder
     private var header: some View {
-        HStack(spacing: 12) {
-            Text(account.icon)
-                .font(.title3)
-                .frame(width: iconTileSize, height: iconTileSize)
-                .background(palette.iconTileFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text(account.name)
-                        .font(.headline)
-                        .foregroundStyle(palette.primary)
-                        .lineLimit(1)
-                    if account.isPrimary {
-                        Image(systemName: "star.fill")
-                            .font(.caption)
-                            .foregroundStyle(palette.mark)
-                            .accessibilityLabel(String(localized: "account.primary"))
-                    }
+        if isAccessibilitySize {
+            // Icon and «…» on one row, the name under them on up to two lines.
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 12) {
+                    iconTile
+                    Spacer(minLength: 0)
+                    actionsMenu
                 }
+                nameBlock
+            }
+        } else {
+            HStack(spacing: 12) {
+                iconTile
+                nameBlock
+                Spacer(minLength: 0)
+                actionsMenu
+            }
+        }
+    }
 
-                if isSharedAccount {
-                    Label(String(localized: "categories.shared"), systemImage: "person.2.fill")
+    private var iconTile: some View {
+        Text(account.icon)
+            .font(.title3)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .frame(width: tileSize, height: tileSize)
+            .background(palette.iconTileFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .accessibilityHidden(true)
+    }
+
+    private var nameBlock: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(account.name)
+                    .font(.headline)
+                    .foregroundStyle(palette.primary)
+                    .lineLimit(isAccessibilitySize ? 2 : 1)
+                    .fixedSize(horizontal: false, vertical: isAccessibilitySize)
+                if account.isPrimary {
+                    Image(systemName: "star.fill")
                         .font(.caption)
-                        .foregroundStyle(palette.secondary)
+                        .foregroundStyle(palette.mark)
+                        .accessibilityLabel(String(localized: "account.primary"))
                 }
             }
 
-            Spacer(minLength: 0)
-
-            actionsMenu
+            if isSharedAccount {
+                Label(String(localized: "categories.shared"), systemImage: "person.2.fill")
+                    .font(.caption)
+                    .foregroundStyle(palette.secondary)
+            }
         }
+    }
+
+    /// «Доступно сегодня 1 234 ₽» — secondary text; the amount in the
+    /// card's ink, red once nothing is left for today.
+    private var availableTodayLine: some View {
+        let value = availableToday ?? 0
+        let layout = isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+        return layout {
+            Text(String(localized: "home.card.availableToday"))
+                .foregroundStyle(palette.secondary)
+            Text(verbatim: fmt.formatAmount(value))
+                .fontWeight(.semibold)
+                .monospacedDigit()
+                .foregroundStyle(value > 0 ? palette.primary : palette.expense)
+                .privacySensitive()
+        }
+        .font(.subheadline)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .accessibilityElement(children: .combine)
     }
 
     private var actionsMenu: some View {
@@ -517,32 +637,49 @@ struct AccountCardView: View {
         .accessibilityLabel(String(localized: "account.actions"))
     }
 
+    @ViewBuilder
     private var balanceRow: some View {
-        HStack(spacing: 4) {
-            Text(verbatim: fmt.formatBalance(balance.displayAmount))
-                .font(.largeTitle.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(fmt.showsNegative(balance.displayAmount) ? palette.expense : palette.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .blur(radius: isBalanceHidden ? 10 : 0)
-                // A hidden balance stays hidden from VoiceOver too.
-                .accessibilityHidden(isBalanceHidden)
-
-            Button {
-                onToggleHidden?()
-            } label: {
-                Image(systemName: isBalanceHidden ? "eye.slash" : "eye")
-                    .font(.body)
-                    .foregroundStyle(palette.secondary)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+        if isAccessibilitySize {
+            // The balance gets the whole width; the eye goes under it.
+            VStack(alignment: .leading, spacing: 0) {
+                balanceText
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                eyeButton
+                    .padding(.leading, -12)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(isBalanceHidden ? String(localized: "account.showBalance") : String(localized: "account.hideBalance"))
-
-            Spacer(minLength: 0)
+        } else {
+            HStack(spacing: 4) {
+                balanceText
+                eyeButton
+                Spacer(minLength: 0)
+            }
         }
+    }
+
+    private var balanceText: some View {
+        Text(verbatim: fmt.formatBalance(balance.displayAmount))
+            .font(.largeTitle.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(fmt.showsNegative(balance.displayAmount) ? palette.expense : palette.primary)
+            .lineLimit(1)
+            .minimumScaleFactor(isAccessibilitySize ? 0.4 : 0.5)
+            .blur(radius: isBalanceHidden ? 10 : 0)
+            // A hidden balance stays hidden from VoiceOver too.
+            .accessibilityHidden(isBalanceHidden)
+    }
+
+    private var eyeButton: some View {
+        Button {
+            onToggleHidden?()
+        } label: {
+            Image(systemName: isBalanceHidden ? "eye.slash" : "eye")
+                .font(.body)
+                .foregroundStyle(palette.secondary)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isBalanceHidden ? String(localized: "account.showBalance") : String(localized: "account.hideBalance"))
     }
 
     /// This month's income and expense on the account — side by side, one
@@ -564,7 +701,7 @@ struct AccountCardView: View {
 
     private var incomeLabel: some View {
         flowLabel(
-            text: CurrencyManager.signed(fmt.formatAmount(monthlyIncome.displayAmount), prefix: "+"),
+            text: CurrencyManager.signed(fmt.formatTotal(monthlyIncome.displayAmount), prefix: "+"),
             systemImage: "arrow.up.right",
             color: palette.income,
             accessibilityTitle: String(localized: "summary.monthlyIncome")
@@ -573,7 +710,7 @@ struct AccountCardView: View {
 
     private var expenseLabel: some View {
         flowLabel(
-            text: CurrencyManager.signed(fmt.formatAmount(monthlyExpense.displayAmount), prefix: "-"),
+            text: CurrencyManager.signed(fmt.formatTotal(monthlyExpense.displayAmount), prefix: "-"),
             systemImage: "arrow.down.left",
             color: palette.expense,
             accessibilityTitle: String(localized: "summary.monthlyExpense")
@@ -587,7 +724,11 @@ struct AccountCardView: View {
         } icon: {
             Image(systemName: systemImage)
         }
-        .foregroundStyle(color)
+        // Inside a Form (the account form's preview) a Label showed only
+        // its icon: «↗ ↙» without the sums.
+        .labelStyle(.titleAndIcon)
+        // «0 ₽» carries no income / expense meaning: neutral, not green / red.
+        .foregroundStyle(AmountTone.color(for: text, meaning: color, neutral: palette.secondary))
         .lineLimit(1)
         .fixedSize()
         .accessibilityElement(children: .ignore)
@@ -625,12 +766,23 @@ struct BankCardProportionLayout: Layout {
     var aspect: CGFloat
     /// Ceiling for the proportional height on very wide containers.
     var maxProportionalHeight: CGFloat = 420
+    /// false (accessibility text sizes): exactly as tall as the content.
+    var keepsProportion = true
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let child = subviews.first else { return .zero }
         let width = proposal.width ?? child.sizeThatFits(.unspecified).width
         let natural = child.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
-        return CGSize(width: width, height: max(natural, Self.proportionalHeight(width: width, aspect: aspect, cap: maxProportionalHeight)))
+        return CGSize(width: width, height: Self.height(
+            natural: natural, width: width, aspect: aspect, cap: maxProportionalHeight, keepsProportion: keepsProportion
+        ))
+    }
+
+    /// The card's height: its content's, raised to the bank-card proportion
+    /// unless `keepsProportion` is off.
+    static func height(natural: CGFloat, width: CGFloat, aspect: CGFloat, cap: CGFloat, keepsProportion: Bool) -> CGFloat {
+        guard keepsProportion else { return natural }
+        return max(natural, proportionalHeight(width: width, aspect: aspect, cap: cap))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

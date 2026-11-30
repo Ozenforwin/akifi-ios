@@ -3,7 +3,8 @@ import SwiftUI
 enum SheetDestination: Identifiable {
     /// The full form, prefilled — quick entry's «Подробнее».
     case transactionForm(TransactionFormPrefill)
-    case transfer
+    /// The transfer form; quick entry's «Перевод» hands over what was typed.
+    case transfer(TransferFormPrefill?)
     case receipt
     /// «Дал в долг» / «Взял в долг» from the «+» menu.
     case debt(DebtAction)
@@ -58,8 +59,11 @@ struct ContentView: View {
             // `initialize()` returns as soon as the disk cache is on screen
             // (P3) — the network refresh continues behind the UI. Without a
             // cache (first launch) it waits for the network.
+            // No fixed minimum: with the cache on disk the UI is ready in
+            // milliseconds, and holding a 1.5 s splash on every cold start
+            // only made the app feel slow. The splash's logo fades in from
+            // nothing, so a fast start never flashes it.
             let initTask = Task { await appViewModel.initialize() }
-            try? await Task.sleep(for: .seconds(1.5))
             // The splash must never be held hostage by the network: if
             // init is still running after 12 s (offline cold start with an
             // expired token stacks SDK retries), show the UI — cached data
@@ -74,7 +78,7 @@ struct ContentView: View {
                     await appViewModel.loadAfterAuth()
                 }
             }
-            withAnimation(.easeOut(duration: 0.4)) {
+            withAnimation(.easeOut(duration: 0.3)) {
                 showSplash = false
             }
             // Once the background refresh has fresh subscriptions, reconcile
@@ -155,8 +159,9 @@ struct MainTabView: View {
     @State private var activeSheet: SheetDestination?
     /// The quick-entry sheet, its undo toast and the «Подробнее» hand-over.
     @State private var quickEntry = QuickEntryCoordinator()
-    @State private var unlockedAchievement: Achievement?
-    @State private var pendingStreakMilestone: StreakTracker.MilestoneInfo?
+    /// Achievements, reached goals and streak milestones — queued, one
+    /// overlay at a time.
+    private var achievementCenter: AchievementCenter { .shared }
     @State private var spotlightManager = SpotlightManager()
     @State private var pendingInvite: PendingInvite?
     /// Top edge of the tab bar in global coordinates, per tab — the «+»
@@ -171,6 +176,11 @@ struct MainTabView: View {
     /// «Знакомство с Akifi» — the invitation in place of a tour that
     /// starts by itself.
     @State private var showTourIntro = false
+    /// A Beta screen (Journal, Savings) opened by a push or the assistant.
+    @State private var openScreen: AppScreen?
+    /// «Пересчёт цен» from Control Center or a Home-screen quick action
+    /// (`PriceScanInbox`).
+    @State private var showPriceScan = false
 
     private struct PendingInvite: Identifiable {
         let code: String
@@ -224,33 +234,30 @@ struct MainTabView: View {
             }
             .ignoresSafeArea(edges: .bottom)
 
-            // Achievement overlay
-            if let achievement = unlockedAchievement {
-                LevelUpView(
-                    achievementName: achievement.localizedName,
-                    points: achievement.points,
-                    icon: achievement.icon,
-                    tier: achievement.tier.rawValue
-                ) {
-                    unlockedAchievement = nil
+            // Celebration overlay — achievements, a reached goal, a streak
+            // milestone — one at a time, the next after this one closes.
+            if let celebration = achievementCenter.current {
+                CelebrationOverlay(celebration: celebration) {
+                    achievementCenter.dismissCurrent()
                 }
-                .transition(.opacity)
-            }
-
-            // Streak milestone overlay
-            if let milestone = pendingStreakMilestone {
-                StreakMilestoneView(info: milestone) {
-                    pendingStreakMilestone = nil
-                }
+                .id(celebration.id)
                 .transition(.opacity)
                 .zIndex(4)
             }
 
-            // Top banners (non-modal, below overlays): offline state, data
-            // problems (Y7) and the subscription auto-match undo. Small glass
-            // capsules, stacked, never overlapping.
-            topBanners
-                .zIndex(2)
+            // Banners (non-modal, below overlays): offline state, data
+            // problems (Y7), the subscription auto-match undo and the quick
+            // entry toast. Small glass capsules, stacked, never overlapping —
+            // just above the «+», so they never cover a title or a toolbar
+            // (UX audit, 2026-11-29: «Не всё обновилось…» lay over «Главная»).
+            // The keyboard's safe area stays: with it up they ride above it.
+            GeometryReader { root in
+                banners
+                    .padding(.bottom, bannerBottomInset(rootFrame: root.frame(in: .global)))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            }
+            .ignoresSafeArea(.container, edges: .bottom)
+            .zIndex(2)
 
             if showTourIntro {
                 tourIntro
@@ -346,14 +353,27 @@ struct MainTabView: View {
                     startSpotlight(after: .seconds(1.0))
                     // Streak milestone check (piggy-backs on transaction change).
                     checkStreakMilestone()
+                    // An operation can earn an achievement — check now, not
+                    // at the next cold launch.
+                    achievementCenter.requestCheck(dataStore: appViewModel.dataStore)
                 }
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .pushNotificationTapped)) { notification in
-            if let tabName = notification.userInfo?["tab"] as? String,
-               let tab = AppTab(pushTarget: tabName) {
+        // A tapped notification: its tab, or a Beta screen over the current
+        // one (the weekly digest → Journal, a goal milestone → Savings).
+        // `initial: true` takes a tap that cold-started the app.
+        .onChange(of: PushRouteInbox.shared.pending, initial: true) { _, _ in
+            switch PushRouteInbox.shared.take() {
+            case .tab(let tab):
                 withAnimation { selectedTab = tab }
+            case .screen(let screen):
+                openScreen = screen
+            case nil:
+                break
             }
+        }
+        .sheet(item: $openScreen) { screen in
+            AppScreenSheet(screen: screen)
         }
         .sheet(item: $activeSheet) { sheet in
             Group {
@@ -366,8 +386,8 @@ struct MainTabView: View {
                     ) {
                         await appViewModel.dataStore.loadAll()
                     }
-                case .transfer:
-                    TransferFormView(accounts: appViewModel.dataStore.accounts) {
+                case .transfer(let prefill):
+                    TransferFormView(accounts: appViewModel.dataStore.accounts, prefill: prefill) {
                         await appViewModel.dataStore.loadAll()
                     }
                 case .receipt:
@@ -385,8 +405,8 @@ struct MainTabView: View {
         .sheet(item: $quickEntry.presented, onDismiss: {
             if let prefill = quickEntry.takePendingDetails() {
                 activeSheet = .transactionForm(prefill)
-            } else if quickEntry.takePendingTransfer() {
-                activeSheet = .transfer
+            } else if let transfer = quickEntry.takePendingTransfer() {
+                activeSheet = .transfer(transfer)
             } else {
                 presentInboxRequestIfAny()
             }
@@ -406,7 +426,7 @@ struct MainTabView: View {
         .onChange(of: activeSheet == nil && pendingInvite == nil) { _, free in
             if free { presentInboxRequestIfAny() }
         }
-        .task { await checkNewAchievements() }
+        .task { achievementCenter.requestCheck(dataStore: appViewModel.dataStore) }
         // URLs arrive in ContentView (`AppViewModel.open`); widget taps and
         // invites wait in `pendingDeepLink` — also when they came in on the
         // login screen (`initial: true` consumes them on first appearance).
@@ -426,6 +446,9 @@ struct MainTabView: View {
                 pendingInvite = PendingInvite(code: code, kind: .account)
             case .budgetInvite(let code):
                 pendingInvite = PendingInvite(code: code, kind: .budget)
+            case .screen(let screen):
+                openScreen = screen
+                AnalyticsService.logEvent("widget_tap", params: ["target": screen.screenName.lowercased()])
             case .authCallback:
                 break  // handled by AuthManager
             }
@@ -435,6 +458,30 @@ struct MainTabView: View {
         .sheet(item: $pendingInvite) { invite in
             AcceptInviteView(initialCode: invite.code, kind: invite.kind)
         }
+        // «Пересчёт цен» (Control Center, a quick action): over the tabs
+        // once nothing else is up — a form being filled is never closed.
+        .onChange(of: PriceScanInbox.shared.pending, initial: true) { _, _ in
+            presentPriceScanIfAny()
+        }
+        .onChange(of: isPriceScanBlocked) { _, blocked in
+            if !blocked { presentPriceScanIfAny() }
+        }
+        .fullScreenCover(isPresented: $showPriceScan, onDismiss: {
+            presentInboxRequestIfAny()
+        }) {
+            PriceScanView()
+        }
+    }
+
+    /// Another sheet is up: the price camera waits for it to close.
+    private var isPriceScanBlocked: Bool {
+        activeSheet != nil || pendingInvite != nil || openScreen != nil || quickEntry.presented != nil
+    }
+
+    private func presentPriceScanIfAny() {
+        guard !isPriceScanBlocked, !showPriceScan, PriceScanInbox.shared.consume() else { return }
+        showPriceScan = true
+        AnalyticsService.logEvent("price_scan_opened", params: ["source": "link"])
     }
 
     // MARK: - Tabs
@@ -480,69 +527,77 @@ struct MainTabView: View {
         )
     }
 
-    // MARK: - Top banners
+    // MARK: - Banners
+
+    /// Bottom of the banner stack: just above the «+» (above where it
+    /// would be on the Assistant tab — over the composer), or a little
+    /// above the keyboard while one is up.
+    private func bannerBottomInset(rootFrame: CGRect) -> CGFloat {
+        AkifiChrome.bannerBottomInset(
+            buttonBottomInset: isKeyboardVisible ? nil : addButtonBottomInset(rootFrame: rootFrame),
+            buttonSize: FABView.mainButtonSize
+        )
+    }
 
     @ViewBuilder
-    private var topBanners: some View {
+    private var banners: some View {
         let isOffline = !NetworkMonitor.shared.isConnected
         let dataIssue = appViewModel.dataStore.issue
         let match = appViewModel.dataStore.pendingAutoMatch
-        let saved = quickEntry.toast
-        if isOffline || dataIssue != nil || match != nil || saved != nil {
-            VStack(spacing: 8) {
-                if let saved {
-                    QuickEntrySavedToast(
-                        saved: saved,
-                        onUndo: {
-                            let dataStore = appViewModel.dataStore
-                            Task { await quickEntry.undo(saved, dataStore: dataStore) }
-                        },
-                        onDismiss: { quickEntry.dismissToast(id: saved.id) }
-                    )
-                    .id(saved.id)
-                }
-                if isOffline {
-                    OfflineBanner(pendingCount: appViewModel.dataStore.offlineQueue.pendingCount)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                }
-                if let dataIssue {
-                    DataIssueBanner(
-                        issue: dataIssue,
-                        onRetry: {
-                            let dataStore = appViewModel.dataStore
-                            switch dataIssue.kind {
-                            case .load: return { Task { await dataStore.loadAll() } }
-                            case .unsynced: return { Task { await dataStore.retryUnsyncedOperations() } }
-                            case .mutation: return nil
-                            }
-                        }(),
-                        onDismiss: { appViewModel.dataStore.dismissIssue() }
-                    )
-                    .id(dataIssue.id)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                }
-                if let match {
-                    SubscriptionMatchBanner(
-                        match: match,
-                        onUndo: {
-                            Task { await appViewModel.dataStore.undoAutoMatch() }
-                        },
-                        onDismiss: {
-                            appViewModel.dataStore.clearPendingAutoMatch(id: match.id)
-                        }
-                    )
-                    .id(match.id)
-                }
-                Spacer()
+        // «Записано / Удалено · Отменить» — every save and swipe-delete
+        // (nil while a sheet that shows it itself is in front).
+        let saved = UndoToastCenter.shared.toast(for: nil)
+        // Always there (empty: no size), so the first banner's arrival
+        // animates too — the animations sit on a view that stays.
+        VStack(spacing: 8) {
+            if isOffline {
+                OfflineBanner(pendingCount: appViewModel.dataStore.offlineQueue.pendingCount)
+                    .akifiTransition(from: .bottom)
             }
-            // Below the navigation bar's control row: a banner must never
-            // cover the toolbar buttons (profile, currency, filters).
-            .padding(.top, AkifiChrome.bannerTopInset)
-            .animation(.easeInOut(duration: 0.25), value: match)
-            .animation(.easeInOut(duration: 0.25), value: saved)
-            .animation(.easeInOut(duration: 0.25), value: dataIssue)
-            .animation(.easeInOut, value: isOffline)
+            if let dataIssue {
+                DataIssueBanner(
+                    issue: dataIssue,
+                    onRetry: {
+                        let dataStore = appViewModel.dataStore
+                        switch dataIssue.kind {
+                        case .load: return { Task { await dataStore.loadAll() } }
+                        case .unsynced: return { Task { await dataStore.retryUnsyncedOperations() } }
+                        case .mutation: return nil
+                        }
+                    }(),
+                    onDismiss: { appViewModel.dataStore.dismissIssue() }
+                )
+                .id(dataIssue.id)
+                .akifiTransition(from: .bottom)
+            }
+            if let match {
+                SubscriptionMatchBanner(
+                    match: match,
+                    onUndo: {
+                        Task { await appViewModel.dataStore.undoAutoMatch() }
+                    },
+                    onDismiss: {
+                        appViewModel.dataStore.clearPendingAutoMatch(id: match.id)
+                    }
+                )
+                .id(match.id)
+                .akifiTransition(from: .bottom)
+            }
+            // The undo toast lowest, next to the «+» it came from.
+            // Wrapped, so the slide is the stack's (from below), not the
+            // toast's own.
+            if let saved {
+                VStack {
+                    UndoToastView(toast: saved) { UndoToastCenter.shared.undo(saved.id) }
+                }
+                .id(saved.id)
+                .akifiTransition(from: .bottom)
+            }
         }
+        .akifiAnimation(.reveal, value: match)
+        .akifiAnimation(.reveal, value: saved)
+        .akifiAnimation(.reveal, value: dataIssue)
+        .akifiAnimation(.reveal, value: isOffline)
     }
 
     // MARK: - Actions
@@ -557,6 +612,16 @@ struct MainTabView: View {
     private func startSpotlight(after delay: Duration) {
         Task { @MainActor in
             try? await Task.sleep(for: delay)
+            // The invitation dims the screen: it waits until the «Записано ·
+            // Отменить» toast of the first entry (and any sheet) is gone —
+            // it used to cover the undo a second after the save.
+            while !TourIntroTiming.canPresent(
+                toastVisible: UndoToastCenter.shared.current != nil,
+                sheetPresented: quickEntry.presented != nil || activeSheet != nil
+            ) {
+                try? await Task.sleep(for: .milliseconds(400))
+                if Task.isCancelled { return }
+            }
             guard selectedTab != .assistant else {
                 spotlightStartPending = true
                 return
@@ -607,8 +672,8 @@ struct MainTabView: View {
         switch route {
         case .quickEntry(let mode, let categoryId, let accountId):
             presentQuickEntry(QuickEntryRequest(mode: mode, source: .addButton, categoryId: categoryId, accountId: accountId))
-        case .transfer:
-            activeSheet = .transfer
+        case .transfer(let fromAccountId):
+            activeSheet = .transfer(TransferFormPrefill(fromAccountId: fromAccountId))
         case .receipt:
             activeSheet = .receipt
         case .debt(let debtAction):
@@ -623,7 +688,7 @@ struct MainTabView: View {
     /// Takes the waiting `QuickEntryInbox` request (Siri, a link, a Home
     /// screen quick action, Control Center) unless another sheet is up.
     private func presentInboxRequestIfAny() {
-        let otherSheet = activeSheet != nil || pendingInvite != nil
+        let otherSheet = activeSheet != nil || pendingInvite != nil || showPriceScan
         guard let request = quickEntry.takeInboxRequest(from: QuickEntryInbox.shared, otherSheetPresented: otherSheet) else { return }
         presentQuickEntry(request)
     }
@@ -632,12 +697,12 @@ struct MainTabView: View {
         switch AssistantRoute(target) {
         case .selectTab(let tab):
             selectedTab = tab
+        case .openScreen(let screen):
+            openScreen = screen
         case .addExpense:
             presentQuickEntry(QuickEntryRequest(mode: .expense, source: .assistant))
         case .addIncome:
             presentQuickEntry(QuickEntryRequest(mode: .income, source: .assistant))
-        case .none:
-            break
         }
     }
 
@@ -645,9 +710,7 @@ struct MainTabView: View {
         let streak = StreakTracker.currentStreak(from: appViewModel.dataStore.transactions)
         guard streak > 0 else { return }
         if let milestone = StreakTracker.detectNewMilestone(currentStreak: streak) {
-            withAnimation {
-                pendingStreakMilestone = StreakTracker.info(for: milestone)
-            }
+            achievementCenter.enqueue(.streak(days: milestone))
             AnalyticsService.logEvent(
                 "streak_milestone_reached",
                 params: ["days": milestone]
@@ -655,23 +718,6 @@ struct MainTabView: View {
         }
     }
 
-    private func checkNewAchievements() async {
-        let repo = AchievementRepository()
-        do {
-            let userAchievements = try await repo.fetchUserAchievements()
-            if let unnotified = userAchievements.first(where: { !$0.notified && $0.unlockedAt != nil }) {
-                let allAchievements = try await repo.fetchAll()
-                if let achievement = allAchievements.first(where: { $0.id == unnotified.achievementId }) {
-                    try await repo.markNotified(id: unnotified.id)
-                    withAnimation {
-                        unlockedAchievement = achievement
-                    }
-                }
-            }
-        } catch {
-            // Silent — achievements are non-critical
-        }
-    }
 }
 
 /// `task(id:)` key of the spotlight anchor check.

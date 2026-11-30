@@ -61,7 +61,13 @@ enum AccountDeckLayout {
         max(0, min(count - 1, maxBehind))
     }
 
-    static func slot(index: Int, selected: Int, count: Int, fanned: Bool) -> Slot {
+    /// `peek` / `fannedPeek`: the strips' heights — the defaults, or taller
+    /// with Dynamic Type (the strip's one line must fit; at AX3 «Savi…»
+    /// was cut in half).
+    static func slot(
+        index: Int, selected: Int, count: Int, fanned: Bool,
+        peek: CGFloat = AccountDeckLayout.peek, fannedPeek: CGFloat = AccountDeckLayout.fannedPeek
+    ) -> Slot {
         let d = depth(of: index, selected: selected, count: count)
         let z = Double(count - d)
         if fanned {
@@ -107,7 +113,13 @@ struct AccountDeckView: View {
     static let startsFanned = false
     #endif
     @State private var dragX: CGFloat = 0
+    /// A swipe's touch-up must not press the eye under the finger, nor
+    /// bring a card behind forward.
+    @State private var tapGuard = CardSwipeTapGuard()
     @State private var cardWidth: CGFloat = 0
+    /// The strips grow with Dynamic Type so their line of text fits.
+    @ScaledMetric(relativeTo: .subheadline) private var peek: CGFloat = AccountDeckLayout.peek
+    @ScaledMetric(relativeTo: .subheadline) private var fannedPeek: CGFloat = AccountDeckLayout.fannedPeek
     /// The glass «Новый счёт» card is in front (`selectedIndex` keeps the
     /// last account meanwhile).
     @State private var onAddCard = AddAccountCard.harnessStartsHere
@@ -132,7 +144,8 @@ struct AccountDeckView: View {
                             onEditAccount: onEditAccount,
                             onShareAccount: onShareAccount,
                             onSetPrimary: onSetPrimary,
-                            peeking: peeking
+                            peeking: peeking,
+                            tapGuard: tapGuard
                         )
                     }
                 }
@@ -155,7 +168,7 @@ struct AccountDeckView: View {
     }
 
     private func slot(_ index: Int) -> AccountDeckLayout.Slot {
-        AccountDeckLayout.slot(index: index, selected: front, count: total, fanned: isFanned)
+        AccountDeckLayout.slot(index: index, selected: front, count: total, fanned: isFanned, peek: peek, fannedPeek: fannedPeek)
     }
 
     /// Item `index` of the deck (`count` = the «Новый счёт» card).
@@ -183,16 +196,26 @@ struct AccountDeckView: View {
         .rotationEffect(.degrees(isFront && !reduceMotion ? Double(dragX / max(cardWidth, 1)) * 6 : 0), anchor: .bottom)
         .opacity(slot.isVisible ? 1 : 0)
         .zIndex(slot.zIndex)
-        .gesture(isFront && total > 1 && !isFanned ? swipe : nil)
+        // Sideways only — a UIKit pan that never starts on a vertical
+        // movement (the scroll view keeps it), and a drag the system
+        // cancels springs back (UX audit, 2026-11-29).
+        .gesture(HorizontalPanGesture(isEnabled: isFront && total > 1 && !isFanned) { dx in
+            tapGuard.dragChanged()
+            dragX = dx
+        } onEnded: { end in
+            tapGuard.dragEnded()
+            finishSwipe(end)
+        })
     }
 
     /// The visible strip of a card behind: one tap brings it forward.
     private func bringForwardButton(title: String, index: Int) -> some View {
         Button {
+            guard tapGuard.allowsTap() else { return }
             bringForward(index)
         } label: {
             Color.clear
-                .frame(height: isFanned ? AccountDeckLayout.fannedPeek : AccountDeckLayout.peek)
+                .frame(height: isFanned ? fannedPeek : peek)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -200,34 +223,25 @@ struct AccountDeckView: View {
         .accessibilityHint(String(localized: "home.deck.bringForward.hint"))
     }
 
-    private var swipe: some Gesture {
-        DragGesture(minimumDistance: 15)
-            .onChanged { value in
-                // Sideways only; a vertical drag belongs to the scroll view.
-                guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                dragX = value.translation.width
-            }
-            .onEnded { value in
-                let threshold = max(cardWidth, 1) * 0.25
-                let predicted = value.predictedEndTranslation.width
-                let goNext = value.translation.width < -threshold || predicted < -max(cardWidth, 1) * 0.5
-                let goPrev = value.translation.width > threshold || predicted > max(cardWidth, 1) * 0.5
-                withAnimation(motion) {
-                    dragX = 0
-                    if goNext {
-                        show((front + 1) % total)
-                    } else if goPrev {
-                        show((front - 1 + total) % total)
-                    }
-                }
-                if goNext || goPrev { HapticManager.selection() }
-            }
+    /// The front card was let go (or the system took the drag away): it
+    /// goes to the back, or springs back into place.
+    private func finishSwipe(_ end: HorizontalPanGesture.End) {
+        let outcome = CardSwipeOutcome.resolve(end, width: max(cardWidth, 1), distance: 0.25, fling: 0.5)
+        guard outcome != .stay else {
+            withAkifiMotion(.settle, reduceMotion: reduceMotion) { dragX = 0 }
+            return
+        }
+        HapticManager.selection()
+        withAkifiMotion(.commit, reduceMotion: reduceMotion) {
+            dragX = 0
+            show(outcome == .next ? (front + 1) % total : (front - 1 + total) % total)
+        }
     }
 
     private func bringForward(_ index: Int) {
         guard index != front || isFanned else { return }
         HapticManager.selection()
-        withAnimation(motion) {
+        withAkifiMotion(.commit, reduceMotion: reduceMotion) {
             show(index)
             isFanned = false
         }
@@ -243,10 +257,6 @@ struct AccountDeckView: View {
         }
     }
 
-    private var motion: Animation {
-        reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.8)
-    }
-
     // MARK: Controls
 
     /// «Все счета» fans the stack out (and back); «+» adds an account.
@@ -255,7 +265,7 @@ struct AccountDeckView: View {
             if total > 1 {
                 Button {
                     HapticManager.light()
-                    withAnimation(motion) { isFanned.toggle() }
+                    withAkifiMotion(.reveal, reduceMotion: reduceMotion) { isFanned.toggle() }
                 } label: {
                     Label(
                         String(localized: String.LocalizationValue(isFanned ? "home.deck.collapse" : "home.deck.all")),
@@ -274,7 +284,7 @@ struct AccountDeckView: View {
                 .accessibilityAdjustableAction { direction in
                     // VoiceOver: swipe up / down moves through the accounts,
                     // like the carousel's page dots.
-                    withAnimation(motion) {
+                    withAkifiMotion(.commit, reduceMotion: reduceMotion) {
                         switch direction {
                         case .increment: show((front + 1) % total)
                         case .decrement: show((front - 1 + total) % total)

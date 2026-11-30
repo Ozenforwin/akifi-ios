@@ -143,6 +143,24 @@ final class DataStore {
     @ObservationIgnored private(set) var monthlyAggregates: [String: MonthlyAggregate] = [:]
     @ObservationIgnored private(set) var monthlyAggregatesByAccount: [String: [String: MonthlyAggregate]] = [:]
 
+    /// Settings → «Итоги». Transfer legs and loans enter the totals (the
+    /// monthly aggregates above and every `totalsRole(of:)` reader) only
+    /// when these say so; changing them rebuilds the caches. Balances and
+    /// budgets never read them.
+    var totalsRules: TotalsRules = .load() {
+        didSet {
+            guard oldValue.transfersCount != totalsRules.transfersCount
+                || oldValue.debtsCount != totalsRules.debtsCount else { return }
+            rebuildCaches()
+            writeWidgetSnapshot()
+        }
+    }
+    /// «Долги» account ids and `transfer_group_id` → legs, as of the last
+    /// `rebuildCaches()` — `totalsRole(of:)` reads them per row. The legs
+    /// are only collected while a rule counts transfer legs.
+    @ObservationIgnored private(set) var debtAccountIds: Set<String> = []
+    @ObservationIgnored private var totalsTransferLegs: [String: [TransactionIndex.Leg]] = [:]
+
     /// Monotonic counter bumped at the end of every `rebuildCaches()` and on
     /// `currencyContextDidChange()`. Downstream `@Observable` view-states
     /// (e.g. `AnalyticsTabState`) compare this token in their cache key —
@@ -1722,6 +1740,14 @@ final class DataStore {
         var incomeByAccount: [String: Int64] = [:]
         var expenseByAccount: [String: Int64] = [:]
 
+        // Settings → «Итоги»: which transfer legs / loans the monthly totals
+        // count. The legs are looked up only when a rule needs them.
+        let rules = totalsRules
+        let debtIds = Set(allAccounts.lazy.filter(\.isDebtAccount).map(\.id))
+        let legs = rules.countsTransferLegs ? Self.transferLegs(of: transactions) : [:]
+        debtAccountIds = debtIds
+        totalsTransferLegs = legs
+
         // Monthly aggregate buckets — populated in the same pass so we don't
         // walk `transactions` twice. Excludes transfers (see contract on
         // `MonthlyAggregate`).
@@ -1755,20 +1781,34 @@ final class DataStore {
                 }
             }
 
-            // Monthly buckets — net cashflow only. Skip both the dedicated
-            // transfer type and any row that's a leg of a multi-row transfer
-            // (`transferGroupId != nil`).
-            guard tx.type != .transfer, tx.transferGroupId == nil else { continue }
+            // Monthly buckets — income and expense. Transfer legs (the
+            // dedicated type and any leg of a multi-row transfer) only when
+            // Settings → «Итоги» counts them: for the account alone, and for
+            // all accounts together when the other side is a loan.
             let monthKey = String(tx.date.prefix(7))  // yyyy-MM (UTC-consistent with tx.date)
-            switch tx.type {
-            case .income:
-                monthlyGlobal[monthKey, default: (0, 0)].income += amountInBase
-                monthlyByAccount[accountId, default: [:]][monthKey, default: (0, 0)].income += amountInBase
-            case .expense:
-                monthlyGlobal[monthKey, default: (0, 0)].expense += amountInBase
-                monthlyByAccount[accountId, default: [:]][monthKey, default: (0, 0)].expense += amountInBase
-            case .transfer:
-                break  // unreachable — guarded above
+            let allRole: TotalsRole?
+            let ownRole: TotalsRole?
+            if !tx.isTransfer {
+                allRole = tx.type == .income ? .income : .expense
+                ownRole = allRole
+            } else if rules.countsTransferLegs {
+                let partner = Self.partnerAccountId(of: tx, legs: legs)
+                allRole = rules.role(of: tx, scopeAccountId: nil, partnerAccountId: partner, isDebtAccount: debtIds.contains)
+                ownRole = rules.role(of: tx, scopeAccountId: accountId, partnerAccountId: partner, isDebtAccount: debtIds.contains)
+            } else {
+                continue
+            }
+            // A legacy one-row transfer carries its direction in the sign.
+            let counted = tx.isTransfer ? abs(amountInBase) : amountInBase
+            switch allRole?.direction {
+            case .income: monthlyGlobal[monthKey, default: (0, 0)].income += counted
+            case .expense: monthlyGlobal[monthKey, default: (0, 0)].expense += counted
+            case nil: break
+            }
+            switch ownRole?.direction {
+            case .income: monthlyByAccount[accountId, default: [:]][monthKey, default: (0, 0)].income += counted
+            case .expense: monthlyByAccount[accountId, default: [:]][monthKey, default: (0, 0)].expense += counted
+            case nil: break
             }
         }
 
@@ -1836,6 +1876,38 @@ final class DataStore {
 }
 
 extension DataStore {
+    /// How `tx` counts in the income / expense totals of `scopeAccountId`
+    /// (nil: all money accounts together) under Settings → «Итоги»; nil
+    /// when it doesn't. Every total outside the cached aggregates — Home's
+    /// tiles, Analytics, «Обзор», the widgets — asks this.
+    func totalsRole(of tx: Transaction, scopeAccountId: String?) -> TotalsRole? {
+        let rules = totalsRules
+        guard tx.isTransfer, rules.countsTransferLegs else {
+            return rules.role(of: tx, scopeAccountId: scopeAccountId, partnerAccountId: nil, isDebtAccount: { _ in false })
+        }
+        let ids = debtAccountIds
+        return rules.role(
+            of: tx,
+            scopeAccountId: scopeAccountId,
+            partnerAccountId: Self.partnerAccountId(of: tx, legs: totalsTransferLegs),
+            isDebtAccount: { ids.contains($0) }
+        )
+    }
+
+    nonisolated static func transferLegs(of transactions: [Transaction]) -> [String: [TransactionIndex.Leg]] {
+        var legs: [String: [TransactionIndex.Leg]] = [:]
+        for tx in transactions {
+            guard let group = tx.transferGroupId else { continue }
+            legs[group, default: []].append(TransactionIndex.Leg(id: tx.id, accountId: tx.accountId))
+        }
+        return legs
+    }
+
+    nonisolated static func partnerAccountId(of tx: Transaction, legs: [String: [TransactionIndex.Leg]]) -> String? {
+        guard let group = tx.transferGroupId else { return nil }
+        return legs[group]?.first { $0.id != tx.id }?.accountId
+    }
+
     /// Returns the last `months` monthly aggregates, sorted chronologically
     /// (oldest first). When `accountId` is supplied, the values are scoped
     /// to that account; otherwise the global aggregates are used.

@@ -105,6 +105,14 @@ struct SharedSnapshot: Codable, Sendable, Equatable {
     /// of the large widget.
     var recentEntryDays: [String]? = nil
 
+    // MARK: Daily norm (Settings → «Виджеты», 2026-11-29) — optional.
+    /// How `dailyLimit` was made (`DailyNorm` in the app), so a later day —
+    /// a new month included — recomputes it without the app instead of
+    /// keeping a stale 0. nil in older payloads (the Y11 re-spread applies).
+    var dailyNorm: DailyNormInfo? = nil
+    /// «Скрывать суммы на экране блокировки». nil (older payloads) = on.
+    var hidesLockScreenAmounts: Bool? = nil
+
     /// One money account as the «Счёт» widget shows it. Every amount is in
     /// THIS account's own currency (ADR-001: `amount_native`), minor units
     /// ×100 like the rest of the app — never converted.
@@ -233,16 +241,26 @@ extension SharedSnapshot {
         let today = Self.dayKey(for: date, calendar: calendar)
         guard today != effectiveDayKey else { return self }
 
-        var limit = dailyLimit
-        if let leftover = dailyLimitLeftover, let endKey = dailyLimitPeriodEnd,
-           let end = Self.date(fromDayKey: endKey, calendar: calendar) {
-            let days = (calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: end).day ?? -1) + 1
-            if days > 0 { limit = max(0, leftover / Int64(days)) }
-        }
-
         // A copy, so fields added later survive the rollover by default.
         var copy = self
-        copy.dailyLimit = limit
+        if let norm = dailyNorm {
+            let rolled = Self.roll(norm, limit: dailyLimit, leftover: dailyLimitLeftover, to: date, calendar: calendar)
+            copy.dailyNorm = rolled.info
+            copy.dailyLimit = rolled.limit
+            copy.dailyLimitLeftover = rolled.leftover
+            copy.dailyLimitPeriodEnd = rolled.info.periodEnd ?? dailyLimitPeriodEnd
+        } else {
+            // A payload from before the daily norm (Y11): re-spread within
+            // the budget window; past its end the stored limit stays until
+            // the app writes a snapshot with `dailyNorm`.
+            var limit = dailyLimit
+            if let leftover = dailyLimitLeftover, let endKey = dailyLimitPeriodEnd,
+               let end = Self.date(fromDayKey: endKey, calendar: calendar) {
+                let days = (calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: end).day ?? -1) + 1
+                if days > 0 { limit = max(0, leftover / Int64(days)) }
+            }
+            copy.dailyLimit = limit
+        }
         copy.dailySpentToday = 0
         copy.todayIncome = 0
         copy.todayExpense = 0
@@ -262,9 +280,135 @@ extension SharedSnapshot {
         return copy
     }
 
-    private static func date(fromDayKey key: String, calendar: Calendar) -> Date? {
+    static func date(fromDayKey key: String, calendar: Calendar) -> Date? {
         let parts = key.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
+
+    /// The daily norm on a later day than it was computed for.
+    /// · «обычно в день» stays the same number;
+    /// · a budget / monthly amount in the same period re-spreads what was
+    ///   left over the days left (today included); exhausted stays so;
+    /// · in a NEW period (Nov 30 → Dec 1) the full-period limit is spread
+    ///   over the new period's days, and «исчерпан» is over;
+    /// · a one-off period that ended has no next one: not set.
+    static func roll(
+        _ info: DailyNormInfo, limit: Int64?, leftover: Int64?, to date: Date, calendar: Calendar
+    ) -> (info: DailyNormInfo, limit: Int64?, leftover: Int64?) {
+        switch info.basis {
+        case .notSet:
+            return (info, nil, nil)
+        case .average:
+            return (info, info.average, nil)
+        case .budget, .custom:
+            break
+        }
+        let today = calendar.startOfDay(for: date)
+        guard let endKey = info.periodEnd, let end = Self.date(fromDayKey: endKey, calendar: calendar) else {
+            return (info, limit, leftover)
+        }
+        if today <= end {
+            if info.exhausted { return (info, 0, 0) }
+            guard let leftover else { return (info, limit, nil) }
+            let days = (calendar.dateComponents([.day], from: today, to: end).day ?? 0) + 1
+            return (info, max(0, leftover / Int64(max(days, 1))), leftover)
+        }
+        var next = info
+        guard let periodLimit = info.periodLimit,
+              let period = nextPeriod(after: end, containing: today, stepMonths: info.stepMonths, stepDays: info.stepDays, calendar: calendar)
+        else {
+            next.basis = .notSet
+            next.exhausted = false
+            next.overspend = 0
+            return (next, nil, nil)
+        }
+        let days = (calendar.dateComponents([.day], from: period.start, to: period.end).day ?? 0) + 1
+        next.exhausted = false
+        next.overspend = 0
+        next.periodStart = dayKey(for: period.start, calendar: calendar)
+        next.periodEnd = dayKey(for: period.end, calendar: calendar)
+        // Nothing is known about the new period's spending: the full limit
+        // over its days, the same on each of them until the app writes.
+        return (next, max(0, periodLimit / Int64(max(days, 1))), nil)
+    }
+
+    /// The period after `end` (steps of `stepMonths` or `stepDays`) that
+    /// contains `day`; nil without a step (a one-off custom period).
+    static func nextPeriod(
+        after end: Date, containing day: Date, stepMonths: Int?, stepDays: Int?, calendar: Calendar
+    ) -> (start: Date, end: Date)? {
+        guard (stepMonths ?? 0) > 0 || (stepDays ?? 0) > 0 else { return nil }
+        var periodEnd = end
+        for _ in 0..<1_000 {
+            guard let start = calendar.date(byAdding: .day, value: 1, to: periodEnd) else { return nil }
+            let next: Date?
+            if let months = stepMonths, months > 0 {
+                next = calendar.date(byAdding: .month, value: months, to: start)
+            } else {
+                next = calendar.date(byAdding: .day, value: stepDays ?? 0, to: start)
+            }
+            guard let afterEnd = next, let newEnd = calendar.date(byAdding: .day, value: -1, to: afterEnd) else { return nil }
+            if newEnd >= day { return (start, newEnd) }
+            periodEnd = newEnd
+        }
+        return nil
+    }
+
+    /// What the daily-norm widgets show: the day's allowance, a budget (or
+    /// monthly amount) already spent past its end, or nothing set up.
+    enum NormState: Equatable, Sendable {
+        case normal(limit: Int64, spentToday: Int64)
+        case exhausted(name: String?, overspend: Int64)
+        case notSet
+    }
+
+    var normState: NormState {
+        if let norm = dailyNorm {
+            if norm.basis == .notSet { return .notSet }
+            if norm.exhausted { return .exhausted(name: norm.budgetName, overspend: norm.overspend) }
+        }
+        guard let limit = dailyLimit else { return .notSet }
+        return .normal(limit: limit, spentToday: dailySpentToday)
+    }
+}
+
+/// How the widgets' daily norm was made (`DailyNorm.resolve` in the app),
+/// enough to recompute it on a later day — a new month included — without
+/// the app. Amounts are in the widget currency, minor units ×100.
+struct DailyNormInfo: Codable, Sendable, Equatable {
+    /// What the user picked in Settings → «Виджеты».
+    enum Source: String, Codable, Sendable { case auto, budget, custom }
+    /// Where the number comes from.
+    enum Basis: String, Codable, Sendable {
+        /// A budget's safe-to-spend per day (an overall monthly budget under
+        /// «Авто», or the budget the user picked).
+        case budget
+        /// «Обычно в день»: the average daily expense of the last 90 days.
+        case average
+        /// «Своя сумма»: a monthly amount over the days left.
+        case custom
+        /// No budget and no history (or the picked budget is gone).
+        case notSet
+    }
+
+    var source: Source
+    var basis: Basis
+    /// The budget's name (budget basis).
+    var budgetName: String?
+    /// The budget / monthly amount is used up for this period.
+    var exhausted = false
+    /// How far past the limit (≥ 0), widget currency.
+    var overspend: Int64 = 0
+    /// The full period's limit (budget) or the monthly amount (custom).
+    var periodLimit: Int64?
+    /// The current period, "yyyy-MM-dd", both ends included.
+    var periodStart: String?
+    var periodEnd: String?
+    /// The next period is this many months / days later (nil for a one-off
+    /// custom period).
+    var stepMonths: Int?
+    var stepDays: Int?
+    /// «Обычно в день» (average basis).
+    var average: Int64?
 }

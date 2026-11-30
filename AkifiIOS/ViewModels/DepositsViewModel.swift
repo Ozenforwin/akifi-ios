@@ -51,6 +51,10 @@ final class DepositsViewModel {
     var contributionsByDeposit: [String: [DepositContribution]] = [:]
     var isLoading = false
     var errorMessage: String?
+    /// The first load has the deposits AND their contributions (or
+    /// failed). The deposits land first: until their contributions do, a
+    /// row's total reads 0 ₽ — the list stays a skeleton until then.
+    private(set) var hasLoaded = false
 
     private let depositRepo = DepositRepository()
     private let contributionRepo = DepositContributionRepository()
@@ -71,6 +75,7 @@ final class DepositsViewModel {
         } catch {
             errorMessage = error.localizedDescription
             AppLogger.data.warning("deposits fetch: \(error.localizedDescription)")
+            hasLoaded = true
             return
         }
 
@@ -99,6 +104,7 @@ final class DepositsViewModel {
         }
         contributionLoadFailures = failures
         if let firstFailure { errorMessage = firstFailure }
+        hasLoaded = true
 
         // Auto-maturity pass. Iterate over a snapshot; `matureDeposit`
         // mutates `deposits` in place.

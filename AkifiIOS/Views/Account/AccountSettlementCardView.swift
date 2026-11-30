@@ -29,9 +29,12 @@ struct AccountSettlementCardView: View {
                 periodMenu
             }
 
-            if viewModel.isLoading {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
+            // Member rows in their real shape until the first answer: the
+            // empty defaults read as «Нечего делить», and a spinner
+            // replaced the numbers on every reload (device feedback
+            // 2026-11-29). A reload keeps what is on screen.
+            if AkifiLoadState.showsSkeleton(hasLoaded: viewModel.hasLoaded, hasData: false) {
+                balancesSkeleton
             } else if viewModel.reliability == .unavailable {
                 // M7: no server, no settlement history — any number would be
                 // a guess that ignores closed debts.
@@ -64,16 +67,8 @@ struct AccountSettlementCardView: View {
                     .foregroundStyle(.red)
             }
         }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(Color(.secondarySystemGroupedBackground))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(Color.primary.opacity(0.06), lineWidth: 0.5)
-        )
-        .shadow(color: .primary.opacity(0.05), radius: 10, x: 0, y: 3)
+        // The standard content card — no border, no shadow (design §3).
+        .akifiCard()
         .task(id: sharedAccountId) {
             await viewModel.load(
                 sharedAccountId: sharedAccountId,
@@ -232,6 +227,35 @@ struct AccountSettlementCardView: View {
         }
     }
 
+    /// Two member rows like `balancesList`'s, redacted.
+    private var balancesSkeleton: some View {
+        VStack(spacing: 6) {
+            ForEach(0..<2, id: \.self) { index in
+                HStack(spacing: 12) {
+                    Circle()
+                        .fill(Color(.tertiarySystemFill))
+                        .frame(width: 32, height: 32)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(String(localized: "common.you"))
+                            .font(.subheadline.weight(.medium))
+                        Text(index == 0
+                             ? String(localized: "settlement.balance.positive")
+                             : String(localized: "settlement.balance.negative"))
+                            .font(.caption2)
+                    }
+                    Spacer()
+                    Text(cm.formatAmount(Decimal(1_000)))
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                }
+                .padding(.vertical, 6)
+                if index == 0 {
+                    Divider().opacity(0.5)
+                }
+            }
+        }
+        .akifiSkeleton(true)
+    }
+
     @ViewBuilder
     private var suggestionsList: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -264,6 +288,10 @@ struct AccountSettlementCardView: View {
                     )
 
                     Button {
+                        // A second tap while the first write is running is
+                        // ignored here and in the view model (it wrote two
+                        // settlements — UX audit 2026-11-29).
+                        guard !viewModel.isRecordingSettlement else { return }
                         HapticManager.medium()
                         Task {
                             await viewModel.markSettled(
@@ -273,22 +301,32 @@ struct AccountSettlementCardView: View {
                                 dataStore: dataStore,
                                 currencyManager: cm
                             )
+                            if viewModel.errorMessage == nil {
+                                HapticManager.success()
+                            } else {
+                                HapticManager.error()
+                            }
                         }
                     } label: {
-                        Label(String(localized: "settlement.markSettled"), systemImage: "checkmark")
-                            .frame(maxWidth: .infinity)
+                        HStack(spacing: 8) {
+                            if viewModel.isRecordingSettlement {
+                                ProgressView()
+                                    .tint(.white)
+                            } else {
+                                Image(systemName: "checkmark")
+                            }
+                            Text(String(localized: "settlement.markSettled"))
+                        }
+                        .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.akifiPrimary)
                     .controlSize(.large)
+                    .disabled(viewModel.isRecordingSettlement)
                 }
                 .padding(12)
                 .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Color(.secondarySystemGroupedBackground))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(Color.accent.opacity(0.15), lineWidth: 0.5)
+                    RoundedRectangle(cornerRadius: CardStyle.Size.compact.cornerRadius, style: .continuous)
+                        .fill(Color(.tertiarySystemGroupedBackground))
                 )
             }
         }
@@ -309,11 +347,12 @@ struct AccountSettlementCardView: View {
                 HStack(spacing: 10) {
                     ZStack {
                         Circle()
-                            .fill(Color.green.opacity(0.15))
+                            .fill(Color.income.opacity(0.15))
                             .frame(width: 22, height: 22)
                         Image(systemName: "checkmark")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(.green)
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(Color.income)
+                            .dynamicTypeSize(...DynamicTypeSize.xLarge)
                     }
                     Text(name(for: s.fromUserId))
                         .font(.subheadline)
@@ -350,6 +389,7 @@ struct AccountSettlementCardView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .disabled(viewModel.isRecordingSettlement)
                     .accessibilityLabel(String(localized: "settlement.cancelSettled"))
                 }
                 .padding(.vertical, 4)
@@ -402,8 +442,12 @@ struct AccountSettlementCardView: View {
             .frame(width: size, height: size)
             .overlay {
                 Text(initials(for: userId))
-                    .font(.system(size: size * 0.36, weight: .bold))
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(.white)
+                    // Text style, capped so two letters stay inside the circle.
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
             }
     }
 

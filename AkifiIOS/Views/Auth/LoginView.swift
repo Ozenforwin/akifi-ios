@@ -3,53 +3,54 @@ import UIKit
 import AuthenticationServices
 @preconcurrency import GoogleSignIn
 
+/// The welcome screen — the app's first impression (2026-11-29 redesign):
+/// a living mesh backdrop, Аки among floating account cards and category
+/// chips, one bold headline, three live value-prop pages, then sign-in.
+/// Apple first, Google on glass, email and the Telegram code behind
+/// «Другие способы».
 struct LoginView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @Environment(\.colorScheme) private var colorScheme
-    @ScaledMetric(relativeTo: .largeTitle) private var logoSize: CGFloat = 64
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Apple's button is a fixed-height control; scale it with the text.
     @ScaledMetric(relativeTo: .body) private var appleButtonHeight: CGFloat = 50
     @State private var showMigration = false
     @State private var showEmailAuth = false
+    @State private var showMoreOptions = false
     @State private var errorMessage: String?
     @State private var currentNonce: String?
     @State private var isGoogleLoading = false
+    @State private var isAppleLoading = false
+
+    private var isSigningIn: Bool { isGoogleLoading || isAppleLoading }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Spacer()
-
-                // MARK: - Branding
-                VStack(spacing: 16) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: logoSize, weight: .medium))
-                        .foregroundStyle(Color.accent)
-                        .accessibilityHidden(true)
-
-                    VStack(spacing: 6) {
-                        Text("Akifi")
-                            .font(.largeTitle.weight(.bold))
-                            .fontDesign(.rounded)
-                            .accessibilityAddTraits(.isHeader)
-
-                        Text(String(localized: "auth.subtitle"))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                // MARK: - Hero
+                // The hero takes what the screen can spare: everything down
+                // to the legal links fits on a 6.1" phone without scrolling.
+                WelcomeHeroView()
+                    .containerRelativeFrame(.vertical) { height, _ in
+                        typeSize.isAccessibilitySize ? 250 : min(330, max(200, height * 0.31))
                     }
-                }
 
-                Spacer()
+                // MARK: - Headline
+                // One big line of copy; the pages below say the rest.
+                Text(String(localized: "welcome.headline"))
+                    .font(.largeTitle.weight(.heavy))
+                    .fontDesign(.rounded)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, 24)
 
-                // MARK: - Features
-                VStack(alignment: .leading, spacing: 14) {
-                    AuthFeatureRow(icon: "chart.pie.fill", text: String(localized: "auth.feature.analytics"))
-                    AuthFeatureRow(icon: "target", text: String(localized: "auth.feature.budgets"))
-                    AuthFeatureRow(icon: "sparkles", text: String(localized: "auth.feature.assistant"))
-                }
-                .padding(.horizontal, 32)
+                // MARK: - Value props
+                WelcomeValueProps()
+                    .padding(.top, 10)
 
-                Spacer()
+                Spacer(minLength: 10)
 
                 // MARK: - Session ended (Y1)
                 // The SDK ended the session on its own, or entries that
@@ -61,80 +62,19 @@ struct LoginView: View {
                         unsyncedCount: unsynced
                     )
                     .padding(.horizontal, 24)
-                    .padding(.bottom, 16)
+                    .padding(.bottom, 12)
                 }
 
                 // MARK: - Auth Buttons
-                VStack(spacing: 12) {
-                    // Sign in with Apple — Apple's own button: black on a
-                    // light background, white on a dark one (HIG); only
-                    // the corner radius follows the other buttons.
-                    SignInWithAppleButton(.signIn) { request in
-                        let nonce = String.randomNonce()
-                        currentNonce = nonce
-                        request.requestedScopes = [.fullName, .email]
-                        request.nonce = nonce.sha256
-                    } onCompletion: { result in
-                        Task { await handleAppleSignIn(result) }
-                    }
-                    .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-                    // The style is read once; rebuild on appearance changes.
-                    .id(colorScheme)
-                    .frame(height: appleButtonHeight)
-                    .clipShape(Capsule())
-
-                    // Continue with Google
-                    Button {
-                        Task { await handleGoogleSignIn() }
-                    } label: {
-                        HStack(spacing: 8) {
-                            if isGoogleLoading {
-                                ProgressView()
-                            } else {
-                                Image("GoogleLogo")
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(width: 20, height: 20)
-                                    .accessibilityHidden(true)
-                            }
-                            Text(String(localized: "auth.continueGoogle"))
-                                .font(.headline)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.akifiSecondary)
-                    .controlSize(.large)
-                    .tint(.primary)
-                    .disabled(isGoogleLoading)
-
-                    // Continue with Email
-                    Button {
-                        showEmailAuth = true
-                    } label: {
-                        Label(String(localized: "auth.continueEmail"), systemImage: "envelope.fill")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.akifiPrimary)
-                    .controlSize(.large)
-
-                    // Telegram migration link
-                    Button(String(localized: "auth.telegramCode")) {
-                        showMigration = true
-                    }
-                    .font(.subheadline)
-                    .buttonStyle(.borderless)
-                    .frame(minHeight: 44)
-                }
-                .buttonBorderShape(.capsule)
-                .padding(.horizontal, 24)
+                buttons
+                    .padding(.horizontal, 24)
 
                 // MARK: - Legal links
                 // One line when it fits, stacked at large text sizes.
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 4) {
                         privacyLink
-                        Text("&")
+                        Text(verbatim: "·")
                         termsLink
                     }
                     VStack(spacing: 8) {
@@ -146,11 +86,12 @@ struct LoginView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
-                .padding(.top, 8)
-                .padding(.bottom, 16)
+                .padding(.top, 2)
+                .padding(.bottom, 8)
             }
             // Taller than the screen at large Dynamic Type: scroll.
             .fitsOrScrolls()
+            .background { AuthBackdrop() }
             .sheet(isPresented: $showMigration) {
                 MigrationCodeView()
             }
@@ -158,18 +99,116 @@ struct LoginView: View {
                 EmailAuthView()
             }
             .errorToast($errorMessage)
+            .toolbar(.hidden, for: .navigationBar)
         }
         // Signed out there is no tab view setting the app tint (and no
         // AccentColor asset) — buttons, links and the sheets use the accent.
         .tint(Color.accent)
     }
 
+    // MARK: - Buttons
+
+    private var buttons: some View {
+        VStack(spacing: 10) {
+            // Sign in with Apple — Apple's own button (HIG: black on a
+            // light background, white on a dark one), the primary way in.
+            SignInWithAppleButton(.signIn) { request in
+                let nonce = String.randomNonce()
+                currentNonce = nonce
+                request.requestedScopes = [.fullName, .email]
+                request.nonce = nonce.sha256
+            } onCompletion: { result in
+                Task { await handleAppleSignIn(result) }
+            }
+            .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+            // The style is read once; rebuild on appearance changes.
+            .id(colorScheme)
+            .frame(height: min(appleButtonHeight, 66))
+            .clipShape(Capsule())
+            // The sheet closes long before the server answers: a spinner
+            // over the button, like Google's (it used to show nothing).
+            .overlay {
+                if isAppleLoading {
+                    Capsule()
+                        .fill(colorScheme == .dark ? Color.white : Color.black)
+                        .overlay { ProgressView().tint(colorScheme == .dark ? .black : .white) }
+                        .accessibilityElement()
+                        .accessibilityLabel(String(localized: "auth.signingIn"))
+                }
+            }
+            .disabled(isSigningIn)
+
+            // Continue with Google — on glass.
+            Button {
+                Task { await handleGoogleSignIn() }
+            } label: {
+                HStack(spacing: 8) {
+                    if isGoogleLoading {
+                        ProgressView()
+                    } else {
+                        Image("GoogleLogo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 20, height: 20)
+                            .accessibilityHidden(true)
+                    }
+                    Text(String(localized: "auth.continueGoogle"))
+                        .font(.headline)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.akifiSecondary)
+            .controlSize(.large)
+            .tint(.primary)
+            .disabled(isSigningIn)
+
+            if showMoreOptions {
+                VStack(spacing: 12) {
+                    Button {
+                        showEmailAuth = true
+                    } label: {
+                        Label(String(localized: "auth.continueEmail"), systemImage: "envelope.fill")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.akifiSecondary)
+                    .controlSize(.large)
+                    .tint(.primary)
+
+                    // Telegram migration link
+                    Button(String(localized: "auth.telegramCode")) {
+                        showMigration = true
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .buttonStyle(.borderless)
+                    .frame(minHeight: 44)
+                }
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+            } else {
+                Button {
+                    HapticManager.light()
+                    withAnimation(WelcomeMotion.animation(WelcomeMotion.spring, reduceMotion: reduceMotion)) {
+                        showMoreOptions = true
+                    }
+                } label: {
+                    Text(String(localized: "auth.otherOptions"))
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityHint(String(localized: "auth.otherOptions.hint"))
+            }
+        }
+        .buttonBorderShape(.capsule)
+    }
+
     private var privacyLink: some View {
-        Link(String(localized: "auth.privacyPolicy"), destination: URL(string: "https://akifi.pro/privacy")!)
+        Link(String(localized: "auth.privacyPolicy"), destination: AuthLinks.privacy)
     }
 
     private var termsLink: some View {
-        Link(String(localized: "auth.termsOfService"), destination: URL(string: "https://akifi.pro/terms")!)
+        Link(String(localized: "auth.termsOfService"), destination: AuthLinks.terms)
     }
 
     // MARK: - Apple Sign In
@@ -186,10 +225,13 @@ struct LoginView: View {
 
             guard let nonce = currentNonce else { return }
 
+            isAppleLoading = true
+            defer { isAppleLoading = false }
             do {
                 try await appViewModel.authManager.signInWithApple(idToken: idToken, nonce: nonce)
+                HapticManager.success()
             } catch {
-                print("❌ Apple Sign-In error: \(error)")
+                AppLogger.auth.error("Apple sign-in failed: \(error.localizedDescription)")
                 errorMessage = AuthErrorMapper.message(for: error)
             }
 
@@ -216,11 +258,12 @@ struct LoginView: View {
 
             let idToken = try await GIDSignInHelper.signIn(presenting: rootVC)
             try await appViewModel.authManager.signInWithGoogle(idToken: idToken)
+            HapticManager.success()
         } catch let error as GIDSignInError where error.code == .canceled {
             // User canceled — silently ignore
             return
         } catch {
-            print("❌ Google Sign-In error: \(error)")
+            AppLogger.auth.error("Google sign-in failed: \(error.localizedDescription)")
             errorMessage = AuthErrorMapper.message(for: error)
         }
     }
@@ -256,26 +299,8 @@ private struct SessionEndedNotice: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(12)
-        .background(Color.warning.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityElement(children: .combine)
-    }
-}
-
-private struct AuthFeatureRow: View {
-    let icon: String
-    let text: String
-
-    var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(Color.accent)
-                .frame(width: 28)
-                .accessibilityHidden(true)
-            Text(text)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
     }
 }
 

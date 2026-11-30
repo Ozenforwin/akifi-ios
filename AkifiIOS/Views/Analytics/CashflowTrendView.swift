@@ -1,6 +1,9 @@
 import SwiftUI
 import Charts
 
+/// Income and expenses of the last six calendar months — fixed, not driven
+/// by the period picker, and labelled «за 6 месяцев» so nobody expects it to
+/// be. Touch and drag to read a month; its callout floats over the chart.
 struct CashflowTrendView: View {
     @Environment(AppViewModel.self) private var appViewModel
 
@@ -9,18 +12,12 @@ struct CashflowTrendView: View {
     /// months so the chart x-axis is always continuous.
     let aggregates: [MonthlyAggregate]
 
-    @State private var selectedLabel: String?
+    /// The month key ("yyyy-MM") under the finger.
+    @State private var selectedKey: String?
 
     private static var monthKeyFormatter: DateFormatter { AppDateFormatters.localMonth }
 
     private static var monthLabelFormatter: DateFormatter { AppDateFormatters.shortMonth }
-
-    private static let axisNumberFormatter: NumberFormatter = {
-        let nf = NumberFormatter()
-        nf.numberStyle = .decimal
-        nf.maximumFractionDigits = 0
-        return nf
-    }()
 
     /// Convert each `MonthlyAggregate` directly into a `TrendPoint`.
     /// Single O(N) pass — N is at most 6 — replaces the previous nested
@@ -53,32 +50,27 @@ struct CashflowTrendView: View {
         // Built once per body (it was rebuilt for every read: the empty
         // check, the selection lookup and the chart each paid for it).
         let trendData = makeTrendData()
-        let selectedPoint = selectedLabel.flatMap { label in trendData.first { $0.label == label } }
         VStack(alignment: .leading, spacing: 8) {
-            Text(String(localized: "analytics.cashflowTrend"))
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(String(localized: "analytics.cashflowTrend"))
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Text(String(localized: "analytics.trend.sixMonths"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
 
             if trendData.allSatisfy({ $0.income == 0 && $0.expense == 0 }) {
                 ContentUnavailableView(String(localized: "common.noData"), systemImage: "chart.line.uptrend.xyaxis")
                     .frame(height: 180)
             } else {
-                // Tooltip above chart
-                if let selected = selectedPoint {
-                    tooltipView(point: selected)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .transition(.opacity)
-                        .animation(.easeOut(duration: 0.15), value: selectedLabel)
-                }
-
-                trendChart(trendData, selectedPoint: selectedPoint)
+                trendChart(trendData)
                     .frame(height: 200)
 
-                // Legend
                 HStack(spacing: 20) {
                     Spacer()
-                    legendItem(color: Color.income, label: String(localized: "common.income"))
-                    legendItem(color: Color.expense, label: String(localized: "common.expense"))
+                    ChartLegendItem(color: Color.income, label: String(localized: "common.incomes"))
+                    ChartLegendItem(color: Color.expense, label: String(localized: "common.expenses"))
                     Spacer()
                 }
                 .padding(.top, 4)
@@ -87,105 +79,95 @@ struct CashflowTrendView: View {
         .akifiCard()
     }
 
-    private func trendChart(_ trendData: [TrendPoint], selectedPoint: TrendPoint?) -> some View {
-        Chart {
+    private func trendChart(_ trendData: [TrendPoint]) -> some View {
+        let selected = selectedKey.flatMap { key in trendData.first { $0.id == key } }
+        let symbol = appViewModel.currencyManager.selectedCurrency.symbol
+        let incomes = String(localized: "common.incomes")
+        let expenses = String(localized: "common.expenses")
+        return Chart {
             ForEach(trendData) { point in
-                incomeMarks(point: point)
-                expenseMarks(point: point)
+                LineMark(
+                    x: .value(String(localized: "chart.month"), point.id),
+                    y: .value(String(localized: "chart.amount"), point.income),
+                    series: .value("type", incomes)
+                )
+                .foregroundStyle(Color.income)
+                .symbol(.circle)
+                .interpolationMethod(ChartStyle.interpolation)
+                .lineStyle(StrokeStyle(lineWidth: 2.5))
+
+                LineMark(
+                    x: .value(String(localized: "chart.month"), point.id),
+                    y: .value(String(localized: "chart.amount"), point.expense),
+                    series: .value("type", expenses)
+                )
+                .foregroundStyle(Color.expense)
+                .symbol(.circle)
+                .interpolationMethod(ChartStyle.interpolation)
+                .lineStyle(StrokeStyle(lineWidth: 2.5))
             }
 
-            if let selected = selectedPoint {
-                RuleMark(x: .value(String(localized: "chart.month"), selected.label))
-                    .foregroundStyle(Color.gray.opacity(0.3))
+            if let selected {
+                RuleMark(x: .value(String(localized: "chart.month"), selected.id))
+                    .foregroundStyle(Color.secondary.opacity(0.4))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                    .zIndex(-1)
+                    .annotation(
+                        position: .top,
+                        spacing: 4,
+                        overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))
+                    ) {
+                        callout(point: selected)
+                    }
             }
         }
         .chartLegend(.hidden)
-        .chartYAxis {
-            AxisMarks(position: .leading) { value in
-                AxisGridLine()
+        .chartXSelection(value: $selectedKey)
+        .chartXAxis {
+            AxisMarks(values: trendData.map(\.id)) { value in
                 AxisValueLabel {
-                    if let v = value.as(Double.self) {
-                        Text("\(Self.axisNumberFormatter.string(from: NSNumber(value: v)) ?? "0") \(appViewModel.currencyManager.selectedCurrency.symbol)")
+                    if let key = value.as(String.self), let point = trendData.first(where: { $0.id == key }) {
+                        Text(point.label)
                     }
                 }
             }
         }
-        .chartOverlay { proxy in
-            GeometryReader { geo in
-                Rectangle()
-                    .fill(.clear)
-                    .contentShape(Rectangle())
-                    .onTapGesture { location in
-                        let plotOrigin = geo[proxy.plotFrame!].origin
-                        let x = location.x - plotOrigin.x
-                        if let label: String = proxy.value(atX: x) {
-                            withAnimation(.easeOut(duration: 0.15)) {
-                                selectedLabel = selectedLabel == label ? nil : label
-                            }
-                        }
-                    }
-            }
-        }
+        .akifiCurrencyYAxis(symbol: symbol)
+        .accessibilityChartDescriptor(MoneyChartDescriptor(
+            title: String(localized: "analytics.cashflowTrend"),
+            summary: String(localized: "analytics.trend.sixMonths"),
+            xTitle: String(localized: "chart.month"),
+            categories: trendData.map(\.label),
+            yTitle: String(localized: "chart.amount"),
+            symbol: symbol,
+            series: [
+                .init(name: incomes, values: trendData.map { Double(truncating: $0.income as NSDecimalNumber) }, isContinuous: true),
+                .init(name: expenses, values: trendData.map { Double(truncating: $0.expense as NSDecimalNumber) }, isContinuous: true),
+            ]
+        ))
     }
 
-    private func incomeMarks(point: TrendPoint) -> some ChartContent {
-        LineMark(
-            x: .value(String(localized: "chart.month"), point.label),
-            y: .value(String(localized: "chart.amount"), point.income),
-            series: .value("type", String(localized: "common.incomes"))
-        )
-        .foregroundStyle(Color.income)
-        .symbol(.circle)
-        .interpolationMethod(.catmullRom)
-        .lineStyle(StrokeStyle(lineWidth: 2.5))
-    }
-
-    private func expenseMarks(point: TrendPoint) -> some ChartContent {
-        LineMark(
-            x: .value(String(localized: "chart.month"), point.label),
-            y: .value(String(localized: "chart.amount"), point.expense),
-            series: .value("type", String(localized: "common.expenses"))
-        )
-        .foregroundStyle(Color.expense)
-        .symbol(.circle)
-        .interpolationMethod(.catmullRom)
-        .lineStyle(StrokeStyle(lineWidth: 2.5))
-    }
-
-    private func tooltipView(point: TrendPoint) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+    private func callout(point: TrendPoint) -> some View {
+        let cm = appViewModel.currencyManager
+        return VStack(alignment: .leading, spacing: 4) {
             Text(point.label)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.primary)
 
             // Points are already in display currency — format without a
             // second conversion (`formatAmount` would convert again).
-            Text(CurrencyManager.signed(appViewModel.currencyManager.formatInCurrency(point.income, currency: appViewModel.currencyManager.selectedCurrency), prefix: "+"))
+            Text(CurrencyManager.signed(cm.formatTotal(point.income, currency: cm.selectedCurrency), prefix: "+"))
                 .font(.caption.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(Color.income)
 
-            Text(CurrencyManager.signed(appViewModel.currencyManager.formatInCurrency(point.expense, currency: appViewModel.currencyManager.selectedCurrency), prefix: "-"))
+            Text(CurrencyManager.signed(cm.formatTotal(point.expense, currency: cm.selectedCurrency), prefix: "-"))
                 .font(.caption.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(Color.expense)
         }
-        .padding(10)
-        // Callout inside the card: one step up the grouped palette, no
-        // material, no shadow.
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-
-    private func legendItem(color: Color, label: String) -> some View {
-        HStack(spacing: 6) {
-            Circle()
-                .fill(color)
-                .frame(width: 8, height: 8)
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
+        .akifiChartCallout()
+        .accessibilityElement(children: .combine)
     }
 }
 

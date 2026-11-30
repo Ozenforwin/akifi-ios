@@ -66,16 +66,16 @@ final class R8AIConsentTests: XCTestCase {
         XCTAssertTrue(vm.chatMessages.isEmpty)
     }
 
-    @MainActor func test_R8_voice_asksBeforeRecording() {
+    @MainActor func test_R8_voice_asksBeforeRecording() async {
         let vm = viewModel(userId: "user-a")
-        vm.startRecording()
+        await vm.startRecording()
         XCTAssertTrue(vm.showAIConsent)
         XCTAssertFalse(vm.isRecording)
     }
 
     @MainActor func test_R8_accept_recordsConsentForThisUserOnly() async {
         let vm = viewModel(userId: "user-a")
-        vm.startRecording()   // asks; accepting does not start recording on its own
+        await vm.startRecording()   // asks; accepting does not start recording on its own
         await vm.acceptAIConsent()
         XCTAssertFalse(vm.showAIConsent)
         XCTAssertFalse(vm.isRecording)

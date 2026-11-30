@@ -21,6 +21,7 @@ struct HomeTabView: View {
     @State private var showAddTransaction = false
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var dataStore: DataStore { appViewModel.dataStore }
     /// Static, not an instance stored on the view: a class instance in a
@@ -28,7 +29,23 @@ struct HomeTabView: View {
     /// so each MainTabView pass re-ran this whole body (P4).
     private static let accountRepo = AccountRepository()
 
-    private var isNewUser: Bool { dataStore.transactions.isEmpty }
+    /// Before the user has data (`HomeFirstRun`): the demo only once the
+    /// first load is done; the user's own account card as soon as there is
+    /// one, operations or not.
+    private var firstRun: HomeFirstRun.Input {
+        HomeFirstRun.Input(
+            hasAccounts: !dataStore.accounts.isEmpty,
+            hasTransactions: !dataStore.transactions.isEmpty,
+            isFirstLoadRunning: !appViewModel.isInitialLoadComplete
+        )
+    }
+
+    /// No operations yet (and the first load is done): the demo blocks.
+    private var isNewUser: Bool { HomeFirstRun.showsDemoBlocks(firstRun) }
+
+    /// The first load after sign-in runs with nothing in memory: redacted
+    /// placeholders, not the demo.
+    private var isFirstLoadSkeleton: Bool { HomeFirstRun.showsSkeleton(firstRun) }
 
     private var selectedAccount: Account? {
         viewModel.selectedAccount(from: dataStore.accounts)
@@ -59,6 +76,8 @@ struct HomeTabView: View {
         (dataStore.profile?.id ?? "") + "|" + dataStore.accounts.map(\.id).sorted().joined(separator: ",")
     }
 
+    @State private var showsPinnedAccount = false
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -69,18 +88,10 @@ struct HomeTabView: View {
                     // 1. Account Carousel
                     accountSection
 
-                    // 1b. Shared account detail shortcut (surfaces settlement card)
-                    if !isNewUser, let acc = selectedAccount, isSharedAccount(acc) {
-                        NavigationLink(destination: SharedAccountDetailView(account: acc)) {
-                            SharedAccountShortcutCard(account: acc)
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    // 1c. «Долги» — people, never part of the account totals.
+                    // 1b. Shortcuts: the shared account's overview, «Долги»,
+                    //     new Apple Pay payments — pills, not cards.
                     if !isNewUser {
-                        DebtsHomeEntry()
-                            .spotlight(.debtsCard)
+                        HomeQuickActions(sharedAccount: selectedAccount.flatMap { isSharedAccount($0) ? $0 : nil })
                     }
 
                     // 2. Streak
@@ -121,10 +132,36 @@ struct HomeTabView: View {
                 }
                 .padding(.horizontal)
                 .padding(.top, 4)
+                .homeFirstLoadPlaceholder(isFirstLoadSkeleton)
             }
             // The system insets content for the tab bar; this is only the
             // room the floating «+» needs so the last row can scroll clear.
             .contentMargins(.bottom, AkifiChrome.floatingButtonClearance, for: .scrollContent)
+            // Once the account card has scrolled away, its name and balance
+            // stay pinned under the title (Vladimir, 2026-11-29). An overlay,
+            // not a safe-area inset: the content must not jump when it shows.
+            .scrollIndicators(.hidden)
+            // The large coloured sums of the month card showed through the
+            // collapsed glass header (UX audit, 2026-11-29): iOS 26's hard
+            // scroll edge keeps the title bar legible.
+            .akifiHardScrollEdge(.top)
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                HomePinnedAccountBar.isPinned(offset: geometry.contentOffset.y + geometry.contentInsets.top)
+            } action: { _, pinned in
+                withAkifiMotion(.reveal, reduceMotion: reduceMotion) { showsPinnedAccount = pinned }
+            }
+            .overlay(alignment: .top) {
+                if showsPinnedAccount, !isNewUser, let account = selectedAccount {
+                    HomePinnedAccountBar(account: account) {
+                        HapticManager.light()
+                        HomeScrollToTop.run()
+                    }
+                    .padding(.horizontal)
+                    .padding(.top, 6)
+                    // Slides down from the bar; fades with Reduce Motion.
+                    .akifiTransition(from: .top)
+                }
+            }
             .background(Color(.systemGroupedBackground))
             .refreshable {
                 await dataStore.loadAll()
@@ -142,7 +179,7 @@ struct HomeTabView: View {
                 guard phase == .active else { return }
                 Task { await dataStore.accountMembership.refresh(viewerId: dataStore.profile?.id) }
             }
-            .animation(.easeOut(duration: 0.4), value: isNewUser)
+            .akifiAnimation(.fade, value: isNewUser)
             .navigationTitle(String(localized: "tab.home"))
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
@@ -285,7 +322,10 @@ struct HomeTabView: View {
 
     @ViewBuilder
     private var accountSection: some View {
-        if isNewUser {
+        switch HomeFirstRun.accountSection(firstRun) {
+        case .skeleton:
+            HomeAccountSkeletonCard()
+        case .demo:
             accountCards(
                 accounts: DemoData.accounts,
                 selectedIndex: .constant(0),
@@ -299,11 +339,11 @@ struct HomeTabView: View {
                 hint: String(localized: "welcome.accountHint"),
                 buttonTitle: String(localized: "home.addAccount")
             ) { showAddAccount = true }
-        } else if dataStore.accounts.isEmpty {
+        case .addFirstAccount:
             // Empty state: the glass «Новый счёт» card where the first
             // account will be (as at the end of the carousel and the deck).
             AddAccountCard { showAddAccount = true }
-        } else {
+        case .accounts:
             accountCards(
                 accounts: dataStore.accounts,
                 selectedIndex: $viewModel.selectedAccountIndex,
@@ -340,7 +380,7 @@ struct HomeTabView: View {
             .demoBlur(
                 hint: String(localized: "welcome.summaryHint"),
                 buttonTitle: String(localized: "welcome.addTransaction")
-            ) { showAddTransaction = true }
+            ) { QuickEntryInbox.shared.submit(QuickEntryRequest(mode: .expense, source: .addButton)) }
         } else {
             SummaryCardsView(
                 transactions: dataStore.transactions,
@@ -362,14 +402,18 @@ struct HomeTabView: View {
             .demoBlur(
                 hint: String(localized: "welcome.transactionsHint"),
                 buttonTitle: String(localized: "welcome.addTransaction")
-            ) { showAddTransaction = true }
+            ) { QuickEntryInbox.shared.submit(QuickEntryRequest(mode: .expense, source: .addButton)) }
         } else {
+            // A swiped-away row is gone at once; the delete itself waits
+            // for its «Удалено · Отменить» toast.
+            let hidden = UndoToastCenter.shared.hiddenTransactionIds
             RecentTransactionsView(
-                transactions: recentTransactionsForAccount,
+                transactions: hidden.isEmpty ? recentTransactionsForAccount : recentTransactionsForAccount.filter { !hidden.contains($0.id) },
                 categories: dataStore.categories,
+                scopeAccountId: selectedAccount?.id,
                 onEdit: { tx in editingTransaction = tx },
                 onDelete: { tx in
-                    Task { await dataStore.deleteTransaction(tx) }
+                    UndoToastCenter.shared.deleteRow(tx, dataStore: dataStore, currencyManager: appViewModel.currencyManager)
                 }
             )
         }

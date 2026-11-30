@@ -464,10 +464,14 @@ final class AuthManager {
         UserDefaults.standard.removeObject(forKey: "selected_currency")
         UserDefaults.standard.removeObject(forKey: "data_currency")
         UserDefaults.standard.removeObject(forKey: "appLanguage")
+        AppLanguageState.shared.select(AppLanguage.system)
         UserDefaults.standard.removeObject(forKey: "categoryLayout")
         UserDefaults.standard.removeObject(forKey: "hapticEnabled")
         UserDefaults.standard.removeObject(forKey: "accountCardsStyle")
         UserDefaults.standard.removeObject(forKey: "tutorial_lessons_done")
         UserDefaults.standard.removeObject(forKey: "tutorial_intro_seen")
+        UserDefaults.standard.removeObject(forKey: "tutorial_applePay_seen")
+        UserDefaults.standard.removeObject(forKey: CardAccountMemory.key)
+        UserDefaults.standard.removeObject(forKey: PaymentIntentSupport.lastPaymentKey)
     }
 }

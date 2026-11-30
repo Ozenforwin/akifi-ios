@@ -69,7 +69,7 @@ final class R11PluralsTests: XCTestCase {
             }
         }
         XCTAssertEqual(try text("subscriptions.autoMatch.body \("Netflix")", "ru"),
-                       "Транзакция связана с подпиской «Netflix».")
+                       "Операция связана с подпиской «Netflix».")
         XCTAssertEqual(try text("import.importCount.\(5)", "ru"), "Импортировать 5 операций")
     }
 

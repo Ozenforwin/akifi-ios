@@ -11,6 +11,9 @@ struct AssetListView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @State private var showForm = false
     @State private var editingAsset: Asset?
+    /// Asked before deleting (a full swipe used to delete at once).
+    @State private var pendingDelete: Asset?
+    @State private var deleteError: String?
 
     private var dataStore: DataStore { appViewModel.dataStore }
     private var cm: CurrencyManager { appViewModel.currencyManager }
@@ -22,31 +25,35 @@ struct AssetListView: View {
 
     var body: some View {
         List {
-            if viewModel.assets.isEmpty {
+            if AkifiLoadState.showsSkeleton(hasLoaded: viewModel.hasLoaded, hasData: !viewModel.assets.isEmpty) {
+                // Opened before the first load came back: not the empty state.
+                Section {
+                    ForEach(0..<3, id: \.self) { _ in
+                        AkifiSkeletonRows(count: 1)
+                    }
+                }
+            } else if viewModel.assets.isEmpty {
                 emptyState
             } else {
                 ForEach(groupedSections, id: \.0) { category, items in
                     Section(category.localizedTitle) {
                         ForEach(items) { asset in
-                            assetRow(asset)
-                                .contentShape(Rectangle())
-                                .onTapGesture { editingAsset = asset }
-                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button(role: .destructive) {
-                                        Task {
-                                            // Swallow delete errors silently — the only realistic
-                                            // failure mode here is a transient network drop, and the
-                                            // row will reappear on next refresh.
-                                            try? await viewModel.deleteAsset(
-                                                id: asset.id,
-                                                dataStore: dataStore,
-                                                currencyManager: cm
-                                            )
-                                        }
-                                    } label: {
-                                        Label(String(localized: "common.delete"), systemImage: "trash")
-                                    }
+                            // A button, not a tap gesture: VoiceOver and
+                            // the row highlight know it opens the asset.
+                            Button {
+                                editingAsset = asset
+                            } label: {
+                                assetRow(asset)
+                            }
+                            .foregroundStyle(.primary)
+                            // No full swipe: deleting money data asks first.
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button(role: .destructive) {
+                                    pendingDelete = asset
+                                } label: {
+                                    Label(String(localized: "common.delete"), systemImage: "trash")
                                 }
+                            }
                         }
                     }
                 }
@@ -61,8 +68,25 @@ struct AssetListView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
+                .accessibilityLabel(String(localized: "netWorth.assets.add"))
             }
         }
+        .confirmationDialog(
+            String(localized: "netWorth.assets.delete.title"),
+            isPresented: Binding(
+                get: { pendingDelete != nil },
+                set: { if !$0 { pendingDelete = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingDelete
+        ) { asset in
+            Button(String(localized: "common.delete"), role: .destructive) {
+                Task { await delete(asset) }
+            }
+        } message: { asset in
+            Text(String(localized: "netWorth.assets.delete.message \(asset.name)"))
+        }
+        .errorAlert($deleteError)
         .sheet(isPresented: $showForm) {
             AssetFormView(
                 initialCategory: initialCategory,
@@ -82,13 +106,24 @@ struct AssetListView: View {
         }
     }
 
+    private func delete(_ asset: Asset) async {
+        do {
+            try await viewModel.deleteAsset(id: asset.id, dataStore: dataStore, currencyManager: cm)
+            HapticManager.medium()
+        } catch {
+            HapticManager.error()
+            deleteError = error.localizedDescription
+        }
+    }
+
     // MARK: - Rows & Sections
 
     @ViewBuilder
     private func assetRow(_ asset: Asset) -> some View {
         HStack(spacing: 12) {
             Image(systemName: asset.icon ?? asset.category.symbol)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.footnote.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .foregroundStyle(.white)
                 .frame(width: 32, height: 32)
                 .background(Color(hex: asset.color ?? asset.category.defaultHex))
@@ -118,30 +153,15 @@ struct AssetListView: View {
         }
     }
 
-    @ViewBuilder
     private var emptyState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "building.2.fill")
-                .font(.system(size: 36))
-                .foregroundStyle(.tertiary)
-            Text(String(localized: "netWorth.assets.empty.title"))
-                .font(.headline)
-            Text(String(localized: "netWorth.assets.empty.subtitle"))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button {
-                showForm = true
-            } label: {
-                Label(String(localized: "netWorth.assets.add"), systemImage: "plus.circle.fill")
-                    .font(.subheadline.weight(.semibold))
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(Color.accent)
-            .padding(.top, 4)
+        EmptyStateView(
+            title: String(localized: "netWorth.assets.empty.title"),
+            systemImage: "building.2.fill",
+            description: String(localized: "netWorth.assets.empty.subtitle"),
+            actionTitle: String(localized: "netWorth.assets.add")
+        ) {
+            showForm = true
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 40)
         .listRowBackground(Color.clear)
     }
 

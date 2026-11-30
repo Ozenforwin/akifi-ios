@@ -15,6 +15,8 @@ struct PortfolioDashboardView: View {
     @State private var showForm = false
     @State private var editingHolding: InvestmentHolding?
     @State private var deleteError: String?
+    /// Asked before deleting a holding.
+    @State private var pendingDelete: InvestmentHolding?
     @State private var showRebalance = false
 
     private var dataStore: DataStore { appViewModel.dataStore }
@@ -23,8 +25,14 @@ struct PortfolioDashboardView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                // Until the first load: placeholders, not «0 ₽» and the
+                // empty state.
                 heroCard
-                if viewModel.holdings.isEmpty {
+                    .akifiSkeleton(!viewModel.hasLoaded)
+                if AkifiLoadState.showsSkeleton(hasLoaded: viewModel.hasLoaded, hasData: !viewModel.holdings.isEmpty) {
+                    AkifiSkeletonRows(count: 4)
+                        .akifiCard()
+                } else if viewModel.holdings.isEmpty {
                     emptyState
                 } else {
                     allocationCard(
@@ -80,6 +88,29 @@ struct PortfolioDashboardView: View {
             )
         }
         .errorAlert($deleteError)
+        .confirmationDialog(
+            String(localized: "holding.delete.title"),
+            isPresented: Binding(
+                get: { pendingDelete != nil },
+                set: { if !$0 { pendingDelete = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingDelete
+        ) { holding in
+            Button(String(localized: "common.delete"), role: .destructive) {
+                Task {
+                    do {
+                        try await viewModel.delete(holding: holding, currencyManager: cm)
+                        HapticManager.medium()
+                    } catch {
+                        HapticManager.error()
+                        deleteError = error.localizedDescription
+                    }
+                }
+            }
+        } message: { holding in
+            Text(String(localized: "holding.delete.message \(holding.ticker)"))
+        }
         .sheet(isPresented: $showRebalance) {
             RebalanceHintView(viewModel: viewModel)
         }
@@ -94,7 +125,8 @@ struct PortfolioDashboardView: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "scope")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.body.weight(.semibold))
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .foregroundStyle(.white)
                     .frame(width: 34, height: 34)
                     .background(
@@ -166,7 +198,7 @@ struct PortfolioDashboardView: View {
                 .foregroundStyle(.secondary)
 
             Text(cm.formatAmount(total.displayAmount))
-                .font(.system(size: 32, weight: .bold, design: .rounded))
+                .font(.system(.largeTitle, design: .rounded, weight: .bold))
                 .foregroundStyle(.primary)
                 .monospacedDigit()
                 .minimumScaleFactor(0.55)
@@ -205,7 +237,7 @@ struct PortfolioDashboardView: View {
     private var emptyState: some View {
         VStack(spacing: 14) {
             Image(systemName: "chart.pie")
-                .font(.system(size: 36))
+                .font(.largeTitle)
                 .foregroundStyle(.tertiary)
             Text(String(localized: "portfolio.empty.title"))
                 .font(.headline)
@@ -365,19 +397,29 @@ struct PortfolioDashboardView: View {
 
             VStack(spacing: 0) {
                 ForEach(viewModel.holdings) { h in
-                    crossAssetRow(h)
-                        .contentShape(Rectangle())
-                        .onTapGesture { editingHolding = h }
-                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            Button(role: .destructive) {
-                                Task {
-                    do { try await viewModel.delete(holding: h, currencyManager: cm) }
-                    catch { deleteError = error.localizedDescription }
-                }
-                            } label: {
-                                Label(String(localized: "common.delete"), systemImage: "trash")
-                            }
+                    // A button (VoiceOver, highlight). The rows sit in a
+                    // stack, not a List, so the old swipe action never
+                    // appeared — delete lives in the long-press menu and
+                    // asks first.
+                    Button {
+                        editingHolding = h
+                    } label: {
+                        crossAssetRow(h)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu {
+                        Button {
+                            editingHolding = h
+                        } label: {
+                            Label(String(localized: "common.edit"), systemImage: "pencil")
                         }
+                        Button(role: .destructive) {
+                            pendingDelete = h
+                        } label: {
+                            Label(String(localized: "common.delete"), systemImage: "trash")
+                        }
+                    }
                     if h.id != viewModel.holdings.last?.id {
                         Divider().padding(.leading, 56)
                     }
@@ -395,7 +437,8 @@ struct PortfolioDashboardView: View {
         let parent = viewModel.assetsForPortfolio.first { $0.id == h.assetId }
         HStack(spacing: 12) {
             Image(systemName: h.kind.symbol)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.footnote.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .foregroundStyle(.white)
                 .frame(width: 32, height: 32)
                 .background(Color(hex: h.kind.defaultHex))

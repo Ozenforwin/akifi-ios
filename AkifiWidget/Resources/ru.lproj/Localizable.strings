@@ -9,12 +9,12 @@
 "widget.dailyLimit.description" = "Сколько можно потратить сегодня, чтобы уложиться в бюджет";
 "widget.dailyLimit.spent" = "Сегодня: %@";
 "widget.dailyLimit.empty" = "Нет активных бюджетов";
-"widget.dailyLimit.cta" = "Создай бюджет в приложении";
+"widget.dailyLimit.cta" = "Создайте бюджет в приложении";
 
 /* Streak widget */
 "widget.streak.title" = "Стрик";
 "widget.streak.displayName" = "Стрик";
-"widget.streak.description" = "Сколько дней подряд ты записываешь транзакции";
+"widget.streak.description" = "Сколько дней подряд вы записываете операции";
 "widget.streak.daysShort" = "дн.";
 "widget.streak.nextMilestone" = "До %d";
 "widget.streak.lockLabel" = "Стрик: %d дн.";
@@ -151,3 +151,25 @@
 "aki.lock.ofLimit" = "из %@ на день";
 "widget.today.displayName" = "Сегодня с Аки";
 "widget.today.description" = "Лимит на день, стрик и быстрая запись — и Аки, который за этим следит";
+
+/* Daily norm (Settings → «Виджеты», 2026-11-29) */
+"aki.norm.exhausted.big" = "Исчерпан";
+"aki.norm.exhausted.budget" = "бюджет «%@»";
+"aki.norm.exhausted.custom" = "месячная норма";
+"aki.norm.overspend" = "перерасход %@";
+"aki.norm.notSet" = "Норма не задана";
+"aki.norm.notSet.cap" = "норма на день не задана";
+"aki.norm.setUp" = "Настроить";
+"aki.norm.spentOf" = "потрачено %1$@ из %2$@";
+"aki.head.exhausted.budget" = "Бюджет «%@» исчерпан";
+"aki.head.exhausted.custom" = "Месячная норма исчерпана";
+"aki.inline.overspend" = "Норма исчерпана · перерасход %@";
+"aki.lock.exhausted" = "Норма исчерпана";
+"aki.lock.overspend" = "перерасход";
+
+/* «Пересчёт цен» control (PriceScanControl / OpenPriceScanIntent) */
+"priceScan.intent.open.title" = "Пересчитать цены";
+"priceScan.intent.open.description" = "Открывает камеру, которая показывает цены в вашей валюте";
+"control.priceScan.label" = "Цены";
+"control.priceScan.displayName" = "Пересчёт цен";
+"control.priceScan.description" = "Камера показывает цены в вашей валюте";

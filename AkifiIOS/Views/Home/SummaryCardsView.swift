@@ -11,6 +11,8 @@ struct SummaryCardsView: View {
         let token: UInt64
         let accountId: String?
         let monthStart: String
+        /// Settings → «Итоги» (transfer legs / loans in the totals).
+        let rules: TotalsRules
     }
 
     /// Month totals, recomputed only when the rows, FX context, account or
@@ -28,21 +30,26 @@ struct SummaryCardsView: View {
     /// ADR-001: aggregate via `amountInBase` so VND/EUR/USD rows on
     /// differently-denominated accounts are FX-normalized into the base
     /// currency (summing raw amounts showed 76 000 ₫ as 76 000 ₽).
+    ///
+    /// `role` says how a row counts (Settings → «Итоги»); by default a plain
+    /// income / expense counts and a transfer leg doesn't.
     static func monthTotals(
         _ transactions: [Transaction],
         accountId: String?,
         monthStart: String,
-        amountInBase: (Transaction) -> Int64
+        amountInBase: (Transaction) -> Int64,
+        role: (Transaction) -> TotalsRole? = { $0.isTransfer ? nil : ($0.type == .income ? .income : .expense) }
     ) -> (income: Int64, expense: Int64) {
         var income: Int64 = 0
         var expense: Int64 = 0
         for tx in transactions {
             if let accountId, tx.accountId != accountId { continue }
-            guard DayKey.isDay(tx.date), tx.date >= monthStart, !tx.isTransfer else { continue }
-            switch tx.type {
-            case .income: income += amountInBase(tx)
-            case .expense: expense += amountInBase(tx)
-            case .transfer: break
+            guard DayKey.isDay(tx.date), tx.date >= monthStart, let counted = role(tx) else { continue }
+            // A legacy one-row transfer carries its direction in the sign.
+            let amount = tx.isTransfer ? abs(amountInBase(tx)) : amountInBase(tx)
+            switch counted.direction {
+            case .income: income += amount
+            case .expense: expense += amount
             }
         }
         return (income, expense)
@@ -54,39 +61,40 @@ struct SummaryCardsView: View {
             transactions: ArrayIdentity(transactions),
             token: store.txGenerationToken,
             accountId: selectedAccount?.id,
-            monthStart: DayKey.month(Date()) + "-01"
+            monthStart: DayKey.month(Date()) + "-01",
+            rules: store.totalsRules
         )
         let totals = memo.value(for: key) {
-            Self.monthTotals(transactions, accountId: key.accountId, monthStart: key.monthStart) {
-                store.amountInBase($0)
-            }
+            Self.monthTotals(
+                transactions,
+                accountId: key.accountId,
+                monthStart: key.monthStart,
+                amountInBase: { store.amountInBase($0) },
+                role: { store.totalsRole(of: $0, scopeAccountId: key.accountId) }
+            )
         }
         let monthlyIncome = totals.income
         let monthlyExpense = totals.expense
-        // Side by side; stacked from XXXL up, where two titles and amounts
-        // no longer fit across the screen.
-        let layout = dynamicTypeSize >= .xxxLarge
-            ? AnyLayout(VStackLayout(spacing: 12))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-        layout {
-            SummaryCard(
-                title: String(localized: "summary.monthlyIncome"),
-                formattedAmount: CurrencyManager.signed(appViewModel.currencyManager.formatAmount(monthlyIncome.displayAmount), prefix: "+"),
-                systemIcon: "arrow.up.right",
-                iconColor: Color.income,
-                amountColor: Color.income
-            )
+        let cm = appViewModel.currencyManager
+        let net = monthlyIncome - monthlyExpense
+        MonthFlowCard(
+            title: Self.monthTitle(),
+            incomeText: CurrencyManager.signed(cm.formatTotal(monthlyIncome.displayAmount), prefix: "+"),
+            expenseText: CurrencyManager.signed(cm.formatTotal(monthlyExpense.displayAmount), prefix: "-"),
+            // Settings → «Итоги» → «Показывать итог месяца».
+            netText: store.totalsRules.showNet
+                ? CurrencyManager.signed(cm.formatTotal(net.displayAmount), prefix: net < 0 ? "-" : "+")
+                : nil,
+            netIsNegative: net < 0,
+            incomeShare: MonthFlowCard.share(income: monthlyIncome, expense: monthlyExpense),
+            scope: selectedAccount?.id ?? "all"
+        )
+    }
 
-            SummaryCard(
-                title: String(localized: "summary.monthlyExpense"),
-                formattedAmount: CurrencyManager.signed(appViewModel.currencyManager.formatAmount(monthlyExpense.displayAmount), prefix: "-"),
-                systemIcon: "arrow.down.left",
-                iconColor: Color.expense,
-                amountColor: Color.expense
-            )
-        }
-        // Both cards as tall as the taller one.
-        .fixedSize(horizontal: false, vertical: true)
+    /// «Ноябрь».
+    static func monthTitle(_ date: Date = Date()) -> String {
+        let name = AppDateFormatters.monthName.string(from: date)
+        return name.prefix(1).uppercased() + name.dropFirst()
     }
 }
 

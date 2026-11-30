@@ -24,6 +24,9 @@ struct CurrencyReconciliationView: View {
     /// means "attempted but no quote available" — the row falls back to the
     /// current rate with a visible warning.
     @State private var resolvedRates: [String: ResolvedRate] = [:]
+    /// `resolveRates` finished. Before it every row would preview — and a
+    /// tap would save — today's rate instead of the pair / historical one.
+    @State private var ratesResolved = false
 
     private let exchangeService = ExchangeRateService()
 
@@ -103,7 +106,13 @@ struct CurrencyReconciliationView: View {
     /// Back — are gone).
     var body: some View {
         List {
-            if suspiciousRows.isEmpty {
+            if suspiciousRows.isEmpty && !appViewModel.isInitialLoadComplete {
+                // The rows come from the app's first load: no «всё в
+                // порядке» before it is in.
+                Section {
+                    AkifiSkeletonRows(count: 3)
+                }
+            } else if suspiciousRows.isEmpty {
                 Section {
                     ContentUnavailableView {
                         Label(String(localized: "currencyReconciliation.empty.title"), systemImage: "checkmark.seal.fill")
@@ -122,7 +131,8 @@ struct CurrencyReconciliationView: View {
                 ForEach(suspiciousRows) { row in
                     ReconciliationRow(
                         row: row,
-                        resolved: resolvedRates[row.transaction.id]
+                        resolved: resolvedRates[row.transaction.id],
+                        ratesPending: !ratesResolved
                     ) { decision in
                         await applyDecision(row: row, decision: decision)
                     }
@@ -147,8 +157,11 @@ struct CurrencyReconciliationView: View {
                 ProgressView().controlSize(.large)
             }
         }
-        .task {
+        // Again once the first load brings the rows (opened before it).
+        .task(id: appViewModel.isInitialLoadComplete) {
+            ratesResolved = false
             await resolveRates(for: suspiciousRows)
+            if !Task.isCancelled { ratesResolved = true }
         }
     }
 
@@ -166,6 +179,9 @@ struct CurrencyReconciliationView: View {
                     UpdateTransactionInput(currency: row.account.currency.uppercased())
                 )
             case .reinterpretAsLabel:
+                // The resolved rate isn't known yet: saving now would
+                // freeze today's rate in (the option is inert until then).
+                guard ratesResolved else { return }
                 // The stored number was in `label` currency, not the
                 // account's. Convert to account currency and record foreign_*.
                 //
@@ -267,6 +283,8 @@ private enum ReconciliationDecision {
 private struct ReconciliationRow: View {
     let row: SuspiciousRow
     let resolved: ResolvedRate?
+    /// The rate lookup still runs: the converted preview is a placeholder.
+    let ratesPending: Bool
     let onDecision: (ReconciliationDecision) async -> Void
 
     @Environment(AppViewModel.self) private var appViewModel
@@ -397,7 +415,8 @@ private struct ReconciliationRow: View {
                 .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(.plain)
-            .disabled(isActing)
+            .disabled(isActing || ratesPending)
+            .akifiSkeleton(ratesPending)
         }
     }
 }

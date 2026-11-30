@@ -12,6 +12,9 @@ struct DepositsShortcutCard: View {
     @Environment(AppViewModel.self) private var appViewModel
     @State private var deposits: [Deposit] = []
     @State private var contributionsByDeposit: [String: [DepositContribution]] = [:]
+    @State private var didStartLoading = false
+    /// Deposits and their contributions are in (or failed). Until then the
+    /// subtitle is a placeholder — it read «Открыть вклад», then «0 ₽».
     @State private var hasLoaded = false
     @ScaledMetric(relativeTo: .body) private var iconTileSize: CGFloat = 36
 
@@ -34,6 +37,7 @@ struct DepositsShortcutCard: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                    .akifiSkeleton(!hasLoaded)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
@@ -44,9 +48,10 @@ struct DepositsShortcutCard: View {
         .akifiCard()
         .contentShape(RoundedRectangle(cornerRadius: CardStyle.Size.regular.cornerRadius, style: .continuous))
         .task {
-            guard !hasLoaded else { return }
-            hasLoaded = true
+            guard !didStartLoading else { return }
+            didStartLoading = true
             await load()
+            hasLoaded = true
         }
     }
 

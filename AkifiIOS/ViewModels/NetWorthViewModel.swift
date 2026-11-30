@@ -27,6 +27,10 @@ final class NetWorthViewModel {
 
     var isLoading = false
     var errorMessage: String?
+    /// The first load came back (or failed). Until then `breakdown` is nil
+    /// and the lists are empty: the screens show placeholders, not «0 ₽»
+    /// and «Добавьте актив».
+    private(set) var hasLoaded = false
 
     private let assetRepo = AssetRepository()
     private let liabilityRepo = LiabilityRepository()
@@ -92,6 +96,8 @@ final class NetWorthViewModel {
         // (dataCurrency), not the display currency, so stored snapshots
         // remain consistent even if the user toggles display currencies.
         recomputeBreakdown(dataStore: dataStore, currencyManager: currencyManager)
+        // Shown now — the snapshot write below doesn't hold the screen.
+        hasLoaded = true
 
         // Auto-capture today's snapshot if we don't have one yet. Skipped
         // silently on failure so a broken write doesn't block the dashboard.

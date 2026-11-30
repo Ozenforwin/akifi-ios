@@ -399,7 +399,8 @@ final class NotificationManager {
         content.title = String(localized: "notification.weeklyDigest.title")
         content.body = body
         content.sound = .default
-        content.userInfo = ["tab": "journal"]
+        // A tap opens the Journal over the current tab (`AppScreen.journal`).
+        content.userInfo = ["tab": AppScreen.journal.rawValue]
 
         var components = DateComponents()
         components.weekday = 1  // Sunday (1 = Sunday in UNCalendarNotificationTrigger)

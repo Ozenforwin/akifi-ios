@@ -1,8 +1,12 @@
 import SwiftUI
 
+/// Email sign-in / sign-up (2026-11-29 redesign): Аки and a large title
+/// over the welcome backdrop, glass fields, Return moving from field to
+/// field and submitting from the last one.
 struct EmailAuthView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var mode: AuthMode = .signIn
     @State private var email = ""
@@ -18,6 +22,7 @@ struct EmailAuthView: View {
     /// to resend the confirmation.
     @State private var unconfirmedEmail: String?
     @State private var isResendingConfirmation = false
+    @FocusState private var focus: AuthField?
 
     // Validation states
     @State private var emailError: String?
@@ -34,6 +39,21 @@ struct EmailAuthView: View {
             switch self {
             case .signIn: String(localized: "auth.signIn")
             case .signUp: String(localized: "auth.signUp")
+            }
+        }
+
+        /// The large title over the form.
+        var headline: String {
+            switch self {
+            case .signIn: String(localized: "auth.email.signIn.title")
+            case .signUp: String(localized: "auth.email.signUp.title")
+            }
+        }
+
+        var subtitle: String {
+            switch self {
+            case .signIn: String(localized: "auth.email.signIn.subtitle")
+            case .signUp: String(localized: "auth.email.signUp.subtitle")
             }
         }
     }
@@ -77,9 +97,8 @@ struct EmailAuthView: View {
                     form
                 }
             }
-            // Fields are content cards on the grouped background (1.6).
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle(confirmationEmail == nil ? mode.title : String(localized: "auth.signUp"))
+            .scrollDismissesKeyboard(.interactively)
+            .authSheetBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -100,9 +119,10 @@ struct EmailAuthView: View {
                 }
             }
             .sheet(isPresented: $showForgotPassword) {
-                ForgotPasswordView()
+                // The address typed here is the one to reset.
+                ForgotPasswordView(initialEmail: email)
             }
-            .animation(.easeInOut(duration: 0.25), value: mode)
+            .animation(WelcomeMotion.animation(.easeInOut(duration: 0.25), reduceMotion: reduceMotion), value: mode)
         }
         .errorToast($errorMessage)
         // A confirmation link that failed while this sheet is up (A1).
@@ -110,120 +130,154 @@ struct EmailAuthView: View {
     }
 
     private var form: some View {
-                VStack(spacing: 24) {
-                    // Mode picker
-                    Picker(String(localized: "auth.signIn"), selection: $mode.withHaptic()) {
-                        ForEach(AuthMode.allCases, id: \.self) { m in
-                            Text(m.title).tag(m)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
+        VStack(spacing: 20) {
+            AuthScreenHeader(
+                mood: mode == .signIn ? .calm : .happy,
+                title: mode.headline,
+                subtitle: mode.subtitle
+            )
+            .padding(.top, 8)
 
-                    // Email field
-                    AuthTextField(
-                        icon: "envelope",
-                        placeholder: "Email",
-                        text: $email,
-                        keyboardType: .emailAddress,
-                        textContentType: .emailAddress,
-                        errorMessage: hasInteractedEmail ? emailError : nil,
-                        isValid: hasInteractedEmail && emailError == nil && !email.isEmpty ? true : nil
-                    )
-                    .onChange(of: email) { validateEmail() }
+            // Mode picker
+            Picker(String(localized: "auth.signIn"), selection: $mode.withHaptic()) {
+                ForEach(AuthMode.allCases, id: \.self) { m in
+                    Text(m.title).tag(m)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
 
-                    // Password field
-                    AuthTextField(
-                        icon: "lock",
-                        placeholder: String(localized: "auth.password"),
-                        text: $password,
-                        isSecure: true,
-                        textContentType: mode == .signUp ? .newPassword : .password,
-                        errorMessage: hasInteractedPassword ? passwordError : nil
-                    )
-                    .onChange(of: password) {
-                        validatePassword()
-                        if mode == .signUp && hasInteractedConfirm {
-                            validateConfirmPassword()
-                        }
-                    }
+            VStack(spacing: 12) {
+                // Email field
+                AuthTextField(
+                    icon: "envelope",
+                    placeholder: "Email",
+                    text: $email,
+                    keyboardType: .emailAddress,
+                    textContentType: .emailAddress,
+                    errorMessage: hasInteractedEmail ? emailError : nil,
+                    isValid: hasInteractedEmail && emailError == nil && !email.isEmpty ? true : nil,
+                    submitLabel: .next,
+                    onSubmit: { focus = .password },
+                    focus: $focus,
+                    field: .email
+                )
+                .onChange(of: email) { validateEmail() }
 
-                    // Password strength (sign up only)
-                    if mode == .signUp && !password.isEmpty {
-                        PasswordStrengthView(password: password)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
-                    }
-
-                    // Confirm password (sign up only)
-                    if mode == .signUp {
-                        AuthTextField(
-                            icon: "lock.badge.checkmark",
-                            placeholder: String(localized: "auth.confirmPassword"),
-                            text: $confirmPassword,
-                            isSecure: true,
-                            textContentType: .newPassword,
-                            errorMessage: hasInteractedConfirm ? confirmError : nil,
-                            isValid: hasInteractedConfirm && confirmError == nil && !confirmPassword.isEmpty ? true : nil
-                        )
-                        .onChange(of: confirmPassword) { validateConfirmPassword() }
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                    }
-
-                    // Forgot password (sign in only)
-                    if mode == .signIn {
-                        HStack {
-                            Spacer()
-                            Button(String(localized: "auth.forgotPassword")) {
-                                showForgotPassword = true
-                            }
-                            .font(.subheadline)
-                            .buttonStyle(.borderless)
-                            .frame(minHeight: 44)
-                        }
-                    }
-
-                    // Submit button
-                    AuthButton(
-                        title: mode == .signIn ? String(localized: "auth.signIn") : String(localized: "auth.createAccount"),
-                        isLoading: isLoading,
-                        disabled: !isFormValid
-                    ) {
-                        Task { await authenticate() }
-                    }
-
-                    // Sign-in refused: the address was never confirmed (A1).
-                    if mode == .signIn, let unconfirmedEmail, unconfirmedEmail == email {
-                        VStack(spacing: 6) {
-                            Text(String(localized: "auth.signIn.notConfirmed"))
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
-                            Button {
-                                Task { await resendConfirmation(to: unconfirmedEmail) }
-                            } label: {
-                                if isResendingConfirmation {
-                                    ProgressView()
-                                } else {
-                                    Text(String(localized: "auth.signIn.resendConfirmation"))
-                                }
-                            }
-                            .font(.subheadline.weight(.medium))
-                            .buttonStyle(.borderless)
-                            .frame(minHeight: 44)
-                            .disabled(isResendingConfirmation)
-                        }
-                        .transition(.opacity)
-                    }
-
-                    // Terms (sign up only)
-                    if mode == .signUp {
-                        Text(String(localized: "auth.agreeTerms"))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
+                // Password field
+                AuthTextField(
+                    icon: "lock",
+                    placeholder: String(localized: "auth.password"),
+                    text: $password,
+                    isSecure: true,
+                    textContentType: mode == .signUp ? .newPassword : .password,
+                    errorMessage: hasInteractedPassword ? passwordError : nil,
+                    submitLabel: mode == .signUp ? .next : .go,
+                    onSubmit: {
+                        if mode == .signUp { focus = .confirmPassword } else { submit() }
+                    },
+                    focus: $focus,
+                    field: .password
+                )
+                .onChange(of: password) {
+                    validatePassword()
+                    if mode == .signUp && hasInteractedConfirm {
+                        validateConfirmPassword()
                     }
                 }
-                .padding(24)
+
+                // Password strength (sign up only)
+                if mode == .signUp && !password.isEmpty {
+                    PasswordStrengthView(password: password)
+                        .padding(.horizontal, 4)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+
+                // Confirm password (sign up only)
+                if mode == .signUp {
+                    AuthTextField(
+                        icon: "lock.badge.checkmark",
+                        placeholder: String(localized: "auth.confirmPassword"),
+                        text: $confirmPassword,
+                        isSecure: true,
+                        textContentType: .newPassword,
+                        errorMessage: hasInteractedConfirm ? confirmError : nil,
+                        isValid: hasInteractedConfirm && confirmError == nil && !confirmPassword.isEmpty ? true : nil,
+                        submitLabel: .go,
+                        onSubmit: { submit() },
+                        focus: $focus,
+                        field: .confirmPassword
+                    )
+                    .onChange(of: confirmPassword) { validateConfirmPassword() }
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+            }
+
+            // Forgot password (sign in only)
+            if mode == .signIn {
+                HStack {
+                    Spacer()
+                    Button(String(localized: "auth.forgotPassword")) {
+                        showForgotPassword = true
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .buttonStyle(.borderless)
+                    .frame(minHeight: 44)
+                }
+                .padding(.top, -8)
+            }
+
+            // Submit button
+            AuthButton(
+                title: mode == .signIn ? String(localized: "auth.signIn") : String(localized: "auth.createAccount"),
+                isLoading: isLoading,
+                disabled: !isFormValid
+            ) {
+                submit()
+            }
+            .buttonBorderShape(.capsule)
+
+            // Sign-in refused: the address was never confirmed (A1).
+            if mode == .signIn, let unconfirmedEmail, unconfirmedEmail == email {
+                VStack(spacing: 6) {
+                    Text(String(localized: "auth.signIn.notConfirmed"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    Button {
+                        Task { await resendConfirmation(to: unconfirmedEmail) }
+                    } label: {
+                        if isResendingConfirmation {
+                            ProgressView()
+                        } else {
+                            Text(String(localized: "auth.signIn.resendConfirmation"))
+                        }
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .buttonStyle(.borderless)
+                    .frame(minHeight: 44)
+                    .disabled(isResendingConfirmation)
+                }
+                .transition(.opacity)
+            }
+
+            // Terms (sign up only) — real links to both documents.
+            if mode == .signUp {
+                Text(AuthLinks.agreeToTerms())
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 24)
+    }
+
+    /// Return on the last field, or the button.
+    private func submit() {
+        guard !isLoading else { return }
+        Task { await authenticate() }
     }
 
     private func resendConfirmation(to address: String) async {

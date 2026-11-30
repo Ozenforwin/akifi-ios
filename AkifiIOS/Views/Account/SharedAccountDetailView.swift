@@ -215,7 +215,7 @@ struct SharedAccountDetailView: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(cover == nil && !colored ? AnyShapeStyle(.primary.opacity(0.7)) : AnyShapeStyle(palette.primary))
                     Text(cm.formatBalance(balance.displayAmount))
-                        .font(.system(size: 32, weight: .bold, design: .rounded))
+                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
                         .foregroundStyle(cm.showsNegative(balance.displayAmount) ? palette.expense : palette.primary)
                         .monospacedDigit()
                         .minimumScaleFactor(0.7)
@@ -305,8 +305,9 @@ struct SharedAccountDetailView: View {
             .frame(width: 28, height: 28)
             .overlay {
                 Text(letter)
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(.white)
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
             }
     }
 
@@ -318,7 +319,8 @@ struct SharedAccountDetailView: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "person.2.badge.plus")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .foregroundStyle(.white)
                     .frame(width: 34, height: 34)
                     .background(
@@ -375,11 +377,36 @@ struct SharedAccountDetailView: View {
                 hasSuggestions: !settlementVM.suggestions.isEmpty,
                 members: memberWeights
             )
-            LazyVStack(alignment: .leading, spacing: 8) {
+            // Rows grouped by day, one card per day (1.6.1). The settlement
+            // state is an icon on each row's second line; the legend says
+            // once what the icons mean.
+            let states = rows.compactMap { Self.settlementState(for: $0, context: context) }
+            LazyVStack(alignment: .leading, spacing: 0) {
                 Text(String(localized: "transactions.recent"))
                     .font(.headline)
-                ForEach(rows) { tx in
-                    transactionRow(for: tx, context: context)
+                if !states.isEmpty {
+                    settlementLegend(Set(states))
+                        .padding(.top, 4)
+                }
+                ForEach(TransactionDayGrouping.groups(rows)) { group in
+                    TransactionDayHeader(
+                        title: TransactionDayGrouping.title(for: group.day),
+                        total: dataStore.dayTotalText(group.transactions, scopeAccountId: account.id, currencyManager: cm)
+                    )
+                    .padding(.horizontal, 4)
+                    .padding(.top, 16)
+                    .padding(.bottom, 6)
+                    // The screen's cards carry a hairline on the white page.
+                    VStack(spacing: 0) {
+                        ForEach(Array(group.transactions.enumerated()), id: \.element.id) { index, tx in
+                            transactionRow(for: tx, context: context)
+                                .background(TransactionGroupBackground(position: .at(index, of: group.transactions.count)))
+                        }
+                    }
+                    .overlay(
+                        RoundedRectangle(cornerRadius: TransactionGroupBackground.radius, style: .continuous)
+                            .stroke(Color.primary.opacity(0.06), lineWidth: 0.5)
+                    )
                 }
             }
         }
@@ -403,34 +430,54 @@ struct SharedAccountDetailView: View {
             HapticManager.light()
             sheetTxn = tx
         } label: {
+            // The state is an icon at the start of the second line — the
+            // pill laid over the row ran into its note (Vladimir: «все что
+            // то прилипает»).
             TransactionRowView(
                 transaction: tx,
                 category: dataStore.category(for: tx),
-                account: account
-            )
-            // Badge sits in the bottom-right inside the card. Using overlay
-            // keeps `TransactionRowView` itself unchanged (it's reused across
-            // Home, Search, etc.) — surgery there would ripple. The 12pt
-            // inset matches the row's internal padding so the pill aligns
-            // with the rest of the row chrome.
-            .overlay(alignment: .bottomTrailing) {
-                if let state {
-                    settlementBadge(for: tx, state: state, context: context)
-                        .padding(.trailing, 12)
-                        .padding(.bottom, 10)
-                        .allowsHitTesting(false)
+                account: account,
+                showsAccount: false,
+                mark: state.map { state in
+                    TransactionRowMark(
+                        icon: state.icon,
+                        tint: state.tint,
+                        label: state.localizedTitle(settled: context.settledCount(tx), total: context.nonPayerCount)
+                    )
                 }
-            }
+            )
+            // A settled row fades; its card doesn't.
+            .opacity(state == .full ? 0.5 : 1.0)
         }
         .buttonStyle(.plain)
-        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .opacity(state == .full ? 0.55 : 1.0)
+        .contentShape(Rectangle())
         .contextMenu {
             // M7: no recording on approximate (offline) numbers.
             if settlementVM.canRecordSettlements {
                 quickAction(for: tx, state: state ?? .open, context: context)
             }
         }
+    }
+
+    /// «⌛ Ожидает расчёта  ✓ Учтено в расчёте» — once above the list, for
+    /// the states its rows show.
+    private func settlementLegend(_ states: Set<TxnSettleState>) -> some View {
+        HStack(spacing: 14) {
+            ForEach([TxnSettleState.open, .partial, .full].filter(states.contains), id: \.self) { state in
+                Label {
+                    Text(state == .partial
+                         ? String(localized: "sharedAccount.tx.legend.partial")
+                         : state.localizedTitle(settled: 0, total: 0))
+                } icon: {
+                    Image(systemName: state.icon).foregroundStyle(state.tint)
+                }
+                .labelStyle(.titleAndIcon)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
     }
 
     /// Status capsule shown inside the row card. Color and copy reflect
@@ -505,7 +552,7 @@ struct SharedAccountDetailView: View {
 
     // MARK: - Per-tx settlement state
 
-    enum TxnSettleState: Equatable {
+    enum TxnSettleState: Equatable, Hashable {
         case open
         case partial
         case full

@@ -1,8 +1,9 @@
 import XCTest
 @testable import AkifiIOS
 
-/// `AnalyticsViewModel.cashflowData` — bucketing for the cashflow chart —
-/// and `BudgetMath.minDailySafeToSpend` (extracted from DailyLimitWidget).
+/// `AnalyticsViewModel.cashflowData` — bucketing for the cashflow chart,
+/// zero-filled — and `BudgetMath.minDailySafeToSpend` (extracted from
+/// DailyLimitWidget).
 @MainActor
 final class AnalyticsViewModelTests: XCTestCase {
 
@@ -45,67 +46,98 @@ final class AnalyticsViewModelTests: XCTestCase {
 
     // MARK: - cashflowData
 
-    func test_cashflowData_bucketsChronologically() {
-        // Feed days out of order — output buckets must be sorted by date,
-        // not by dictionary order (the old implementation's bar-shuffle bug).
-        let vm = AnalyticsViewModel()
-        vm.selectedPeriod = .week
+    /// Moscow, Monday-first; "now" = Saturday 2026-11-28 15:00 local.
+    private var calendar: Calendar {
+        AnalyticsPeriodMath.calendar(timeZone: TimeZone(identifier: "Europe/Moscow")!, firstWeekday: 2)
+    }
+
+    private var now: Date {
+        calendar.date(from: DateComponents(year: 2026, month: 11, day: 28, hour: 15))!
+    }
+
+    private func points(_ txs: [Transaction], _ period: WidgetPeriod) -> [CashflowPoint] {
+        let cal = calendar
+        let window = AnalyticsPeriodMath.window(for: period, now: now, calendar: cal)
+        return AnalyticsViewModel.cashflowData(
+            from: txs, window: window, now: now, calendar: cal,
+            amount: { self.store.amountInBaseDisplay($0) }
+        )
+    }
+
+    func test_cashflowData_bucketsChronologically_andFillsEmptyDays() {
+        // Days out of order — buckets are sorted by date, not by dictionary
+        // order (the old bar-shuffle bug); the quiet days are zero bars.
         let txs = [
-            makeTx(id: "t1", amountNative: 100_00, type: .expense, date: dateStr(daysAgo: 1)),
-            makeTx(id: "t2", amountNative: 200_00, type: .expense, date: dateStr(daysAgo: 5)),
-            makeTx(id: "t3", amountNative: 300_00, type: .expense, date: dateStr(daysAgo: 3))
+            makeTx(id: "t1", amountNative: 100_00, type: .expense, date: "2026-11-27"),
+            makeTx(id: "t2", amountNative: 200_00, type: .expense, date: "2026-11-23"),
+            makeTx(id: "t3", amountNative: 300_00, type: .expense, date: "2026-11-25"),
         ]
 
-        let points = vm.cashflowData(from: txs, dataStore: store)
+        let week = points(txs, .week)
 
-        XCTAssertEqual(points.count, 3)
-        XCTAssertEqual(points.map(\.expense), [200, 300, 100], "oldest bucket first, newest last")
+        XCTAssertEqual(week.map(\.key), ["2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28"],
+                       "Monday through today, oldest first")
+        XCTAssertEqual(week.map(\.expense), [200, 0, 300, 0, 100, 0], "empty days are zero, not dropped")
     }
 
     func test_cashflowData_separatesIncomeAndExpense() {
-        let vm = AnalyticsViewModel()
-        vm.selectedPeriod = .week
-        let day = dateStr(daysAgo: 2)
         let txs = [
-            makeTx(id: "t1", amountNative: 500_00, type: .income, date: day),
-            makeTx(id: "t2", amountNative: 150_00, type: .expense, date: day)
+            makeTx(id: "t1", amountNative: 500_00, type: .income, date: "2026-11-26"),
+            makeTx(id: "t2", amountNative: 150_00, type: .expense, date: "2026-11-26"),
         ]
 
-        let points = vm.cashflowData(from: txs, dataStore: store)
+        let day = points(txs, .week).first { $0.key == "2026-11-26" }
 
-        XCTAssertEqual(points.count, 1, "same day folds into one bucket")
-        XCTAssertEqual(points[0].income, 500)
-        XCTAssertEqual(points[0].expense, 150)
+        XCTAssertEqual(day?.income, 500)
+        XCTAssertEqual(day?.expense, 150, "same day folds into one bucket")
     }
 
     func test_cashflowData_excludesTransfers() {
-        let vm = AnalyticsViewModel()
-        vm.selectedPeriod = .week
         let txs = [
-            makeTx(id: "t1", amountNative: 100_00, type: .expense, date: dateStr(daysAgo: 1)),
-            makeTx(id: "t2", amountNative: 900_00, type: .expense, date: dateStr(daysAgo: 1), transferGroupId: "g1"),
-            makeTx(id: "t3", amountNative: 900_00, type: .transfer, date: dateStr(daysAgo: 1))
+            makeTx(id: "t1", amountNative: 100_00, type: .expense, date: "2026-11-27"),
+            makeTx(id: "t2", amountNative: 900_00, type: .expense, date: "2026-11-27", transferGroupId: "g1"),
+            makeTx(id: "t3", amountNative: 900_00, type: .transfer, date: "2026-11-27"),
         ]
 
-        let points = vm.cashflowData(from: txs, dataStore: store)
+        let day = points(txs, .week).first { $0.key == "2026-11-27" }
 
-        XCTAssertEqual(points.count, 1)
-        XCTAssertEqual(points[0].expense, 100, "transfer legs must not inflate cashflow")
+        XCTAssertEqual(day?.expense, 100, "transfer legs must not inflate cashflow")
     }
 
-    func test_cashflowData_monthPeriod_bucketsByWeek() {
-        let vm = AnalyticsViewModel()
-        vm.selectedPeriod = .month
-        // Two txs in the same ISO week, one clearly in another week.
+    func test_cashflowData_monthPeriod_bucketsByWeek_clippedToTheMonth() {
         let txs = [
-            makeTx(id: "t1", amountNative: 100_00, type: .expense, date: dateStr(daysAgo: 0)),
-            makeTx(id: "t2", amountNative: 200_00, type: .expense, date: dateStr(daysAgo: 14))
+            makeTx(id: "t1", amountNative: 100_00, type: .expense, date: "2026-11-28"),
+            makeTx(id: "t2", amountNative: 200_00, type: .expense, date: "2026-11-01"),
+            makeTx(id: "outside", amountNative: 999_00, type: .expense, date: "2026-10-31"),
         ]
 
-        let points = vm.cashflowData(from: txs, dataStore: store)
+        let month = points(txs, .month)
 
-        XCTAssertEqual(points.count, 2, "14 days apart always lands in different week buckets")
-        XCTAssertEqual(points.first?.expense, 200, "older week first")
+        // 1 Nov is a Sunday: its week (Mon 26 Oct) is clipped to the 1st.
+        XCTAssertEqual(month.map(\.key), ["2026-11-01", "2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23"])
+        XCTAssertEqual(month.map(\.expense), [200, 0, 0, 0, 100], "31 October is not November")
+        XCTAssertEqual(DayKey.day(month[0].end, timeZone: calendar.timeZone), "2026-11-02", "the clipped week is one day")
+    }
+
+    func test_cashflowData_yearPeriod_monthsThroughTheCurrentOne() {
+        let txs = [makeTx(id: "t1", amountNative: 100_00, type: .income, date: "2026-03-15")]
+
+        let year = points(txs, .year)
+
+        XCTAssertEqual(year.count, 11, "January … November, December has not begun")
+        XCTAssertEqual(year.first?.key, "2026-01-01")
+        XCTAssertEqual(year.map(\.income), [0, 0, 100, 0, 0, 0, 0, 0, 0, 0, 0])
+    }
+
+    func test_cashflowData_laterDatedRowGetsItsBucket() {
+        // A row dated later this week still shows (buckets run through it).
+        let txs = [makeTx(id: "t1", amountNative: 100_00, type: .expense, date: "2026-11-29")]
+
+        let week = points(txs, .week)
+
+        XCTAssertEqual(week.last?.key, "2026-11-29")
+        XCTAssertEqual(week.last?.expense, 100)
+        XCTAssertEqual(week.count, 7)
     }
 
     // MARK: - minDailySafeToSpend

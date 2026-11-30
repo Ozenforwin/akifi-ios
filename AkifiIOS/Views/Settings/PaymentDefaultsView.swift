@@ -42,9 +42,15 @@ struct PaymentDefaultsView: View {
 
             if sharedAccounts.isEmpty {
                 Section {
-                    Text(String(localized: "settings.paymentDefaults.noShared"))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    // The accounts come from the app's first load; «нет
+                    // общих счетов» only once it is in.
+                    if appViewModel.isInitialLoadComplete {
+                        Text(String(localized: "settings.paymentDefaults.noShared"))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        AkifiSkeletonRows(count: 2)
+                    }
                 }
             } else {
                 ForEach(sharedAccounts) { target in
@@ -69,6 +75,9 @@ struct PaymentDefaultsView: View {
                                     Text("\(src.icon) \(src.name)").tag(src.id as String?)
                                 }
                             }
+                            // The stored choice isn't known yet: not «Без
+                            // источника», and nothing to pick against.
+                            .akifiSkeleton(!viewModel.hasLoaded)
                         }
                     }
                 }

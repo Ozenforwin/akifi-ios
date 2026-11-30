@@ -45,7 +45,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>Akifi uses the camera to scan receipts and automatically create transactions</string>
+	<string>Akifi uses the camera to scan receipts and to show price tags in your currency</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Akifi uses the microphone to add transactions by voice and for voice messages to the AI financial assistant</string>
 	<key>NSPhotoLibraryUsageDescription</key>
@@ -81,6 +81,14 @@
 			<string>Голосом</string>
 			<key>UIApplicationShortcutItemType</key>
 			<string>ru.akifi.app.quickEntry.voice</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>dollarsign.arrow.circlepath</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Пересчёт цен</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>ru.akifi.app.priceScan</string>
 		</dict>
 	</array>
 	<key>UIBackgroundModes</key>

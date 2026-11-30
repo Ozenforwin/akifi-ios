@@ -13,6 +13,10 @@ struct ShareConversationSheet: View {
     @State private var emailInput = ""
     @State private var permission: SharePermission = .read
     @State private var existingShares: [AiConversationShare] = []
+    /// The shares came back (or failed): until then «Никому не открыто»
+    /// would be a guess — a skeleton row instead (device feedback
+    /// 2026-11-29).
+    @State private var hasLoadedShares = false
     @State private var profilesById: [String: Profile] = [:]
     @State private var isLoading = false
     @State private var errorMessage: String?
@@ -57,7 +61,15 @@ struct ShareConversationSheet: View {
                 }
 
                 Section(String(localized: "share.conversation.access")) {
-                    if existingShares.isEmpty {
+                    if AkifiLoadState.showsSkeleton(hasLoaded: hasLoadedShares, hasData: !existingShares.isEmpty) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(String(localized: "share.conversation.email"))
+                                .font(.subheadline)
+                            Text(String(localized: "share.conversation.permission.read"))
+                                .font(.caption2)
+                        }
+                        .akifiSkeleton(true)
+                    } else if existingShares.isEmpty {
                         Text(String(localized: "share.conversation.noShares"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -148,6 +160,7 @@ struct ShareConversationSheet: View {
     }
 
     private func reloadShares() async {
+        defer { hasLoadedShares = true }
         do {
             let shares = try await repo.listShares(conversationId: conversation.id)
             existingShares = shares

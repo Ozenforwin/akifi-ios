@@ -15,17 +15,40 @@ struct BudgetsTabView: View {
         }
     }
 
+    /// `.budgets`; the screenshot harness may open «Подписки»
+    /// (`-AkifiUIHarnessBudgetsSegment subscriptions`).
+    private static var initialSegment: Segment {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-AkifiUIHarnessBudgetsSegment"), i + 1 < args.count,
+           let segment = Segment(rawValue: args[i + 1]) {
+            return segment
+        }
+        #endif
+        return .budgets
+    }
+
     @Environment(AppViewModel.self) private var appViewModel
     @State private var viewModel = BudgetsViewModel()
-    @State private var segment: Segment = .budgets
+    @State private var segment: Segment = Self.initialSegment
     /// The tour: its budgets / subscriptions steps open their segment.
     @Environment(SpotlightManager.self) private var spotlight: SpotlightManager?
     @State private var showSubscriptionForm = false
     @State private var editingSubscription: SubscriptionTracker?
+    /// A tapped subscription's card (it used to open the edit form).
+    @State private var viewingSubscription: SubscriptionTracker?
+    /// The archive is folded away until asked for.
+    @State private var showsSubscriptionArchive = false
     @State private var subscriptionsVM = SubscriptionsViewModel()
     @State private var sharingBudget: Budget?
     @State private var historyBudget: BudgetHistoryTarget?
-    @ScaledMetric(relativeTo: .body) private var subscriptionIconSize: CGFloat = 40
+    /// Asked before archiving — a full swipe used to archive at once, and
+    /// an archived budget can't be brought back from the app.
+    @State private var pendingArchive: Budget?
+    /// Asked before moving a subscription to the archive.
+    @State private var pendingArchiveSubscription: SubscriptionTracker?
+    /// A failed archive (it used to be swallowed by `try?`).
+    @State private var actionError: String?
 
     /// Metrics travel with the budget so the sheet's header matches the
     /// card that was tapped without recomputing them.
@@ -36,18 +59,36 @@ struct BudgetsTabView: View {
     }
 
     private var dataStore: DataStore { appViewModel.dataStore }
-    private var isNewUser: Bool { dataStore.transactions.isEmpty }
 
-    /// Monthly-equivalent commitment of the active subscriptions, in base
-    /// currency kopecks (the display currency conversion happens in
-    /// `formatAmount`). Mixed-currency lists must be FX-normalized before
-    /// summing — see `BudgetMath.activeSubscriptionsMonthlyTotalInBase`.
-    private var activeSubscriptionsMonthlyTotal: Int64 {
-        BudgetMath.activeSubscriptionsMonthlyTotalInBase(
-            subscriptions: isNewUser ? DemoData.subscriptions : dataStore.subscriptions,
-            currencyContext: dataStore.currencyContext
+    /// What each segment shows — its OWN items decide (the demo used to
+    /// cover real budgets until the first operation, BudgetOverview).
+    /// «Loading» only until the session's first answer: a cold start showed
+    /// the demo or «Создайте первый бюджет» before it, and a pull on an
+    /// empty segment replaced it with a spinner (device feedback
+    /// 2026-11-29).
+    private var budgetsContent: BudgetOverview.Content {
+        BudgetOverview.content(
+            hasItems: !dataStore.budgets.isEmpty,
+            hasTransactions: !dataStore.transactions.isEmpty,
+            isLoading: appViewModel.isWaitingForFirstAnswer
         )
     }
+
+    private var subscriptionsContent: BudgetOverview.Content {
+        BudgetOverview.content(
+            hasItems: !dataStore.subscriptions.isEmpty,
+            hasTransactions: !dataStore.transactions.isEmpty,
+            isLoading: appViewModel.isWaitingForFirstAnswer
+        )
+    }
+
+    /// Totals, this month, the next seven days and the soonest-first
+    /// groups (`SubscriptionOverview`), FX-normalized into the base currency.
+    private func subscriptionOverview(_ subscriptions: [SubscriptionTracker]) -> SubscriptionOverview {
+        SubscriptionOverview.make(subscriptions, currency: dataStore.currencyContext)
+    }
+
+    private var subscriptionMoney: SubscriptionMoney { SubscriptionMoney(currencyManager: appViewModel.currencyManager) }
 
     var body: some View {
         // Server numbers when available (identical for every member of a
@@ -73,198 +114,13 @@ struct BudgetsTabView: View {
 
                 // MARK: - Budgets
                 if segment == .budgets {
-                if isNewUser {
-                    // Demo budget with blur
-                    Section {
-                        let metrics = BudgetMath.compute(budget: DemoData.budget, transactions: DemoData.transactions, subscriptions: DemoData.subscriptions, categories: DemoData.categories, currencyContext: dataStore.currencyContext)
-                        BudgetCardView(budget: DemoData.budget, metrics: metrics, categories: DemoData.categories)
-                            .listRowSeparator(.hidden)
-                            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                            .listRowBackground(Color.clear)
-                            .demoBlur(
-                                hint: String(localized: "welcome.budgetHint"),
-                                buttonTitle: String(localized: "common.create")
-                            ) { viewModel.showForm = true }
-                    }
-                } else if dataStore.isLoading && dataStore.budgets.isEmpty {
-                    Section { LoadingView() }
-                        .listRowSeparator(.hidden)
-                } else if !dataStore.budgets.isEmpty {
-                    // Health summary
-                    if budgetsWithMetrics.count > 1 {
-                        Section {
-                            BudgetHealthSummaryView(
-                                budgets: budgetsWithMetrics.map(\.budget),
-                                allMetrics: budgetsWithMetrics.map(\.resolved.metrics)
-                            )
-                        }
-                        .listRowSeparator(.hidden)
-                        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                        .listRowBackground(Color.clear)
-                    }
-
-                    Section {
-                        ForEach(Array(budgetsWithMetrics.enumerated()), id: \.element.budget.id) { index, item in
-                            let budget = item.budget
-                            let resolved = item.resolved
-                            BudgetCardView(
-                                budget: budget,
-                                metrics: resolved.metrics,
-                                categories: dataStore.categories,
-                                serverCategories: resolved.server?.categories ?? [],
-                                isPartial: resolved.isPartial
-                            )
-                                .spotlight(index == 0 ? .budgetCard : nil)
-                                .listRowSeparator(.hidden)
-                                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                                .listRowBackground(Color.clear)
-                                .contentShape(Rectangle())
-                                // The long-press preview lifts the card itself.
-                                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: CardStyle.Size.regular.cornerRadius, style: .continuous))
-                                .onTapGesture {
-                                    historyBudget = BudgetHistoryTarget(budget: budget, resolved: resolved)
-                                }
-                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button(role: .destructive) {
-                                        Task {
-                                            await viewModel.deleteBudget(budget)
-                                            await dataStore.loadAll()
-                                        }
-                                    } label: {
-                                        Label(String(localized: "budget.archive"), systemImage: "archivebox.fill")
-                                    }
-                                }
-                                .swipeActions(edge: .leading) {
-                                    Button {
-                                        viewModel.editingBudget = budget
-                                    } label: {
-                                        Label(String(localized: "common.edit"), systemImage: "pencil")
-                                    }
-                                    .tint(.blue)
-                                }
-                                .contextMenu {
-                                    Button {
-                                        viewModel.editingBudget = budget
-                                    } label: {
-                                        Label(String(localized: "common.edit"), systemImage: "pencil")
-                                    }
-                                    Button {
-                                        sharingBudget = budget
-                                    } label: {
-                                        Label(String(localized: "common.share"), systemImage: "person.badge.plus")
-                                    }
-                                }
-                        }
-                    }
-                } else {
-                    Section {
-                        EmptyStateView(
-                            title: String(localized: "budget.noBudgets"),
-                            systemImage: "wallet.bifold.fill",
-                            description: String(localized: "budget.noBudgets.description"),
-                            actionTitle: String(localized: "common.create")
-                        ) { viewModel.showForm = true }
-                    }
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
-                }
+                    budgetsSection(budgetsWithMetrics)
                 }
 
                 // MARK: - Subscriptions
                 if segment == .subscriptions {
-                Section {
-                    if activeSubscriptionsMonthlyTotal > 0 {
-                        Text(String(localized: "subscriptions.monthlyTotal.\(appViewModel.currencyManager.formatAmount(activeSubscriptionsMonthlyTotal.displayAmount, wholeUnits: true))"))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.top, 4)
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
-                    }
-
-                    if isNewUser {
-                        // Demo subscriptions with single blur overlay
-                        VStack(spacing: 8) {
-                            ForEach(DemoData.subscriptions) { sub in
-                                subscriptionRow(sub)
-                            }
-                        }
-                        .demoBlur(
-                            hint: String(localized: "welcome.subscriptionHint"),
-                            buttonTitle: String(localized: "subscriptions.add")
-                        ) { showSubscriptionForm = true }
-                        .spotlight(.subscriptions)
-                        .listRowSeparator(.hidden)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                        .listRowBackground(Color.clear)
-                    } else if dataStore.subscriptions.isEmpty {
-                        HStack {
-                            Spacer()
-                            VStack(spacing: 8) {
-                                Image(systemName: "repeat.circle")
-                                    .font(.largeTitle)
-                                    .foregroundStyle(.secondary)
-                                    .accessibilityHidden(true)
-                                Text(String(localized: "subscriptions.noActive"))
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(.vertical, 24)
-                            Spacer()
-                        }
-                        .spotlight(.subscriptions)
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
-                    } else {
-                        // The tour points at the first subscription.
-                        let firstSubscriptionId = subscriptionsByStatus.first { !$0.items.isEmpty }?.items.first?.id
-                        ForEach(subscriptionsByStatus, id: \.status) { group in
-                            if !group.items.isEmpty {
-                                Text(group.title)
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.top, 4)
-                                    .accessibilityAddTraits(.isHeader)
-                                    .listRowSeparator(.hidden)
-                                    .listRowBackground(Color.clear)
-                                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 0, trailing: 16))
-                                ForEach(group.items) { sub in
-                                    subscriptionRow(sub)
-                                        .spotlight(sub.id == firstSubscriptionId ? .subscriptions : nil)
-                                        .opacity(sub.status == .cancelled ? 0.55 : 1.0)
-                                        .listRowSeparator(.hidden)
-                                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                                        .listRowBackground(Color.clear)
-                                        .contentShape(Rectangle())
-                                        .onTapGesture { editingSubscription = sub }
-                                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                            Button(role: .destructive) {
-                                                Task {
-                                                    try? await SubscriptionTrackerRepository().delete(id: sub.id)
-                                                    await dataStore.loadAll()
-                                                }
-                                            } label: {
-                                                Label(String(localized: "common.delete"), systemImage: "trash.fill")
-                                            }
-                                        }
-                                        .swipeActions(edge: .leading) {
-                                            Button {
-                                                editingSubscription = sub
-                                            } label: {
-                                                Label(String(localized: "common.edit"), systemImage: "pencil")
-                                            }
-                                            .tint(.blue)
-                                        }
-                                }
-                            }
-                        }
-                    }
+                    subscriptionsSection
                 }
-                }
-
             }
             .listStyle(.plain)
             // Rows are cards and caption-sized group titles — let each be
@@ -320,6 +176,7 @@ struct BudgetsTabView: View {
                     accounts: dataStore.accounts
                 ) {
                     await dataStore.loadAll()
+                    AchievementCenter.shared.requestCheck(dataStore: dataStore)
                 }
             }
             .sheet(item: $viewModel.editingBudget) { budget in
@@ -332,437 +189,385 @@ struct BudgetsTabView: View {
                 }
             }
             .sheet(item: $historyBudget) { target in
-                BudgetTransactionsSheet(budget: target.budget, resolved: target.resolved)
+                // The budget's screen: what's left, the chart against the
+                // plan, the facts, categories, operations and its actions.
+                BudgetDetailView(budget: target.budget, resolved: target.resolved)
             }
+            // One form for adding and editing a subscription (they used to
+            // be two forms with different labels).
             .sheet(isPresented: $showSubscriptionForm) {
-                SubscriptionFormView { name, amount, period, color, currency, reminderDays, lastDate, nextDate, categoryId, accountId in
-                    let created = await subscriptionsVM.create(
-                        name: name, amount: amount, period: period, color: color,
-                        currency: currency, reminderDays: reminderDays,
-                        lastPaymentDate: lastDate, nextPaymentDate: nextDate,
-                        categoryId: categoryId,
-                        accountId: accountId
-                    )
-                    guard created else {
-                        return subscriptionsVM.error ?? String(localized: "common.error")
-                    }
+                SubscriptionFormView {
                     await dataStore.loadAll()
-                    return nil
                 }
             }
             .sheet(item: $editingSubscription) { sub in
-                EditSubscriptionFormView(subscription: sub) {
+                SubscriptionFormView(subscription: sub) {
                     await dataStore.loadAll()
                 }
+            }
+            .sheet(item: $viewingSubscription) { sub in
+                SubscriptionDetailView(subscriptionId: sub.id, initial: sub)
             }
             .sheet(item: $sharingBudget) { budget in
                 ShareBudgetView(budget: budget)
             }
+            .confirmationDialog(
+                String(localized: "budget.archive.title"),
+                isPresented: Binding(
+                    get: { pendingArchive != nil },
+                    set: { if !$0 { pendingArchive = nil } }
+                ),
+                titleVisibility: .visible,
+                presenting: pendingArchive
+            ) { budget in
+                Button(String(localized: "budget.archive"), role: .destructive) {
+                    Task { await archive(budget) }
+                }
+            } message: { budget in
+                Text(String(localized: "budget.archive.message \(budget.name)"))
+            }
+            .confirmationDialog(
+                String(localized: "subscriptions.archive.title"),
+                isPresented: Binding(
+                    get: { pendingArchiveSubscription != nil },
+                    set: { if !$0 { pendingArchiveSubscription = nil } }
+                ),
+                titleVisibility: .visible,
+                presenting: pendingArchiveSubscription
+            ) { sub in
+                Button(String(localized: "subscriptions.archive.action"), role: .destructive) {
+                    Task { await archive(sub) }
+                }
+            } message: { sub in
+                Text(String(localized: "subscriptions.archive.message \(sub.serviceName)"))
+            }
+            .errorAlert($actionError)
         }
     }
 
-    // MARK: - Subscription grouping by status
+    // MARK: - Budgets segment
 
-    private struct SubscriptionGroup {
-        let status: SubscriptionTrackerStatus
-        let title: String
-        let items: [SubscriptionTracker]
-    }
-
-    private var subscriptionsByStatus: [SubscriptionGroup] {
-        let active = dataStore.subscriptions.filter { $0.status == .active }
-        let paused = dataStore.subscriptions.filter { $0.status == .paused }
-        let archive = dataStore.subscriptions.filter { $0.status == .cancelled }
-        return [
-            SubscriptionGroup(status: .active, title: String(localized: "subscriptions.section.active"), items: active),
-            SubscriptionGroup(status: .paused, title: String(localized: "subscriptions.section.paused"), items: paused),
-            SubscriptionGroup(status: .cancelled, title: String(localized: "subscriptions.section.archive"), items: archive)
-        ]
-    }
-
-    // MARK: - Subscription row
-
-    private func subscriptionRow(_ sub: SubscriptionTracker) -> some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 12) {
-                Circle()
-                    .fill(Color(hex: sub.iconColor ?? "#60A5FA"))
-                    .frame(width: subscriptionIconSize, height: subscriptionIconSize)
-                    .overlay {
-                        Text(String(sub.serviceName.prefix(1)).uppercased())
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(.white)
-                    }
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(sub.serviceName)
-                            .font(.subheadline.weight(.medium))
-                        if sub.status != .active {
-                            Image(systemName: sub.status.systemImage)
-                                .font(.caption2)
-                                .foregroundStyle(sub.status == .paused ? Color.warning : .secondary)
-                        }
-                    }
-                    Text(periodLabel(sub.billingPeriod))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+    @ViewBuilder
+    private func budgetsSection(_ budgetsWithMetrics: [(budget: Budget, resolved: ResolvedBudgetMetrics)]) -> some View {
+        switch budgetsContent {
+        case .demo:
+            // Demo budget with blur — a brand-new user with nothing yet.
+            Section {
+                let metrics = BudgetMath.compute(budget: DemoData.budget, transactions: DemoData.transactions, subscriptions: DemoData.subscriptions, categories: DemoData.categories, currencyContext: dataStore.currencyContext)
+                BudgetCardView(budget: DemoData.budget, metrics: metrics, categories: DemoData.categories)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    .listRowBackground(Color.clear)
+                    .demoBlur(
+                        hint: String(localized: "welcome.budgetHint"),
+                        buttonTitle: String(localized: "common.create")
+                    ) { viewModel.showForm = true }
+            }
+        case .loading:
+            // A budget card in its real shape, redacted, until the first
+            // answer (it was a spinner). Nothing spent: no coloured
+            // progress that could read as a number.
+            Section {
+                let metrics = BudgetMath.compute(budget: DemoData.budget, transactions: [], subscriptions: [], categories: DemoData.categories, currencyContext: dataStore.currencyContext)
+                BudgetCardView(budget: DemoData.budget, metrics: metrics, categories: DemoData.categories)
+                    .akifiSkeleton(true)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    .listRowBackground(Color.clear)
+            }
+        case .empty:
+            Section {
+                EmptyStateView(
+                    title: String(localized: "budget.noBudgets"),
+                    systemImage: "wallet.bifold.fill",
+                    description: String(localized: "budget.noBudgets.description"),
+                    actionTitle: String(localized: "common.create")
+                ) { viewModel.showForm = true }
+            }
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+        case .list:
+            // One summary card over two or more budgets: what is left, the
+            // bar, the states in words, how much a day (it replaced a line
+            // and a card that said the same twice).
+            if let summary = BudgetOverview.summary(
+                budgets: budgetsWithMetrics.map(\.budget),
+                metrics: budgetsWithMetrics.map(\.resolved.metrics),
+                currencyContext: dataStore.currencyContext
+            ) {
+                Section {
+                    BudgetHealthSummaryView(summary: summary)
                 }
-
-                Spacer()
-
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(formatSubscriptionAmount(sub))
-                        .font(.subheadline.weight(.semibold))
-                        .monospacedDigit()
-                    let days = sub.daysRemaining
-                    Text(subscriptionDueLabel(sub))
-                        .font(.caption)
-                        .foregroundStyle(days <= 3 ? Color.expense : .secondary)
-                }
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 6, trailing: 16))
+                .listRowBackground(Color.clear)
             }
 
-            // Billing-cycle progress: the system bar, solid colour (was a
-            // hand-made gradient bar).
-            ProgressView(value: min(max(sub.cycleProgress, 0), 1))
-                .tint(progressColor(daysRemaining: sub.daysRemaining))
-                .accessibilityHidden(true)
+            Section {
+                ForEach(Array(budgetsWithMetrics.enumerated()), id: \.element.budget.id) { index, item in
+                    budgetRow(item.budget, resolved: item.resolved, isFirst: index == 0)
+                }
+            }
         }
-        .akifiCard(.compact)
-        .accessibilityElement(children: .combine)
     }
 
-    private func progressColor(daysRemaining: Int) -> Color {
-        if daysRemaining <= 2 { return Color.expense }
-        if daysRemaining <= 7 { return Color.warning }
-        return Color.accent
+    private func budgetRow(_ budget: Budget, resolved: ResolvedBudgetMetrics, isFirst: Bool) -> some View {
+        // A button, not a tap gesture: VoiceOver announces it and the
+        // spending history it opens.
+        Button {
+            historyBudget = BudgetHistoryTarget(budget: budget, resolved: resolved)
+        } label: {
+            BudgetCardView(
+                budget: budget,
+                metrics: resolved.metrics,
+                categories: dataStore.categories,
+                serverCategories: resolved.server?.categories ?? [],
+                isPartial: resolved.isPartial
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .spotlight(isFirst ? .budgetCard : nil)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+        .listRowBackground(Color.clear)
+        // The long-press preview lifts the card itself.
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: CardStyle.Size.regular.cornerRadius, style: .continuous))
+        // No full swipe: archiving asks first.
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button(role: .destructive) {
+                pendingArchive = budget
+            } label: {
+                Label(String(localized: "budget.archive"), systemImage: "archivebox.fill")
+            }
+        }
+        .swipeActions(edge: .leading) {
+            Button {
+                viewModel.editingBudget = budget
+            } label: {
+                Label(String(localized: "common.edit"), systemImage: "pencil")
+            }
+            .tint(.blue)
+        }
+        .contextMenu {
+            Button {
+                viewModel.editingBudget = budget
+            } label: {
+                Label(String(localized: "common.edit"), systemImage: "pencil")
+            }
+            Button {
+                sharingBudget = budget
+            } label: {
+                Label(String(localized: "common.share"), systemImage: "person.badge.plus")
+            }
+            Button(role: .destructive) {
+                pendingArchive = budget
+            } label: {
+                Label(String(localized: "budget.archive"), systemImage: "archivebox")
+            }
+        }
     }
 
-    // One formatter per precision, not one per subscription row per render (P5).
-    private static let wholeAmountFormatter: NumberFormatter = {
-        let f = NumberFormatter()
-        f.numberStyle = .decimal
-        f.maximumFractionDigits = 0
-        f.minimumFractionDigits = 0
-        return f
-    }()
-
-    private static let centsAmountFormatter: NumberFormatter = {
-        let f = NumberFormatter()
-        f.numberStyle = .decimal
-        f.maximumFractionDigits = 2
-        f.minimumFractionDigits = 2
-        return f
-    }()
-
-    private func formatSubscriptionAmount(_ sub: SubscriptionTracker) -> String {
-        let amount = sub.amount.displayAmount
-        let cur = sub.currency?.uppercased() ?? "RUB"
-        let symbol: String = switch cur {
-        case "USD": "$"; case "EUR": "€"; case "RUB": "₽"
-        case "VND": "₫"; case "THB": "฿"; case "IDR": "Rp"
-        default: cur
+    private func archive(_ budget: Budget) async {
+        viewModel.error = nil
+        await viewModel.deleteBudget(budget)
+        if let error = viewModel.error {
+            HapticManager.error()
+            actionError = error
+        } else {
+            HapticManager.medium()
         }
-        let whole = cur == "RUB" || cur == "VND" || cur == "THB" || cur == "IDR"
-        let formatter = whole ? Self.wholeAmountFormatter : Self.centsAmountFormatter
-        let formatted = formatter.string(from: amount as NSDecimalNumber) ?? "0"
-        return "\(formatted) \(symbol)"
+        await dataStore.loadAll()
     }
 
-    private func subscriptionDueLabel(_ sub: SubscriptionTracker) -> String {
-        if sub.isOverdue {
-            return String(localized: "subscriptions.overdue.\(sub.daysOverdue)")
+    // MARK: - Subscriptions segment
+
+    @ViewBuilder
+    private var subscriptionsSection: some View {
+        Section {
+            switch subscriptionsContent {
+            case .demo:
+                // The demo, blurred, with its summary (single overlay).
+                subscriptionsOverviewBlock(DemoData.subscriptions, interactive: false)
+                    .demoBlur(
+                        hint: String(localized: "welcome.subscriptionHint"),
+                        buttonTitle: String(localized: "subscriptions.add")
+                    ) { showSubscriptionForm = true }
+                    .spotlight(.subscriptions)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                    .listRowBackground(Color.clear)
+            case .loading:
+                // The screen in its real shape, redacted, until the first
+                // answer (it was a spinner).
+                subscriptionsOverviewBlock(DemoData.subscriptions, interactive: false)
+                    .akifiSkeleton(true)
+                    .spotlight(.subscriptions)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                    .listRowBackground(Color.clear)
+            case .empty:
+                EmptyStateView(
+                    title: String(localized: "subscriptions.empty.title"),
+                    systemImage: "repeat.circle",
+                    description: String(localized: "subscriptions.empty.description"),
+                    actionTitle: String(localized: "subscriptions.add")
+                ) { showSubscriptionForm = true }
+                .spotlight(.subscriptions)
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+            case .list:
+                subscriptionsList(subscriptionOverview(dataStore.subscriptions))
+            }
         }
-        let days = sub.daysRemaining
-        return days == 0
-            ? String(localized: "subscriptions.today")
-            : String(localized: "subscriptions.inDays.\(days)")
     }
 
-    private func periodLabel(_ period: BillingPeriod) -> String {
-        switch period {
-        case .weekly: String(localized: "period.weekly")
-        case .monthly: String(localized: "period.monthly")
-        case .quarterly: String(localized: "period.quarterly")
-        case .yearly: String(localized: "period.yearly")
-        case .custom: String(localized: "period.custom")
+    /// The summary card and the week — over the demo or the skeleton.
+    private func subscriptionsOverviewBlock(_ subscriptions: [SubscriptionTracker], interactive: Bool) -> some View {
+        let overview = subscriptionOverview(subscriptions)
+        let byId = Dictionary(subscriptions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return VStack(spacing: 12) {
+            SubscriptionsSummaryCard(overview: overview, money: subscriptionMoney)
+            SubscriptionsWeekStrip(week: overview.week, subscriptions: byId, money: subscriptionMoney)
+            ForEach(overview.groups.flatMap(\.items)) { sub in
+                subscriptionRowView(sub)
+            }
         }
+        .allowsHitTesting(interactive)
+    }
+
+    /// Summary, the next seven days, then the active ones soonest first
+    /// (with each group's total), the paused ones, and the archive folded.
+    @ViewBuilder
+    private func subscriptionsList(_ overview: SubscriptionOverview) -> some View {
+        let byId = Dictionary(dataStore.subscriptions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        if overview.activeCount > 0 {
+            SubscriptionsSummaryCard(overview: overview, money: subscriptionMoney)
+                .subscriptionListRow(top: 4)
+            SubscriptionsWeekStrip(week: overview.week, subscriptions: byId, money: subscriptionMoney)
+                .subscriptionListRow()
+        }
+        // The tour points at the first subscription.
+        let firstId = (overview.groups.first?.items.first ?? overview.paused.first ?? overview.archived.first)?.id
+        ForEach(overview.groups) { group in
+            SubscriptionGroupHeader(title: horizonTitle(group.horizon), total: subscriptionMoney.base(group.totalBase))
+                .subscriptionListRow(top: 10, bottom: 0)
+            ForEach(group.items) { sub in
+                subscriptionListRow(sub, isFirst: sub.id == firstId)
+            }
+        }
+        if !overview.paused.isEmpty {
+            SubscriptionGroupHeader(title: String(localized: "subscriptions.section.paused"), total: nil)
+                .subscriptionListRow(top: 10, bottom: 0)
+            ForEach(overview.paused) { sub in
+                subscriptionListRow(sub, isFirst: sub.id == firstId)
+            }
+        }
+        if !overview.archived.isEmpty {
+            Button {
+                withAnimation(.snappy) { showsSubscriptionArchive.toggle() }
+            } label: {
+                HStack {
+                    Text(String(localized: "subscriptions.section.archive"))
+                        .font(.footnote.weight(.semibold))
+                    Text(verbatim: "\(overview.archived.count)")
+                        .font(.footnote)
+                        .monospacedDigit()
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .rotationEffect(.degrees(showsSubscriptionArchive ? 0 : -90))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(.secondary)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(showsSubscriptionArchive ? String(localized: "common.expanded") : String(localized: "common.collapsed"))
+            .subscriptionListRow(top: 6, bottom: 0)
+            if showsSubscriptionArchive {
+                ForEach(overview.archived) { sub in
+                    subscriptionListRow(sub, isFirst: sub.id == firstId)
+                }
+            }
+        }
+    }
+
+    private func horizonTitle(_ horizon: SubscriptionOverview.Horizon) -> String {
+        switch horizon {
+        case .soon: String(localized: "subscriptions.group.soon")
+        case .month: String(localized: "subscriptions.group.month")
+        case .later: String(localized: "subscriptions.group.later")
+        }
+    }
+
+    private func subscriptionRowView(_ sub: SubscriptionTracker) -> some View {
+        let calendar = AppDateFormatters.localCalendar
+        let category = sub.categoryId.flatMap { id in dataStore.displayCategories.first { $0.id == id } }
+        return SubscriptionListRowView(
+            subscription: sub,
+            nextDate: SubscriptionOverview.nextCharge(of: sub, today: calendar.startOfDay(for: Date()), calendar: calendar),
+            categoryName: category.map { "\($0.icon) \($0.name)" },
+            money: subscriptionMoney
+        )
+    }
+
+    private func subscriptionListRow(_ sub: SubscriptionTracker, isFirst: Bool) -> some View {
+        Button {
+            viewingSubscription = sub
+        } label: {
+            subscriptionRowView(sub)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(String(localized: "subscriptions.row.hint"))
+        .spotlight(isFirst ? .subscriptions : nil)
+        .opacity(sub.status == .cancelled ? 0.55 : 1.0)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+        .listRowBackground(Color.clear)
+        // «Удалить» only ever moved a subscription to the archive (soft
+        // delete) — now it says so, asks first, and an archived one has
+        // nothing to swipe.
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if sub.status != .cancelled {
+                Button(role: .destructive) {
+                    pendingArchiveSubscription = sub
+                } label: {
+                    Label(String(localized: "subscriptions.archive.action"), systemImage: "archivebox.fill")
+                }
+            }
+        }
+        .swipeActions(edge: .leading) {
+            Button {
+                editingSubscription = sub
+            } label: {
+                Label(String(localized: "common.edit"), systemImage: "pencil")
+            }
+            .tint(.blue)
+        }
+    }
+
+    private func archive(_ sub: SubscriptionTracker) async {
+        subscriptionsVM.error = nil
+        await subscriptionsVM.delete(sub)
+        if let error = subscriptionsVM.error {
+            HapticManager.error()
+            actionError = error
+        } else {
+            HapticManager.medium()
+        }
+        await dataStore.loadAll()
     }
 }
 
-// MARK: - Edit Subscription Form
-
-struct EditSubscriptionFormView: View {
-    @Environment(AppViewModel.self) private var appViewModel
-    @Environment(\.dismiss) private var dismiss
-    let subscription: SubscriptionTracker
-    let onSave: () async -> Void
-
-    @State private var viewModel = SubscriptionsViewModel()
-
-    @State private var name: String = ""
-    @State private var amountText: String = ""
-    @State private var period: BillingPeriod = .monthly
-    @State private var selectedCurrency: CurrencyCode = .rub
-    @State private var selectedColor: String = "#60A5FA"
-    @State private var reminderDays: Int = 1
-    @State private var selectedCategoryId: String?
-    @State private var selectedAccountId: String?
-    @State private var isSaving = false
-    @State private var status: SubscriptionTrackerStatus = .active
-    @State private var errorMessage: String?
-
-    private var expenseCategories: [Category] {
-        appViewModel.dataStore.displayCategories.filter { $0.type == .expense }
-    }
-
-    private var accounts: [Account] {
-        appViewModel.dataStore.accounts
-    }
-
-    @State private var specifyLastPayment = false
-    @State private var lastPaymentDate: Date = Calendar.current.startOfDay(for: Date())
-    @State private var nextPaymentDate: Date = Calendar.current.startOfDay(for: Date())
-    @State private var nextManuallyEdited = false
-
-    @State private var showHistory = false
-
-    private let colors = ["#60A5FA", "#4ADE80", "#F472B6", "#FBBF24", "#A78BFA", "#FB923C", "#F87171", "#34D399"]
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section(String(localized: "subscriptions.subscription")) {
-                    TextField(String(localized: "common.name"), text: $name)
-                    TextField(String(localized: "common.amount"), text: $amountText)
-                        .keyboardType(.decimalPad)
-                    // User-action bindings, NOT .onChange — onChange also
-                    // fires on prefill()'s programmatic assignments, which
-                    // latched nextManuallyEdited and froze auto-recalc (bug:
-                    // setting the last-payment date never moved the next one).
-                    Picker(String(localized: "common.period"), selection: Binding(
-                        get: { period },
-                        set: { period = $0; recalcNextIfAuto() }
-                    )) {
-                        Text(String(localized: "billingPeriod.weekly")).tag(BillingPeriod.weekly)
-                        Text(String(localized: "billingPeriod.monthly")).tag(BillingPeriod.monthly)
-                        Text(String(localized: "billingPeriod.quarterly")).tag(BillingPeriod.quarterly)
-                        Text(String(localized: "billingPeriod.yearly")).tag(BillingPeriod.yearly)
-                    }
-                    HStack {
-                        Text(String(localized: "common.currency"))
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        ActiveCurrencyPicker(selection: $selectedCurrency)
-                    }
-                    .frame(minHeight: 44)
-
-                    Picker(String(localized: "subscriptions.category"), selection: $selectedCategoryId) {
-                        Text(String(localized: "subscriptions.noCategory")).tag(String?.none)
-                        ForEach(expenseCategories, id: \.id) { cat in
-                            Text("\(cat.icon) \(cat.name)").tag(String?(cat.id))
-                        }
-                    }
-
-                    Picker(String(localized: "subscription.account"), selection: $selectedAccountId) {
-                        Text(String(localized: "subscription.account.none")).tag(String?.none)
-                        ForEach(accounts, id: \.id) { account in
-                            Text("\(account.icon) \(account.name)").tag(String?(account.id))
-                        }
-                    }
-                }
-
-                Section {
-                    Picker(String(localized: "subscriptions.status"), selection: $status.withHaptic()) {
-                        Text(String(localized: "subscriptions.status.active")).tag(SubscriptionTrackerStatus.active)
-                        Text(String(localized: "subscriptions.status.paused")).tag(SubscriptionTrackerStatus.paused)
-                        Text(String(localized: "subscriptions.status.cancelled")).tag(SubscriptionTrackerStatus.cancelled)
-                    }
-                    .pickerStyle(.segmented)
-                } footer: {
-                    Text(statusFooter(status))
-                }
-
-                Section {
-                    Toggle(String(localized: "subscriptions.specifyLastPayment"), isOn: Binding(
-                        get: { specifyLastPayment },
-                        set: { specifyLastPayment = $0; recalcNextIfAuto() }
-                    ))
-                    if specifyLastPayment {
-                        DatePicker(
-                            String(localized: "subscriptions.lastPayment"),
-                            selection: Binding(
-                                get: { lastPaymentDate },
-                                set: { lastPaymentDate = $0; recalcNextIfAuto() }
-                            ),
-                            displayedComponents: .date
-                        )
-                    }
-                    DatePicker(
-                        String(localized: "subscriptions.nextPayment"),
-                        selection: Binding(
-                            get: { nextPaymentDate },
-                            set: { nextPaymentDate = $0; nextManuallyEdited = true }
-                        ),
-                        displayedComponents: .date
-                    )
-                } header: {
-                    Text(String(localized: "subscriptions.datesSection"))
-                } footer: {
-                    Text(String(localized: "subscriptions.autoCalculated"))
-                }
-
-                Section {
-                    Button {
-                        showHistory = true
-                    } label: {
-                        HStack {
-                            Label(String(localized: "subscriptions.paymentHistory"), systemImage: "list.bullet.rectangle")
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .foregroundStyle(.secondary)
-                                .font(.footnote)
-                        }
-                    }
-                }
-
-                Section(String(localized: "subscriptions.reminder")) {
-                    Picker(String(localized: "subscriptions.remind"), selection: $reminderDays) {
-                        Text(String(localized: "subscriptions.onChargeDay")).tag(0)
-                        Text(String(localized: "subscriptions.daysBefore.1")).tag(1)
-                        Text(String(localized: "subscriptions.daysBefore.2")).tag(2)
-                        Text(String(localized: "subscriptions.daysBefore.3")).tag(3)
-                        Text(String(localized: "subscriptions.daysBefore.5")).tag(5)
-                        Text(String(localized: "subscriptions.daysBefore.7")).tag(7)
-                        Text(String(localized: "subscriptions.daysBefore.14")).tag(14)
-                        Text(String(localized: "subscriptions.daysBefore.30")).tag(30)
-                    }
-                }
-
-                Section(String(localized: "common.color")) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 12) {
-                        ForEach(colors, id: \.self) { color in
-                            Circle()
-                                .fill(Color(hex: color))
-                                .frame(width: 36, height: 36)
-                                .overlay {
-                                    if selectedColor == color {
-                                        Image(systemName: "checkmark")
-                                            .font(.caption.bold())
-                                            .foregroundStyle(.white)
-                                    }
-                                }
-                                .onTapGesture { selectedColor = color }
-                        }
-                    }
-                }
-            }
-            .navigationTitle(String(localized: "common.editTitle"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "common.cancel")) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "common.save")) {
-                        Task { await save() }
-                    }
-                    .disabled(name.isEmpty || amountText.isEmpty || isSaving)
-                }
-            }
-            .onAppear(perform: prefill)
-            .sheet(isPresented: $showHistory) {
-                SubscriptionPaymentsHistoryView(subscription: subscription) {
-                    await onSave()
-                }
-            }
-            .alert(
-                String(localized: "common.error"),
-                isPresented: .init(
-                    get: { errorMessage != nil },
-                    set: { if !$0 { errorMessage = nil } }
-                )
-            ) {
-                Button(String(localized: "common.ok")) { errorMessage = nil }
-            } message: {
-                Text(errorMessage ?? "")
-            }
-        }
-    }
-
-    /// Recomputes the next payment date from the last-payment anchor (or
-    /// today) unless the user explicitly overrode it via the next picker.
-    private func recalcNextIfAuto() {
-        guard !nextManuallyEdited else { return }
-        let base = specifyLastPayment ? lastPaymentDate : Calendar.current.startOfDay(for: Date())
-        nextPaymentDate = SubscriptionDateEngine.nextPaymentDate(from: base, period: period)
-    }
-
-    private func statusFooter(_ status: SubscriptionTrackerStatus) -> String {
-        switch status {
-        case .active: return String(localized: "subscriptions.status.footer.active")
-        case .paused: return String(localized: "subscriptions.status.footer.paused")
-        case .cancelled: return String(localized: "subscriptions.status.footer.cancelled")
-        }
-    }
-
-    private func prefill() {
-        name = subscription.serviceName
-        amountText = "\(subscription.amount.displayAmount)"
-        period = subscription.billingPeriod
-        selectedColor = subscription.iconColor ?? "#60A5FA"
-        reminderDays = subscription.reminderDays
-        selectedCategoryId = subscription.categoryId
-        selectedAccountId = subscription.accountId
-        status = subscription.status
-        if let cur = subscription.currency, let code = Currency(code: cur.uppercased()) {
-            selectedCurrency = code
-        }
-        if let lastStr = subscription.lastPaymentDate,
-           let lastDate = SubscriptionDateEngine.parseDbDate(lastStr) {
-            specifyLastPayment = true
-            lastPaymentDate = lastDate
-        }
-        if let nextStr = subscription.nextPaymentDate,
-           let nextDate = SubscriptionDateEngine.parseDbDate(nextStr) {
-            nextPaymentDate = nextDate
-        } else {
-            nextPaymentDate = SubscriptionDateEngine.nextPaymentDate(
-                from: lastPaymentDate, period: period
-            )
-        }
-    }
-
-    private func save() async {
-        isSaving = true
-        defer { isSaving = false }
-        guard let decimal = Decimal(string: amountText.replacingOccurrences(of: ",", with: ".")) else { return }
-        let amountCents = Int64(truncating: (decimal * 100) as NSDecimalNumber)
-        // Seed VM with our current subscription so update can reschedule notifications.
-        viewModel.subscriptions = [subscription]
-        let updated = await viewModel.update(
-            id: subscription.id,
-            name: name,
-            amount: amountCents,
-            period: period,
-            color: selectedColor,
-            currency: selectedCurrency.code,
-            reminderDays: reminderDays,
-            lastPaymentDate: specifyLastPayment ? lastPaymentDate : nil,
-            nextPaymentDate: nextPaymentDate,
-            status: status,
-            categoryId: selectedCategoryId,
-            accountId: selectedAccountId
-        )
-        guard updated else {
-            errorMessage = viewModel.error ?? String(localized: "common.error")
-            return
-        }
-        if status != subscription.status {
-            AnalyticsService.logSubscriptionStatusChange(to: status.rawValue)
-        }
-        await onSave()
-        dismiss()
+private extension View {
+    /// A full-width row of the subscriptions list: no separator, no
+    /// background, the list's side insets.
+    func subscriptionListRow(top: CGFloat = 4, bottom: CGFloat = 4) -> some View {
+        listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: top, leading: 16, bottom: bottom, trailing: 16))
+            .listRowBackground(Color.clear)
     }
 }

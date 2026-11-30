@@ -147,21 +147,24 @@ struct CompoundCalculatorView: View {
     @ViewBuilder
     private var chartCard: some View {
         let r = result
+        // Plotted in the display currency, like the summary above it.
+        let value: (Int64) -> Double = { Double(truncating: cm.convert($0.displayAmount) as NSDecimalNumber) }
+        let symbol = cm.selectedCurrency.symbol
         VStack(alignment: .leading, spacing: 10) {
             Text(String(localized: "compound.chart.title"))
                 .font(.headline)
             Chart(r.points) { point in
                 AreaMark(
                     x: .value("year", point.year),
-                    y: .value("value", Double(point.value) / 100.0)
+                    y: .value("value", value(point.value))
                 )
-                .interpolationMethod(.monotone)
+                .interpolationMethod(ChartStyle.interpolation)
                 .foregroundStyle(Color.accent.opacity(0.15))
                 LineMark(
                     x: .value("year", point.year),
-                    y: .value("value", Double(point.value) / 100.0)
+                    y: .value("value", value(point.value))
                 )
-                .interpolationMethod(.monotone)
+                .interpolationMethod(ChartStyle.interpolation)
                 .foregroundStyle(Color.accent)
             }
             .frame(height: 180)
@@ -171,11 +174,21 @@ struct CompoundCalculatorView: View {
                     AxisGridLine()
                 }
             }
-            .chartYAxis {
-                AxisMarks(values: .automatic(desiredCount: 3)) { _ in
-                    AxisGridLine()
-                }
-            }
+            // Values on the axis (it had gridlines only).
+            .akifiCurrencyYAxis(symbol: symbol)
+            .accessibilityChartDescriptor(MoneyChartDescriptor(
+                title: String(localized: "compound.chart.title"),
+                summary: cm.formatAmount(r.finalValue.displayAmount),
+                xTitle: String(localized: "compound.input.years"),
+                categories: r.points.map { String($0.year) },
+                yTitle: String(localized: "chart.amount"),
+                symbol: symbol,
+                series: [.init(
+                    name: String(localized: "compound.chart.title"),
+                    values: r.points.map { value($0.value) },
+                    isContinuous: true
+                )]
+            ))
         }
         .akifiCard()
     }

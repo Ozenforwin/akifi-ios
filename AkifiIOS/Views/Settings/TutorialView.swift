@@ -7,6 +7,8 @@ import SwiftUI
 struct TutorialView: View {
     /// Optional: the UI harness shows Settings without the app's root.
     @Environment(SpotlightManager.self) private var spotlight: SpotlightManager?
+    /// The Apple Pay lesson is a page, not a tour (`ApplePaySetupView`).
+    @AppStorage("tutorial_applePay_seen") private var applePaySeen = false
 
     private var done: Set<TutorialLesson> { spotlight?.completedLessons ?? [] }
 
@@ -37,6 +39,22 @@ struct TutorialView: View {
                 ForEach(TutorialLesson.allCases) { lesson in
                     lessonRow(lesson)
                 }
+                NavigationLink {
+                    ApplePaySetupView()
+                } label: {
+                    HStack(spacing: 12) {
+                        SettingsIconTile(systemName: "wave.3.right", color: .indigo)
+                        Text(String(localized: "tutorial.lesson.applePay"))
+                            .foregroundStyle(.primary)
+                        Spacer(minLength: 8)
+                        if applePaySeen {
+                            Image(systemName: "checkmark")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(Color.income)
+                                .accessibilityLabel(String(localized: "tutorial.done"))
+                        }
+                    }
+                }
             }
         }
         .navigationTitle(String(localized: "settings.tutorial"))
@@ -46,8 +64,8 @@ struct TutorialView: View {
     /// «Обучение · Как пользоваться Akifi · Пройдено уроков N из M» on a
     /// card in the app's colour.
     private var progressCard: some View {
-        let total = TutorialLesson.allCases.count
-        let count = done.count
+        let total = TutorialLesson.allCases.count + 1
+        let count = done.count + (applePaySeen ? 1 : 0)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 Image(systemName: "graduationcap.fill")

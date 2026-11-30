@@ -4,6 +4,14 @@ import Supabase
 
 // MARK: - AuthTextField
 
+/// The fields of the auth screens, for Return to move from one to the next.
+enum AuthField: Hashable {
+    case email, password, confirmPassword, code
+}
+
+/// One field of the auth screens: a glass capsule-ish row over the
+/// backdrop (the screens' controls float above it like the rest of the
+/// glass layer), the icon, the validation mark and the show-password eye.
 struct AuthTextField: View {
     let icon: String
     let placeholder: String
@@ -13,9 +21,19 @@ struct AuthTextField: View {
     var textContentType: UITextContentType?
     var errorMessage: String?
     var isValid: Bool?
+    /// The Return key: `.next` for a field that has one after it, `.go` /
+    /// `.send` / `.done` for the last one.
+    var submitLabel: SubmitLabel = .done
+    var onSubmit: (() -> Void)?
+    /// The screen's focus, so Return can move it (`field` names this one).
+    var focus: FocusState<AuthField?>.Binding?
+    var field: AuthField?
 
     @State private var showPassword = false
     @FocusState private var isFocused: Bool
+    @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 54
+
+    static let cornerRadius: CGFloat = 18
 
     /// What the field signals besides its text (1.6: no coloured borders —
     /// an error is the red icon + message, a valid value a green check).
@@ -41,18 +59,20 @@ struct AuthTextField: View {
                     .frame(width: 20)
                     .accessibilityHidden(true)
 
-                if isSecure && !showPassword {
-                    SecureField(placeholder, text: $text)
-                        .textContentType(textContentType)
-                        .focused($isFocused)
-                } else {
-                    TextField(placeholder, text: $text)
-                        .keyboardType(keyboardType)
-                        .textContentType(textContentType)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .focused($isFocused)
+                Group {
+                    if isSecure && !showPassword {
+                        focusable(SecureField(placeholder, text: $text)
+                            .textContentType(textContentType))
+                    } else {
+                        focusable(TextField(placeholder, text: $text)
+                            .keyboardType(keyboardType)
+                            .textContentType(textContentType)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled())
+                    }
                 }
+                .submitLabel(submitLabel)
+                .onSubmit { onSubmit?() }
 
                 if state == .valid {
                     Image(systemName: "checkmark.circle.fill")
@@ -78,8 +98,8 @@ struct AuthTextField: View {
                 }
             }
             .padding(.horizontal, 16)
-            .frame(minHeight: 50)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .frame(minHeight: minHeight)
+            .akifiGlass(in: RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
 
             if let errorMessage, !errorMessage.isEmpty {
                 HStack(spacing: 4) {
@@ -93,6 +113,41 @@ struct AuthTextField: View {
         }
         .animation(.easeInOut(duration: 0.2), value: errorMessage)
         .animation(.easeInOut(duration: 0.2), value: state)
+    }
+
+    /// The screen's focus binding when there is one, else the field's own.
+    @ViewBuilder
+    private func focusable<Field: View>(_ view: Field) -> some View {
+        if let focus, let field {
+            view.focused(focus, equals: field)
+        } else {
+            view.focused($isFocused)
+        }
+    }
+}
+
+// MARK: - Links
+
+/// The legal pages, shared by the welcome screen and the sign-up terms.
+enum AuthLinks {
+    static let privacy = URL(string: "https://akifi.pro/privacy")!
+    static let terms = URL(string: "https://akifi.pro/terms")!
+
+    /// «Регистрируясь, вы соглашаетесь с Условиями использования и
+    /// Политикой конфиденциальности» with both titles as real links.
+    static func agreeToTerms() -> AttributedString {
+        let termsTitle = String(localized: "auth.termsOfService")
+        let privacyTitle = String(localized: "auth.privacyPolicy")
+        var text = AttributedString(String(format: String(localized: "auth.agreeTerms.links"), termsTitle, privacyTitle))
+        if let range = text.range(of: termsTitle) {
+            text[range].link = terms
+            text[range].underlineStyle = .single
+        }
+        if let range = text.range(of: privacyTitle) {
+            text[range].link = privacy
+            text[range].underlineStyle = .single
+        }
+        return text
     }
 }
 
@@ -300,6 +355,12 @@ struct ErrorToastView: View {
 struct ErrorToastModifier: ViewModifier {
     @Binding var errorMessage: String?
 
+    /// How long a message stays: long enough to read, longer with VoiceOver
+    /// (there has to be time to reach the close button or hear it twice).
+    static func duration(voiceOverRunning: Bool) -> Duration {
+        voiceOverRunning ? .seconds(12) : .seconds(6)
+    }
+
     func body(content: Content) -> some View {
         content.overlay(alignment: .top) {
             if let message = errorMessage {
@@ -308,10 +369,14 @@ struct ErrorToastModifier: ViewModifier {
                 }
                 // Below the navigation bar's control row, never over its buttons.
                 .padding(.top, AkifiChrome.bannerTopInset)
-                .onAppear {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
-                        withAnimation { errorMessage = nil }
-                    }
+                // Per message: a new error restarts the clock (a fixed timer
+                // from the first appearance cut the second message short),
+                // and VoiceOver hears it — the banner doesn't take focus.
+                .task(id: message) {
+                    AccessibilityNotification.Announcement(message).post()
+                    try? await Task.sleep(for: Self.duration(voiceOverRunning: UIAccessibility.isVoiceOverRunning))
+                    guard !Task.isCancelled, errorMessage == message else { return }
+                    withAnimation { errorMessage = nil }
                 }
             }
         }
@@ -334,6 +399,26 @@ enum AuthErrorMapper {
         if let authError = error as? AuthError, authError.errorCode == .emailNotConfirmed { return true }
         let desc = error.localizedDescription.lowercased()
         return desc.contains("email_not_confirmed") || desc.contains("email not confirmed")
+    }
+
+    /// The server refused for too many requests: HTTP 429 or one of
+    /// GoTrue's rate-limit codes. Never a substring like «rate» — that
+    /// matched «generate», «separate», «migrate» and called unrelated
+    /// failures a rate limit.
+    static func isRateLimited(_ error: Error) -> Bool {
+        let rateLimitCodes: Set<String> = [
+            ErrorCode.overRequestRateLimit.rawValue,
+            ErrorCode.overEmailSendRateLimit.rawValue,
+            ErrorCode.overSMSSendRateLimit.rawValue,
+        ]
+        if let authError = error as? AuthError {
+            if rateLimitCodes.contains(authError.errorCode.rawValue) { return true }
+            if case let .api(_, _, _, response) = authError, response.statusCode == 429 { return true }
+        }
+        let desc = error.localizedDescription.lowercased()
+        return rateLimitCodes.contains { desc.contains($0) }
+            || desc.contains("rate limit")
+            || desc.contains("too many requests")
     }
 
     static func message(for error: Error) -> String {
@@ -362,7 +447,7 @@ enum AuthErrorMapper {
         if desc.contains("email_not_confirmed") || desc.contains("email not confirmed") {
             return String(localized: "auth.error.emailNotConfirmed")
         }
-        if desc.contains("over_email_send_rate_limit") || desc.contains("rate") {
+        if isRateLimited(error) {
             return String(localized: "auth.error.rateLimited")
         }
         if desc.contains("network") || desc.contains("internet") || desc.contains("offline") ||

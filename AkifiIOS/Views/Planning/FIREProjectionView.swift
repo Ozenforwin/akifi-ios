@@ -18,15 +18,27 @@ struct FIREProjectionView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @State private var fireVM = FIREViewModel()
     @State private var nwVM = NetWorthViewModel()
+    /// The first `reload` (net worth, then the projection) is done.
+    @State private var hasLoaded = false
 
     private var dataStore: DataStore { appViewModel.dataStore }
     private var cm: CurrencyManager { appViewModel.currencyManager }
 
     var body: some View {
+        // The projection needs the assets and liabilities (net worth):
+        // until they are in, placeholders — not «недостаточно данных»
+        // and 0 ₽ inputs.
+        let isSkeleton = !hasLoaded
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                heroCard
+                if isSkeleton {
+                    heroComputed
+                        .akifiSkeleton(true)
+                } else {
+                    heroCard
+                }
                 manualOverrideCard
+                    .akifiSkeleton(isSkeleton)
                 if fireVM.hasEnoughData {
                     if !fireVM.isManualMode {
                         sliderCard
@@ -36,6 +48,7 @@ struct FIREProjectionView: View {
                     scenariosCard
                 }
                 inputsCard
+                    .akifiSkeleton(isSkeleton)
             }
             .padding(16)
         }
@@ -52,6 +65,7 @@ struct FIREProjectionView: View {
         if let breakdown = nwVM.breakdown {
             fireVM.load(dataStore: dataStore, currencyManager: cm, breakdown: breakdown)
         }
+        hasLoaded = true
     }
 
     // MARK: - Hero
@@ -410,7 +424,11 @@ struct FIREProjectionView: View {
             annualReturn: Decimal(string: "0.07")!,
             years: yearsInt
         )
-        let targetD = Double(target) / 100.0
+        // Plotted in the display currency (the target and the axis labels
+        // read like the amounts on the cards).
+        let value: (Int64) -> Double = { Double(truncating: cm.convert($0.displayAmount) as NSDecimalNumber) }
+        let targetD = value(target)
+        let symbol = cm.selectedCurrency.symbol
 
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
@@ -438,15 +456,15 @@ struct FIREProjectionView: View {
                 ForEach(result.points) { point in
                     AreaMark(
                         x: .value("year", point.year),
-                        y: .value("value", Double(point.value) / 100.0)
+                        y: .value("value", value(point.value))
                     )
-                    .interpolationMethod(.monotone)
+                    .interpolationMethod(ChartStyle.interpolation)
                     .foregroundStyle(Color.accent.opacity(0.15))
                     LineMark(
                         x: .value("year", point.year),
-                        y: .value("value", Double(point.value) / 100.0)
+                        y: .value("value", value(point.value))
                     )
-                    .interpolationMethod(.monotone)
+                    .interpolationMethod(ChartStyle.interpolation)
                     .foregroundStyle(Color.accent)
                 }
                 RuleMark(y: .value("target", targetD))
@@ -460,11 +478,21 @@ struct FIREProjectionView: View {
                     AxisGridLine()
                 }
             }
-            .chartYAxis {
-                AxisMarks(values: .automatic(desiredCount: 3)) { _ in
-                    AxisGridLine()
-                }
-            }
+            // Values on the axis (it had gridlines only).
+            .akifiCurrencyYAxis(symbol: symbol)
+            .accessibilityChartDescriptor(MoneyChartDescriptor(
+                title: String(localized: "fire.chart.title"),
+                summary: String(format: String(localized: "fire.chart.targetFormat"), cm.formatAmount(target.displayAmount)),
+                xTitle: String(localized: "compound.input.years"),
+                categories: result.points.map { String($0.year) },
+                yTitle: String(localized: "chart.amount"),
+                symbol: symbol,
+                series: [.init(
+                    name: String(localized: "fire.chart.title"),
+                    values: result.points.map { value($0.value) },
+                    isContinuous: true
+                )]
+            ))
         }
         .akifiCard()
     }

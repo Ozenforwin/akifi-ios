@@ -1,42 +1,20 @@
 import Foundation
 
-enum AnalyticsPeriod: String, CaseIterable, Sendable {
-    case week = "week"
-    case month = "month"
-    case quarter = "quarter"
-    case year = "year"
-
-    var displayName: String {
-        switch self {
-        case .week: String(localized: "analyticsPeriod.week")
-        case .month: String(localized: "analyticsPeriod.month")
-        case .quarter: String(localized: "analyticsPeriod.quarter")
-        case .year: String(localized: "analyticsPeriod.year")
-        }
-    }
-}
-
+/// One bar group of the cashflow chart.
 struct CashflowPoint: Identifiable, Sendable, Equatable {
-    let label: String
+    /// "yyyy-MM-dd" of the bucket's first day — the chart's x value and a
+    /// stable identity (a fresh `UUID()` per recompute made Charts rebuild
+    /// every bar).
+    let key: String
+    /// The bucket's first instant (the period start for a clipped first week).
+    let start: Date
+    /// The instant after the bucket's last day (clipped to the period end).
+    let end: Date
+    /// Base currency, major units.
     let income: Decimal
     let expense: Decimal
 
-    /// Bucket labels are unique within one chart, so the label is a stable
-    /// identity — a fresh `UUID()` per recompute made Charts rebuild every bar.
-    var id: String { label }
-}
-
-extension AnalyticsPeriod {
-    /// Cashflow bucketing for the period picker shared by the analytics
-    /// panels: days for a day/week, weeks for a month, months beyond.
-    init(_ period: WidgetPeriod) {
-        switch period {
-        case .day, .week: self = .week
-        case .month: self = .month
-        case .threeMonths: self = .quarter
-        case .year: self = .year
-        }
-    }
+    var id: String { key }
 }
 
 struct CategorySpending: Identifiable, Sendable {
@@ -48,148 +26,69 @@ struct CategorySpending: Identifiable, Sendable {
     let percentage: Double
 }
 
-@Observable @MainActor
-final class AnalyticsViewModel {
-    var selectedPeriod: AnalyticsPeriod = .month
-    var selectedAccountId: String?
-
-    private let dateFormatter = AppDateFormatters.isoDate
-
-    func filteredTransactions(from all: [Transaction]) -> [Transaction] {
-        let calendar = Calendar.current
-        let now = Date()
-
-        let startDate: Date
-        switch selectedPeriod {
-        case .week:
-            startDate = calendar.date(byAdding: .day, value: -7, to: now)!
-        case .month:
-            startDate = calendar.date(byAdding: .month, value: -1, to: now)!
-        case .quarter:
-            startDate = calendar.date(byAdding: .month, value: -3, to: now)!
-        case .year:
-            startDate = calendar.date(byAdding: .year, value: -1, to: now)!
-        }
-
-        return all.filter { tx in
-            if let accountId = selectedAccountId, tx.accountId != accountId { return false }
-            guard let txDate = dateFormatter.date(from: tx.date) else { return false }
-            return txDate >= startDate
-        }
-    }
-
-    func totalIncome(from transactions: [Transaction], dataStore: DataStore) -> Decimal {
-        transactions
-            .filter { $0.type == .income && !$0.isTransfer }
-            .reduce(Decimal.zero) { $0 + dataStore.amountInBaseDisplay($1) }
-    }
-
-    func totalExpense(from transactions: [Transaction], dataStore: DataStore) -> Decimal {
-        transactions
-            .filter { $0.type == .expense && !$0.isTransfer }
-            .reduce(Decimal.zero) { $0 + dataStore.amountInBaseDisplay($1) }
-    }
-
-    /// "dd.MM" bucket label for week/month period modes.
-    /// Axis label only — buckets are keyed by date, never by this string.
-    private static let dayLabelFormatter: DateFormatter = {
-        let df = DateFormatter() // date-formatter-ok: display, follows user locale
-        df.locale = Locale.current
-        df.dateFormat = "dd.MM"
-        return df
-    }()
-
-    /// "MM.yy" bucket label for quarter/year period modes.
-    private static let monthLabelFormatter: DateFormatter = {
-        let df = DateFormatter() // date-formatter-ok: display, follows user locale
-        df.locale = Locale.current
-        df.dateFormat = "MM.yy"
-        return df
-    }()
-
-    func cashflowData(from transactions: [Transaction], dataStore: DataStore) -> [CashflowPoint] {
-        Self.cashflowData(from: transactions, period: selectedPeriod, dataStore: dataStore)
-    }
-
-    /// Buckets non-transfer income / expense by `period` (see
-    /// `AnalyticsPeriod.init(_: WidgetPeriod)`), oldest bucket first.
+/// Cashflow bucketing for the Analytics chart (the pure part — the panel
+/// state memoizes it in `AnalyticsTabState.cashflowPoints`).
+enum AnalyticsViewModel {
+    /// Income / expense of `transactions` in buckets of the window's period
+    /// (days for a day / week, weeks for a month, months beyond), oldest
+    /// first. Every bucket from the period start through the one holding
+    /// today is present — an empty one is a zero bar, not a gap that
+    /// silently shifts the axis.
+    ///
+    /// `role` says how a row counts (Settings → «Итоги»); by default a plain
+    /// income / expense counts and a transfer leg doesn't.
     static func cashflowData(
         from transactions: [Transaction],
-        period: AnalyticsPeriod,
-        dataStore: DataStore
+        window: AnalyticsPeriodMath.Window,
+        now: Date = Date(),
+        calendar: Calendar = AnalyticsPeriodMath.calendar(),
+        amount: (Transaction) -> Decimal,
+        role: (Transaction) -> TotalsRole? = { $0.isTransfer ? nil : ($0.type == .income ? .income : .expense) }
     ) -> [CashflowPoint] {
-        let calendar = Calendar.current
-        let dateFormatter = AppDateFormatters.isoDate
-        // Keyed by the bucket's anchor DATE (not its label) so the output
-        // can be sorted chronologically — dictionary order previously drove
-        // the bar order and charts could render buckets shuffled.
-        var grouped: [Date: (income: Decimal, expense: Decimal)] = [:]
-        // A year of rows spans at most ~366 distinct days: parse and bucket
-        // each day once instead of once per row.
+        let unit = AnalyticsPeriodMath.bucketUnit(for: window.period)
+        let tz = calendar.timeZone
+        // Bucket per day key: a year of rows spans at most ~366 days, so
+        // each day is parsed and bucketed once instead of once per row.
         var bucketByDay: [String: Date?] = [:]
+        var grouped: [Date: (income: Decimal, expense: Decimal)] = [:]
+        var latest = now
 
-        let labelFormatter = period == .quarter || period == .year
-            ? monthLabelFormatter
-            : dayLabelFormatter
-
-        for tx in transactions {
-            guard !tx.isTransfer else { continue }
+        for tx in transactions where window.days.admits(tx.date) {
+            guard let counted = role(tx) else { continue }
             let bucket: Date?
             if let cached = bucketByDay[tx.date] {
                 bucket = cached
             } else {
-                bucket = dateFormatter.date(from: tx.date).map { txDate in
-                    switch period {
-                    case .week:
-                        return calendar.startOfDay(for: txDate)
-                    case .month:
-                        return calendar.date(from: calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: txDate))!
-                    case .quarter, .year:
-                        return calendar.date(from: calendar.dateComponents([.year, .month], from: txDate))!
-                    }
+                bucket = AppDateFormatters.day(tx.date, calendar: calendar).map { day in
+                    AnalyticsPeriodMath.bucketStart(of: day, unit: unit, periodStart: window.interval.start, calendar: calendar)
                 }
                 bucketByDay[tx.date] = bucket
             }
             guard let bucket else { continue }
-
+            latest = max(latest, bucket)
             var entry = grouped[bucket, default: (income: .zero, expense: .zero)]
-            let amount = dataStore.amountInBaseDisplay(tx)
-            if tx.type == .income {
-                entry.income += amount
-            } else if tx.type == .expense {
-                entry.expense += amount
+            // A legacy one-row transfer carries its direction in the sign.
+            let value = abs(amount(tx))
+            switch counted.direction {
+            case .income: entry.income += value
+            case .expense: entry.expense += value
             }
             grouped[bucket] = entry
         }
 
-        return grouped
-            .sorted { $0.key < $1.key }
-            .map { CashflowPoint(label: labelFormatter.string(from: $0.key), income: $0.value.income, expense: $0.value.expense) }
-    }
-
-    func categoryBreakdown(from transactions: [Transaction], categories: [Category], dataStore: DataStore) -> [CategorySpending] {
-        let expenses = transactions.filter { $0.type == .expense && !$0.isTransfer }
-        let totalExpense = expenses.reduce(Decimal.zero) { $0 + dataStore.amountInBaseDisplay($1) }
-        guard totalExpense > 0 else { return [] }
-
-        var byCategory: [String: Decimal] = [:]
-        for tx in expenses {
-            let catId = tx.categoryId ?? "uncategorized"
-            byCategory[catId, default: .zero] += dataStore.amountInBaseDisplay(tx)
-        }
-
-        return byCategory.compactMap { catId, amount in
-            let cat = categories.first { $0.id == catId }
-            let percentage = Double(truncating: (amount / totalExpense * 100) as NSDecimalNumber)
-            return CategorySpending(
-                id: catId,
-                name: cat?.name ?? String(localized: "category.uncategorized"),
-                icon: cat?.icon ?? "💰",
-                color: cat?.color ?? "#94A3B8",
-                amount: amount,
-                percentage: percentage
+        let starts = AnalyticsPeriodMath.bucketStarts(for: window, through: latest, calendar: calendar)
+        return starts.enumerated().map { index, start in
+            let end = index + 1 < starts.count
+                ? starts[index + 1]
+                : min(calendar.dateInterval(of: unit, for: start)?.end ?? window.interval.end, window.interval.end)
+            let entry = grouped[start] ?? (income: .zero, expense: .zero)
+            return CashflowPoint(
+                key: DayKey.day(start, timeZone: tz),
+                start: start,
+                end: end,
+                income: entry.income,
+                expense: entry.expense
             )
         }
-        .sorted { $0.amount > $1.amount }
     }
 }

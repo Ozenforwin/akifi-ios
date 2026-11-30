@@ -19,8 +19,18 @@ struct DepositListView: View {
     private var closedDeposits: [Deposit] { viewModel.deposits.filter { $0.status == .closedEarly } }
 
     var body: some View {
+        // First load: the deposits arrive before their contributions (a
+        // row would read 0 ₽), so the whole list waits for both — rows in
+        // its shape, not «нет вкладов» or a spinner.
+        let isSkeleton = !viewModel.hasLoaded
         List {
-            if viewModel.deposits.isEmpty && !viewModel.isLoading {
+            if isSkeleton {
+                Section(String(localized: "deposit.section.active")) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        AkifiSkeletonRows(count: 1)
+                    }
+                }
+            } else if viewModel.deposits.isEmpty {
                 Section {
                     emptyState
                         .listRowBackground(Color.clear)
@@ -28,7 +38,7 @@ struct DepositListView: View {
                 }
             }
 
-            if !activeDeposits.isEmpty {
+            if !isSkeleton, !activeDeposits.isEmpty {
                 Section(String(localized: "deposit.section.active")) {
                     ForEach(activeDeposits) { deposit in
                         rowLink(for: deposit)
@@ -50,7 +60,7 @@ struct DepositListView: View {
                 }
             }
 
-            if !maturedDeposits.isEmpty {
+            if !isSkeleton, !maturedDeposits.isEmpty {
                 Section(String(localized: "deposit.section.matured")) {
                     ForEach(maturedDeposits) { deposit in
                         rowLink(for: deposit)
@@ -65,7 +75,7 @@ struct DepositListView: View {
                 }
             }
 
-            if !closedDeposits.isEmpty {
+            if !isSkeleton, !closedDeposits.isEmpty {
                 Section(String(localized: "deposit.section.closed")) {
                     ForEach(closedDeposits) { deposit in
                         rowLink(for: deposit)

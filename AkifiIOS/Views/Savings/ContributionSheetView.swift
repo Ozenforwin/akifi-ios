@@ -126,6 +126,8 @@ struct ContributionSheetView: View {
             saveError = error.localizedDescription
             return
         }
+        // Success had no feedback at all (only errors buzzed).
+        HapticManager.success()
         dismiss()
     }
 

@@ -189,6 +189,9 @@ struct FABView: View {
     // MARK: - Actions
 
     private func setMenuExpanded(_ expanded: Bool) {
+        // A long press whose finger slid off the button never got its
+        // release: forget it with the menu, or the next tap is swallowed.
+        if !expanded { didLongPress = false }
         guard expanded != isMenuExpanded else { return }
         withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
             isMenuExpanded = expanded

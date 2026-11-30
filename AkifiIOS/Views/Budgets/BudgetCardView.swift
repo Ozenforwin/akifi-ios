@@ -1,8 +1,17 @@
 import SwiftUI
 
+/// One budget in the list (budgets redesign 2026-11-29). It leads with what
+/// is LEFT — «Осталось 3 266 ₽ из 8 000 ₽» — then the bar with today's
+/// place in the period, and one plain line: «Можно тратить 1 633 ₽ в день ·
+/// 2 дня до конца». A forecast only when the current pace runs over the
+/// limit. No pace jargon, no unlabeled icons.
 struct BudgetCardView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Accessibility text sizes stack the rows: side by side the name broke
+    /// into syllables («Gro / ceri / es»), the badge into «В нор-ме» and the
+    /// amount ran over four lines (AX3, UX audit 2026-11-29).
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let budget: Budget
     let metrics: BudgetMetrics
     let categories: [Category]
@@ -12,16 +21,6 @@ struct BudgetCardView: View {
     var serverCategories: [ServerBudgetMetrics.CategoryRef] = []
     /// A partner's latest spending may be missing (server unreachable, B5).
     var isPartial: Bool = false
-
-    // MARK: - Formatters
-
-    private static let forecastFormatter: DateFormatter = {
-        let df = DateFormatter() // date-formatter-ok: display, follows user locale
-        df.locale = Locale.current
-        df.calendar = Calendar(identifier: .gregorian)
-        df.setLocalizedDateFormatFromTemplate("d MMM")
-        return df
-    }()
 
     // MARK: - Shared budget members
 
@@ -58,7 +57,16 @@ struct BudgetCardView: View {
 
     // MARK: - Computed Properties
 
-    private var progressColor: Color { Color(hex: metrics.progressColor) }
+    private var outlook: BudgetOverview.CardOutlook { BudgetOverview.cardOutlook(metrics) }
+
+    /// The status colour: the server's utilization colour, the expense red
+    /// once over the limit.
+    private var statusColor: Color {
+        // Over the limit: a soft rose — the pill and the line under the
+        // headline say it, the card doesn't shout (device feedback
+        // 2026-11-29: «слишком агрессивно»).
+        outlook.isOver ? Color.overLimitSoft : Color(hex: metrics.progressColor)
+    }
 
     /// (name, icon) of every budget category: local rows first, the
     /// server's for ids this phone can't see.
@@ -89,21 +97,8 @@ struct BudgetCardView: View {
         case .onTrack: return (String(localized: "budget.status.onTrack"), .green)
         case .warning: return (String(localized: "budget.status.warning"), Color.warning)
         case .nearLimit: return (String(localized: "budget.status.nearLimit"), .orange)
-        case .overLimit: return (String(localized: "budget.status.overLimit"), .red)
+        case .overLimit: return (String(localized: "budget.status.overLimit"), Color.expense)
         }
-    }
-
-    private var paceDescription: String {
-        switch metrics.paceRatio {
-        case ..<0.9: return String(localized: "budget.pace.underPace")
-        case 0.9..<1.1: return String(localized: "budget.pace.onTrack")
-        case 1.1..<1.3: return String(localized: "budget.pace.slightlyOver")
-        default: return String(localized: "budget.pace.overPace")
-        }
-    }
-
-    private var paceColor: Color {
-        metrics.paceRatio <= 1.1 ? .green : Color.warning
     }
 
     /// The window the numbers cover (D4): a 30-day rolling budget made on
@@ -117,10 +112,6 @@ struct BudgetCardView: View {
         return BudgetsViewModel.periodLabel(start: period.start, end: period.end)
     }
 
-    private var forecastDate: Date? {
-        BudgetMath.forecastOverrunDate(metrics: metrics)
-    }
-
     private var fmt: CurrencyManager { appViewModel.currencyManager }
 
     /// Formats `kopecks` in the **budget's** currency, not the user's
@@ -131,176 +122,320 @@ struct BudgetCardView: View {
     /// the old behavior — base-ccy amount converted to display ccy.
     /// Rendered without cents: against a monthly limit the fractional part
     /// is noise, and "2 916 653 ₫ из 3 000 000 ₫" has to stay readable.
+    /// Non-breaking spaces: large text broke «3 266 / ₽» across lines.
     private func budgetFmt(_ kopecks: Int64) -> String {
+        let text: String
         if let raw = budget.currency,
            let code = Currency(code: raw.uppercased()) {
-            return fmt.formatInCurrency(abs(kopecks).displayAmount, currency: code, wholeUnits: true)
+            text = fmt.formatInCurrency(abs(kopecks).displayAmount, currency: code, wholeUnits: true)
+        } else {
+            text = fmt.formatAmount(kopecks.displayAmount, wholeUnits: true)
         }
-        return fmt.formatAmount(kopecks.displayAmount, wholeUnits: true)
+        return text.replacingOccurrences(of: " ", with: "\u{00A0}")
+    }
+
+    // MARK: - Lines
+
+    /// «Осталось 3 266 ₽» / over the limit, calmly: «Потрачено 6 344 684 ₫».
+    private var headlineText: String {
+        outlook.isOver
+            ? String(localized: "budget.card.spent \(budgetFmt(metrics.spent))")
+            : String(localized: "budget.card.left \(budgetFmt(outlook.amount))")
+    }
+
+    /// «из 8 000 ₽».
+    private var limitText: String {
+        String(localized: "budget.card.of \(budgetFmt(metrics.effectiveLimit))")
+    }
+
+    /// «● сверх лимита 3 344 684 ₫» — small, under the headline.
+    private var overLine: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Circle()
+                .fill(Color.overLimitSoft)
+                .frame(width: 7, height: 7)
+                .accessibilityHidden(true)
+            Text(String(localized: "budget.card.overBy \(budgetFmt(outlook.amount))"))
+                .font(.footnote)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// The plain line under the bar: «Можно тратить 1 633 ₽ в день · 2 дня
+    /// до конца», «Лимит исчерпан · …», «Каждая новая трата увеличит
+    /// перерасход · …». Nil when there is nothing to say (a finished period
+    /// with money left).
+    private func outlookLine(separator: String) -> String? {
+        var parts: [String] = []
+        if outlook.isOver {
+            // What comes next, not a reproach («Каждая новая трата
+            // увеличит перерасход» read as scolding).
+            if let days = outlook.daysLeft {
+                return budget.billingPeriod == .custom
+                    ? String(localized: "budget.card.periodEndsIn \(days)")
+                    : String(localized: "budget.card.renewsIn \(days)")
+            }
+            return nil
+        } else if outlook.isSpentOut {
+            parts.append(String(localized: "budget.card.spentOut"))
+        } else if let perDay = outlook.perDay {
+            parts.append(String(localized: "budget.card.perDay \(budgetFmt(perDay))"))
+        }
+        if let days = outlook.daysLeft {
+            parts.append(String(localized: "budget.card.daysToEnd \(days)"))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: separator)
+    }
+
+    /// «При таком темпе к концу ≈ 9 100 ₽ — на 1 100 ₽ больше лимита».
+    private var forecastText: String? {
+        guard let projected = outlook.projectedSpend, let overrun = outlook.projectedOverrun else { return nil }
+        return String(localized: "budget.card.forecast \(budgetFmt(projected)) \(budgetFmt(overrun))")
     }
 
     // MARK: - Accessibility
 
+    /// The card in the words it shows: name, status, what is left (or
+    /// over), what is spent, the per-day line, the forecast, the reserve.
     private var accessibilityDescription: String {
-        let status = statusLabel.text
-        let spent = budgetFmt(metrics.spent)
-        let limit = budgetFmt(metrics.effectiveLimit)
-        let remaining = budgetFmt(max(0, metrics.remaining))
-        let pct = metrics.utilization
-        return "\(budget.name). \(status). \(spent) \(String(localized: "common.of")) \(limit), \(pct)%. \(remaining) \(String(localized: "budget.accessibility.remaining"))."
+        var parts = [budget.name, statusLabel.text, "\(headlineText) \(limitText)",
+                     String(localized: "budget.card.spent \(budgetFmt(metrics.spent))")]
+        if let line = outlookLine(separator: ", ") { parts.append(line) }
+        if let forecastText { parts.append(forecastText) }
+        if metrics.subscriptionCommitted > 0 {
+            parts.append(String(localized: "budget.card.subscriptions \(budgetFmt(metrics.subscriptionCommitted))"))
+        }
+        if isPartial {
+            parts.append(String(localized: "budget.partial.hint"))
+        }
+        return parts.joined(separator: ". ")
     }
 
     // MARK: - Body
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Header: icon + name + type badge + status pill
+    private var isAccessibilitySize: Bool { dynamicTypeSize.isAccessibilitySize }
+
+    /// «Продукты · 1–30 ноя»; just the period when the category repeats the
+    /// name («Groceries · Groceries»).
+    private var subtitle: String {
+        BudgetOverview.cardSubtitle(name: budget.name, categoryNames: categoryNames, period: periodLabel)
+    }
+
+    private var nameText: some View {
+        Text(budget.name)
+            .font(.body.weight(.semibold))
+    }
+
+    private var iconText: some View {
+        Text(categoryIcons)
+            .font(.title3)
+            .accessibilityHidden(true)
+    }
+
+    // Status pill — foreground uses .primary for contrast
+    private var statusPill: some View {
+        Text(statusLabel.text)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(statusLabel.color.opacity(0.15))
+            .clipShape(Capsule())
+    }
+
+    /// Header: category icons + name + «категории · период», the members of
+    /// a shared budget and the status pill. On accessibility sizes the pill
+    /// moves under the title and every line gets the full width.
+    @ViewBuilder
+    private var header: some View {
+        if isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    iconText
+                    nameText
+                }
+                Text(subtitle)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    statusPill
+                    if sharedMembers.count > 1 {
+                        memberAvatarStack
+                    }
+                }
+            }
+        } else {
             HStack(spacing: 10) {
-                Text(categoryIcons)
-                    .font(.title3)
+                iconText
 
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
-                        Text(budget.name)
-                            .font(.subheadline.weight(.semibold))
-                        Image(systemName: budget.budgetTypeEnum.icon)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                    Text("\(categoryNames) · \(periodLabel)")
-                        .font(.caption)
+                    nameText
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
 
-                Spacer()
+                Spacer(minLength: 8)
 
                 // Overlapping member avatars for shared budgets
                 if sharedMembers.count > 1 {
                     memberAvatarStack
                 }
 
-                // Status pill — foreground uses .primary for contrast
-                Text(statusLabel.text)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(statusLabel.color.opacity(0.15))
-                    .clipShape(Capsule())
+                statusPill
             }
+        }
+    }
 
-            // Progress bar — 12pt height with subscription segment + threshold marker
-            GeometryReader { geo in
-                let spentWidth = geo.size.width * min(CGFloat(metrics.utilization) / 100, 1.0)
-                let subPct = metrics.effectiveLimit > 0
-                    ? CGFloat(metrics.subscriptionCommitted) / CGFloat(metrics.effectiveLimit)
-                    : 0
-                let subWidth = min(geo.size.width - spentWidth, geo.size.width * min(subPct, 1.0))
-                ZStack(alignment: .leading) {
+    /// «Осталось 3 266 ₽ из 8 000 ₽» — the first part in the status colour.
+    @ViewBuilder
+    private var headline: some View {
+        let amount = Text(headlineText)
+            .font(.title3.weight(.semibold))
+            .monospacedDigit()
+            // Readable shade: #22C55E on white was 2.3:1 (the bar keeps it).
+            .foregroundStyle(outlook.isOver ? Color.primary : Color.readableText(statusColor))
+        let limit = Text(limitText)
+            .font(.subheadline)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+        if isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                amount
+                limit
+            }
+        } else {
+            amount + Text(verbatim: " ") + limit
+        }
+    }
+
+    /// Spent, the subscriptions' reserve after it, and today's place in the
+    /// period (the bar left of the marker is the plan so far).
+    private var progressBar: some View {
+        let spentFraction = min(max(CGFloat(metrics.utilization) / 100, 0), 1)
+        let reservedFraction = metrics.effectiveLimit > 0
+            ? min(CGFloat(metrics.subscriptionCommitted) / CGFloat(metrics.effectiveLimit), 1)
+            : 0
+        return GeometryReader { geo in
+            let spentWidth = geo.size.width * spentFraction
+            let reservedWidth = min(geo.size.width - spentWidth, geo.size.width * reservedFraction)
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color(.systemGray5))
+
+                HStack(spacing: 0) {
                     Capsule()
-                        .fill(Color(.systemGray5))
+                        .fill(statusColor)
+                        .frame(width: spentWidth)
+                        .animation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.8), value: metrics.utilization)
 
-                    HStack(spacing: 0) {
+                    if metrics.subscriptionCommitted > 0 && reservedWidth > 0 {
                         Capsule()
-                            .fill(progressColor)
-                            .frame(width: spentWidth)
-                            .animation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.8), value: metrics.utilization)
-
-                        if metrics.subscriptionCommitted > 0 && subWidth > 0 {
-                            Capsule()
-                                .fill(Color.budget.opacity(0.35))
-                                .frame(width: subWidth)
-                                .animation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.8), value: metrics.subscriptionCommitted)
-                        }
+                            .fill(Color.budget.opacity(0.35))
+                            .frame(width: reservedWidth)
+                            .animation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.8), value: metrics.subscriptionCommitted)
                     }
+                }
 
-                    // 80% threshold tick
-                    Rectangle()
-                        .fill(Color(.systemGray3))
-                        .frame(width: 2, height: 16)
-                        .offset(x: geo.size.width * 0.8 - 1)
+                if let today = outlook.today {
+                    // A gap in the card's colour keeps the tick readable
+                    // over the filled part.
+                    Capsule()
+                        .fill(Color.primary.opacity(0.6))
+                        .frame(width: 2, height: 18)
+                        .background(Capsule().fill(Color(.secondarySystemGroupedBackground)).padding(-1.5))
+                        .offset(x: min(max(geo.size.width * today - 1, 0), geo.size.width - 2))
                 }
             }
-            .frame(height: 12)
+        }
+        .frame(height: 10)
+        .accessibilityHidden(true)
+    }
+
+    /// «сегодня» under the marker, kept inside the card's edges.
+    @ViewBuilder
+    private var todayLabel: some View {
+        if let today = outlook.today {
+            MarkerLabelLayout(fraction: today) {
+                Text(String(localized: "budget.card.today"))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            // Tucked under the tick (it reaches 4 pt below the bar).
+            .padding(.top, -3)
             .accessibilityHidden(true)
+        }
+    }
 
-            // Stats row: spent / remaining + pace + utilization %
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(budgetFmt(metrics.spent))")
-                        .font(.headline)
-                        .monospacedDigit()
-                        .foregroundStyle(progressColor)
-                    + Text(" \(String(localized: "common.of")) \(budgetFmt(metrics.effectiveLimit))")
-                        .font(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer()
-
-                // Pace — contextual label
-                Text(paceDescription)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(paceColor)
-
-                Text("\(metrics.utilization)%")
-                    .font(.caption.weight(.bold).monospacedDigit())
-                    .foregroundStyle(progressColor)
-            }
-
-            // Subscription committed row
-            if metrics.subscriptionCommitted > 0 {
-                HStack(spacing: 6) {
-                    Image(systemName: "repeat.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(Color.budget)
-                    Text(String(localized: "budget.subscriptions.\(budgetFmt(metrics.subscriptionCommitted))"))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.primary)
-                    Spacer()
-                    Text(String(localized: "budget.freeRemaining.\(budgetFmt(metrics.freeRemaining))"))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            // Safe-to-spend daily + remaining days
-            if metrics.remainingDays > 0 && metrics.remaining > 0 {
-                HStack(spacing: 16) {
-                    Label {
-                        Text("\(budgetFmt(metrics.safeToSpendDaily))/\(String(localized: "budget.perDay"))")
-                            .font(.caption)
-                    } icon: {
-                        Image(systemName: "shield.checkered")
-                            .font(.caption)
-                            .foregroundStyle(.green)
-                    }
-
-                    Label {
-                        Text(String(localized: "budget.daysRemaining.\(metrics.remainingDays)"))
-                            .font(.caption)
-                    } icon: {
-                        Image(systemName: "calendar")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+    /// The reserve row is the bar's legend for its light part: «Резерв на
+    /// подписки: 1 200 ₽ · свободно 3 000 ₽».
+    @ViewBuilder
+    private var subscriptionsRow: some View {
+        if metrics.subscriptionCommitted > 0 {
+            let swatch = RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(Color.budget.opacity(0.35))
+                .frame(width: 10, height: 10)
+                .accessibilityHidden(true)
+            let committed = Text(String(localized: "budget.card.subscriptions \(budgetFmt(metrics.subscriptionCommitted))"))
+                .font(.footnote)
                 .foregroundStyle(.secondary)
-            } else if metrics.remaining <= 0 {
-                HStack(spacing: 6) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
-                        .font(.caption)
-                    Text(String(localized: "budget.exceeded.\(budgetFmt(abs(metrics.remaining)))"))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.primary)
+            let free = Text(String(localized: "budget.card.free \(budgetFmt(metrics.freeRemaining))"))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            if isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        swatch
+                        committed
+                    }
+                    free
                 }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    swatch
+                    committed
+                    Spacer(minLength: 8)
+                    free
+                }
+                .monospacedDigit()
             }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            header
+
+            VStack(alignment: .leading, spacing: 10) {
+                headline
+                if outlook.isOver { overLine }
+                progressBar
+                todayLabel
+            }
+
+            if let line = outlookLine(separator: " · ") {
+                Text(line)
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+
+            if let forecastText {
+                // Primary, not amber: amber text on the card is too faint
+                // to read; the bar and the pill already carry the colour.
+                Text(forecastText)
+                    .font(.footnote.weight(.medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.primary)
+            }
+
+            subscriptionsRow
 
             if isPartial {
-                HStack(spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "icloud.slash")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -310,36 +445,37 @@ struct BudgetCardView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-
-            // Forecast overrun warning
-            if let overrun = forecastDate, metrics.remaining > 0 {
-                HStack(spacing: 6) {
-                    Image(systemName: "chart.line.uptrend.xyaxis")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                    Text(String(localized: "budget.forecastOverrun.\(Self.forecastFormatter.string(from: overrun))"))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.primary)
-                }
-            }
         }
+        // As tall as its text: inside a list row's button the lines were
+        // cut to one («15 730 ₽ из…») on accessibility sizes.
+        .fixedSize(horizontal: false, vertical: true)
         // Plain content card. Status is carried by the pill, the bar and
-        // the warning rows — no status-tinted fill, material or shadow.
+        // the lines — no status-tinted fill, material or shadow.
         .akifiCard()
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityDescription)
         .accessibilityHint(String(localized: "budget.accessibility.swipeToEdit"))
-        .contextMenu {
-            Button {
-                // Edit action handled by parent view
-            } label: {
-                Label(String(localized: "common.edit"), systemImage: "pencil")
-            }
-            Button(role: .destructive) {
-                // Archive action handled by parent view
-            } label: {
-                Label(String(localized: "budget.archive"), systemImage: "archivebox")
-            }
-        }
+        // No menu of its own: the list's menu (Изменить / Поделиться /
+        // Архивировать) is the one that works — this one had empty buttons
+        // and covered it.
+    }
+}
+
+/// Places its one subview centred at `fraction` of the width, clamped to
+/// the edges — the «сегодня» label under the bar's marker.
+private struct MarkerLabelLayout: Layout {
+    let fraction: Double
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(.unspecified) ?? .zero
+        return CGSize(width: proposal.width ?? size.width, height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let label = subviews.first else { return }
+        let size = label.sizeThatFits(.unspecified)
+        let centre = bounds.minX + bounds.width * fraction
+        let x = min(max(centre - size.width / 2, bounds.minX), max(bounds.minX, bounds.maxX - size.width))
+        label.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(size))
     }
 }
