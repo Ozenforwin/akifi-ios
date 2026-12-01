@@ -74,8 +74,10 @@ struct PriceScanView: View {
                 ZStack(alignment: .topLeading) {
                     cameraLayer
                         .frame(width: proxy.size.width, height: proxy.size.height)
-                    platesLayer
-                        .frame(width: proxy.size.width, height: proxy.size.height)
+                    if access == .ready {
+                        PriceScanPlatesLayer(model: model, rates: rates, frame: plateFrame, reduceMotion: reduceMotion, select: select)
+                            .frame(width: proxy.size.width, height: proxy.size.height)
+                    }
                     controls
                         .padding(.top, insets.top)
                         .padding(.bottom, max(insets.bottom, 8))
@@ -148,7 +150,8 @@ struct PriceScanView: View {
     private func feedPreview() {
         guard let preview, canvas != .zero else { return }
         model.ingest(preview.items(canvas))
-        if preview.selectsFirst, model.selected == nil, let first = plates.first {
+        if preview.selectsFirst, model.selected == nil,
+           let first = plateFrame.plates(model.items, to: model.to.code, rates: rates).first {
             model.selected = first.reading
         }
     }
@@ -170,36 +173,10 @@ struct PriceScanView: View {
 
     // MARK: - Plates
 
-    /// The converted prices to draw now.
-    private var plates: [PriceScanPlate] {
-        guard access == .ready, canvas != .zero else { return [] }
-        return PriceScanMath.plates(
-            for: model.items,
-            to: model.to.code,
-            rates: rates,
-            canvas: canvas,
-            top: topBarBottom,
-            bottom: max(0, canvas.height - panelTop)
-        )
-    }
-
-    private var platesLayer: some View {
-        let plates = plates
-        return ZStack(alignment: .topLeading) {
-            Color.clear
-            ForEach(plates) { plate in
-                PriceScanPlateView(
-                    text: PriceScanMath.approx(plate.converted, currency: model.to),
-                    original: ReceiptMoney.format(plate.reading.amount, currency: Currency(code: plate.reading.currency) ?? model.from),
-                    isSelected: model.selected == plate.reading
-                ) {
-                    select(plate.reading)
-                }
-                .position(plate.center)
-                .transition(.scale(scale: 0.8).combined(with: .opacity))
-            }
-        }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: plates)
+    /// Where the converted prices may go now. This view never reads
+    /// `model.items` in its body — see `PriceScanPlatesLayer`.
+    private var plateFrame: PriceScanPlateFrame {
+        PriceScanPlateFrame(canvas: canvas, top: topBarBottom, bottom: max(0, canvas.height - panelTop))
     }
 
     private func select(_ reading: PriceTagReading) {
@@ -318,18 +295,13 @@ struct PriceScanView: View {
             } else if PriceScanMath.rate(from: model.from.code, to: model.to.code, rates: rates) == nil {
                 hint(String(format: String(localized: "priceScan.noRate %@"), model.from.code))
             } else {
-                hint(plates.isEmpty ? String(localized: "priceScan.hint") : String(localized: "priceScan.hint.tap"))
+                PriceScanHint(model: model, rates: rates, frame: plateFrame)
             }
         }
     }
 
     private func hint(_ text: String) -> some View {
-        Text(text)
-            .font(.subheadline.weight(.medium))
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity, minHeight: 22)
-            .contentTransition(.opacity)
-            .animation(.easeInOut(duration: 0.2), value: text)
+        PriceScanHintText(text: text)
     }
 
     private func selectedCard(_ reading: PriceTagReading, converted: Decimal) -> some View {
@@ -475,6 +447,79 @@ struct PriceScanView: View {
         case .approximate:
             return line + " · " + String(localized: "priceScan.rate.approximate")
         }
+    }
+}
+
+/// Where the converted prices may go: the camera view's size and the
+/// strips the top buttons and the panel cover.
+private struct PriceScanPlateFrame: Equatable {
+    let canvas: CGSize
+    let top: CGFloat
+    let bottom: CGFloat
+
+    func plates(_ items: [PriceScanItem], to: String, rates: [String: Double]) -> [PriceScanPlate] {
+        guard canvas != .zero else { return [] }
+        return PriceScanMath.plates(for: items, to: to, rates: rates, canvas: canvas, top: top, bottom: bottom)
+    }
+}
+
+/// The converted prices over their tags.
+///
+/// A view of its own, like `PriceScanHint`: the camera reports every move
+/// of a tag, dozens of times a second, and only these two views may redraw
+/// that often. When the whole screen did, the currency menus were redrawn
+/// under the finger and never opened while prices were in view
+/// (2026-12-01).
+private struct PriceScanPlatesLayer: View {
+    let model: PriceScanModel
+    let rates: [String: Double]
+    let frame: PriceScanPlateFrame
+    let reduceMotion: Bool
+    let select: (PriceTagReading) -> Void
+
+    var body: some View {
+        let plates = frame.plates(model.items, to: model.to.code, rates: rates)
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            ForEach(plates) { plate in
+                PriceScanPlateView(
+                    text: PriceScanMath.approx(plate.converted, currency: model.to),
+                    original: ReceiptMoney.format(plate.reading.amount, currency: Currency(code: plate.reading.currency) ?? model.from),
+                    isSelected: model.selected == plate.reading
+                ) {
+                    select(plate.reading)
+                }
+                .position(plate.center)
+                .transition(.scale(scale: 0.8).combined(with: .opacity))
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: plates)
+    }
+}
+
+/// «Наведите камеру на ценник» until a price is in view, then «Нажмите на
+/// цену». Reads the prices, so it is its own view (`PriceScanPlatesLayer`).
+private struct PriceScanHint: View {
+    let model: PriceScanModel
+    let rates: [String: Double]
+    let frame: PriceScanPlateFrame
+
+    var body: some View {
+        let empty = frame.plates(model.items, to: model.to.code, rates: rates).isEmpty
+        PriceScanHintText(text: empty ? String(localized: "priceScan.hint") : String(localized: "priceScan.hint.tap"))
+    }
+}
+
+private struct PriceScanHintText: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.subheadline.weight(.medium))
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: 22)
+            .contentTransition(.opacity)
+            .animation(.easeInOut(duration: 0.2), value: text)
     }
 }
 
