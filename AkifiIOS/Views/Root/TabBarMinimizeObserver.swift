@@ -15,10 +15,9 @@ struct TabBarMinimizeState: Equatable, Sendable {
 /// on iOS 26 (iOS 27 adds `UIBarMinimization`, for navigation bars only),
 /// so it reads the bar's own subviews, without private names: the
 /// expanded bar is a visible subview at least half the bar's width; the
-/// minimised one is only narrow ones. Their `isHidden` flips when the bar
-/// changes, which KVO reports. A bar that looks like neither (iOS 18's
-/// classic bar, another layout) reports «not minimised» — the «+» stays
-/// where it always was.
+/// minimised one is only narrow ones (same on iOS 26.5 and 27.2). A bar
+/// that looks like neither (iOS 18's classic bar, another layout) reports
+/// «not minimised» — the «+» stays where it always was.
 struct TabBarMinimizeObserver: UIViewRepresentable {
     let onChange: @MainActor (TabBarMinimizeState) -> Void
 
@@ -49,12 +48,17 @@ struct TabBarMinimizeObserver: UIViewRepresentable {
         return TabBarMinimizeState(isMinimized: true, buttonMidY: button.frame.midY)
     }
 
+    /// Looks at the bar ten times a second while on screen. Subscribing to
+    /// the bar's subviews once (KVO) missed changes on a device (iOS 27.2):
+    /// the bar builds or replaces them after it appears. A look costs two
+    /// `isHidden` reads.
     final class ObserverView: UIView {
         var onChange: (@MainActor (TabBarMinimizeState) -> Void)?
         private weak var bar: UITabBar?
-        private var observations: [NSKeyValueObservation] = []
+        private var timer: Timer?
         private var last: TabBarMinimizeState?
-        private var attempts = 0
+
+        static let interval: TimeInterval = 0.1
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
@@ -62,36 +66,29 @@ struct TabBarMinimizeObserver: UIViewRepresentable {
         }
 
         func detach() {
-            observations.forEach { $0.invalidate() }
-            observations = []
+            timer?.invalidate()
+            timer = nil
             bar = nil
         }
 
-        /// The tab bar may appear after this view does — a few tries.
         private func attach() {
-            detach()
-            guard let window, let found = Self.findTabBar(in: window) else {
-                guard attempts < 10 else { return }
-                attempts += 1
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.attach() }
-                return
+            guard timer == nil else { return }
+            let timer = Timer(timeInterval: Self.interval, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.tick() }
             }
-            bar = found
-            observations = found.subviews.flatMap { sub in
-                [
-                    sub.observe(\.isHidden, options: [.new]) { [weak self] _, _ in
-                        DispatchQueue.main.async { self?.report() }
-                    },
-                    sub.observe(\.alpha, options: [.new]) { [weak self] _, _ in
-                        DispatchQueue.main.async { self?.report() }
-                    },
-                ]
-            }
-            report()
+            timer.tolerance = Self.interval / 2
+            // `.common`: keeps ticking while a scroll view is tracking.
+            RunLoop.main.add(timer, forMode: .common)
+            self.timer = timer
+            tick()
         }
 
-        private func report() {
-            guard let bar, let window = bar.window else { return }
+        private func tick() {
+            guard let window else { return }
+            if bar?.window !== window {
+                bar = Self.findTabBar(in: window)
+            }
+            guard let bar else { return }
             let state = TabBarMinimizeObserver.state(
                 barWidth: bar.bounds.width,
                 subviews: bar.subviews.map { sub in
