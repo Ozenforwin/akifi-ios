@@ -349,7 +349,12 @@ final class PerfDerivationTests: XCTestCase {
     // MARK: - Analytics (P1)
 
     func test_analyticsState_derivesOncePerKey_andInvalidatesOnRealChanges() {
-        let (store, cm) = makeStore(randomTransactions(400, seed: 9))
+        // A dollar expense today: the FX step below needs one in the current
+        // calendar month, and on the 1st the random set may have none
+        // (failed on 2026-12-01).
+        let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date()) ?? Date()
+        let usdToday = tx("usd-today", account: "acc-usd", amount: 10_00, at: noon)
+        let (store, cm) = makeStore([usdToday] + randomTransactions(400, seed: 9))
         let state = AnalyticsTabState(dataStore: store)
 
         for _ in 0..<10 {
