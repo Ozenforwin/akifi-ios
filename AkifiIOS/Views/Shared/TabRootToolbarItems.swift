@@ -133,26 +133,73 @@ struct DisplayCurrencyMenu: View {
 
 // MARK: - Toolbar content
 
-/// Home's top-trailing items: currency switcher, then the avatar. On iOS 26
-/// the avatar sits outside the shared glass capsule (a photo doesn't need
-/// a glass plate) with a fixed gap between the two groups.
+/// Home's top bar (2026-12-01): the avatar on the left; on the right the
+/// assistant and «Уведомления», then the currency switcher. The assistant
+/// left the tab bar — it is used rarely. On iOS 26 the avatar sits outside
+/// any glass (a photo doesn't need a plate) and the currency menu gets its
+/// own capsule after a fixed gap.
 struct HomeTabToolbar: ToolbarContent {
     let onProfile: () -> Void
+    let onAssistant: () -> Void
+    let onNotifications: () -> Void
 
     var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            DisplayCurrencyMenu()
-        }
         if #available(iOS 26.0, *) {
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarLeading) {
                 ProfileAvatarButton(action: onProfile)
             }
             .sharedBackgroundVisibility(.hidden)
         } else {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarLeading) {
                 ProfileAvatarButton(action: onProfile)
             }
         }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            AssistantToolbarButton(action: onAssistant)
+            NotificationBellButton(action: onNotifications)
+        }
+        if #available(iOS 26.0, *) {
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            DisplayCurrencyMenu()
+        }
+    }
+}
+
+/// ✨ — opens the assistant over the current screen.
+struct AssistantToolbarButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "sparkles")
+        }
+        .accessibilityLabel(String(localized: "tab.assistant"))
+    }
+}
+
+/// 🔔 with a dot while something in «Уведомления» is new.
+struct NotificationBellButton: View {
+    @Environment(AppViewModel.self) private var appViewModel
+    let action: () -> Void
+
+    var body: some View {
+        let content = NotificationFeedContent(app: appViewModel)
+        let unseen = NotificationFeed.hasUnseen(action: content.action, history: content.history, seen: NotificationFeedStore.shared.seen)
+        Button(action: action) {
+            Image(systemName: "bell")
+                .overlay(alignment: .topTrailing) {
+                    if unseen {
+                        Circle()
+                            .fill(Color.red)
+                            .frame(width: 8, height: 8)
+                            .offset(x: 3, y: -2)
+                            .accessibilityHidden(true)
+                    }
+                }
+        }
+        .accessibilityLabel(String(localized: "notifications.title"))
+        .accessibilityValue(unseen ? String(localized: "notifications.unread") : "")
     }
 }

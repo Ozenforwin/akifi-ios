@@ -11,6 +11,8 @@ struct HomeTabView: View {
     @AppStorage(AccountCardsStyle.storageKey) private var cardsStyle: AccountCardsStyle = .carousel
     @State private var showAddAccount = false
     @State private var showProfile = false
+    /// «Уведомления» — the bell in the top bar.
+    @State private var showNotifications = false
     @State private var showShareAccount = false
     @State private var showSearch = false
     @State private var editingAccount: Account?
@@ -21,6 +23,7 @@ struct HomeTabView: View {
     @State private var showAddTransaction = false
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.shell) private var shell
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var dataStore: DataStore { appViewModel.dataStore }
@@ -82,8 +85,8 @@ struct HomeTabView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
-                    // 0. Header — the navigation bar (title + currency and
-                    //    profile toolbar items, see `HomeTabToolbar`).
+                    // 0. Header — the navigation bar (title, avatar, assistant,
+                    //    notifications and currency, see `HomeTabToolbar`).
 
                     // 1. Account Carousel
                     accountSection
@@ -178,16 +181,26 @@ struct HomeTabView: View {
                 // touching our account list — re-check on return to the app.
                 guard phase == .active else { return }
                 Task { await dataStore.accountMembership.refresh(viewerId: dataStore.profile?.id) }
+                Task { await NotificationFeedStore.shared.refresh() }
             }
             .akifiAnimation(.fade, value: isNewUser)
             .navigationTitle(String(localized: "tab.home"))
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
-                HomeTabToolbar { showProfile = true }
+                HomeTabToolbar(
+                    onProfile: { showProfile = true },
+                    onAssistant: { shell.openAssistant() },
+                    onNotifications: { showNotifications = true }
+                )
             }
             .navigationDestination(isPresented: $showProfile) {
                 SettingsView()
             }
+            .navigationDestination(isPresented: $showNotifications) {
+                NotificationFeedView()
+            }
+            // The bell's dot needs the history — read it with Home.
+            .task { await NotificationFeedStore.shared.refresh() }
             .onChange(of: spotlight?.pendingLessons) { _, pending in
                 if pending != nil { showProfile = false }
             }

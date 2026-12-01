@@ -144,8 +144,8 @@ struct ContentView: View {
 // MARK: - MainTabView
 
 /// The signed-in shell (1.6): system `TabView` (Liquid Glass on iOS 26) with
-/// Главная · Операции · Аналитика · Бюджеты and the Assistant as the
-/// separate trailing round tab, the floating «+», top banners and the
+/// Главная · Операции · Аналитика · Бюджеты, the assistant as a sheet
+/// (opened from Home's top bar), the floating «+», top banners and the
 /// app-wide overlays (achievements, streaks, spotlight tour).
 ///
 /// Tab lifetime: the system `TabView` builds a tab on its first selection
@@ -170,8 +170,11 @@ struct MainTabView: View {
     /// selected tab's value is used.
     @State private var tabBarTops: [AppTab: CGFloat] = [:]
     @State private var isKeyboardVisible = false
-    /// The tour was due while the Assistant tab was open — it starts when
-    /// the user leaves the chat instead of pulling them out of it.
+    /// The assistant — a sheet over the current tab, opened from Home's
+    /// top bar (it left the tab bar on 2026-12-01: rarely used).
+    @State private var showAssistant = false
+    /// The tour was due while the assistant was open — it starts when the
+    /// user closes the chat instead of pulling them out of it.
     @State private var spotlightStartPending = false
     /// «Знакомство с Akifi» — the invitation in place of a tour that
     /// starts by itself.
@@ -210,7 +213,7 @@ struct MainTabView: View {
             get: { selectedTab },
             set: { newTab in
                 if newTab != selectedTab, hapticEnabled {
-                    if newTab == .assistant { HapticManager.medium() } else { HapticManager.light() }
+                    HapticManager.light()
                 }
                 selectedTab = newTab
             }
@@ -221,8 +224,8 @@ struct MainTabView: View {
         ZStack {
             tabView
 
-            // «+» — above the tab bar, trailing. Hidden on the Assistant tab
-            // and while a keyboard is up.
+            // «+» — above the tab bar, trailing. Hidden while a keyboard is
+            // up.
             GeometryReader { root in
                 FABView(
                     bottomInset: addButtonBottomInset(rootFrame: root.frame(in: .global)),
@@ -300,13 +303,25 @@ struct MainTabView: View {
                 selectedTab = shown
                 return
             }
-            if newTab == .assistant {
-                assistantVM.dataStore = appViewModel.dataStore
-            }
             AnalyticsService.logScreen(newTab.screenName)
-            if oldTab == .assistant, spotlightStartPending {
+        }
+        .onChange(of: showAssistant) { _, shown in
+            if shown {
+                assistantVM.dataStore = appViewModel.dataStore
+                AnalyticsService.logScreen(AppTab.assistant.screenName)
+            } else if spotlightStartPending {
                 spotlightStartPending = false
                 startSpotlight(after: .seconds(0.5))
+            }
+        }
+        .sheet(isPresented: $showAssistant) {
+            AssistantView(viewModel: assistantVM, showsCloseButton: true) { target in
+                // The sheet closes itself first; a form or another tab
+                // comes once it is gone.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(450))
+                    handleNavigationTarget(target)
+                }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
@@ -336,7 +351,7 @@ struct MainTabView: View {
         .task {
             // The assistant's request carries the client context (balances
             // in account currency, FX rates, display currency, language)
-            // built from the data store — attach it before the Assistant tab
+            // built from the data store — attach it before the assistant
             // can be opened.
             assistantVM.dataStore = appViewModel.dataStore
             // Defer spotlight for new users — show it after first transaction
@@ -504,14 +519,25 @@ struct MainTabView: View {
                 BudgetsTabView()
                     .background(TabBarTopReader { reportTabBarTop($0, from: .budgets) })
             }
-            Tab(AppTab.assistant.title, systemImage: AppTab.assistant.systemImage, value: AppTab.assistant, role: .search) {
-                AssistantView(viewModel: assistantVM, showsCloseButton: false) { target in
-                    handleNavigationTarget(target)
-                }
-            }
         }
+        .environment(\.shell, shellActions)
         .akifiTabBarMinimizeOnScroll()
         .tint(Color.accent)
+    }
+
+    /// What the tabs' screens may ask of the shell (`ShellActions`).
+    private var shellActions: ShellActions {
+        ShellActions(
+            selectTab: { tab in withAnimation { selectedTab = tab } },
+            openScreen: { screen in openScreen = screen },
+            openAssistant: {
+                if hapticEnabled { HapticManager.medium() }
+                showAssistant = true
+            },
+            quickEntry: {
+                presentQuickEntry(QuickEntryRequest(mode: .expense, source: .addButton))
+            }
+        )
     }
 
     private func reportTabBarTop(_ top: CGFloat, from tab: AppTab) {
@@ -529,9 +555,8 @@ struct MainTabView: View {
 
     // MARK: - Banners
 
-    /// Bottom of the banner stack: just above the «+» (above where it
-    /// would be on the Assistant tab — over the composer), or a little
-    /// above the keyboard while one is up.
+    /// Bottom of the banner stack: just above the «+», or a little above
+    /// the keyboard while one is up.
     private func bannerBottomInset(rootFrame: CGRect) -> CGFloat {
         AkifiChrome.bannerBottomInset(
             buttonBottomInset: isKeyboardVisible ? nil : addButtonBottomInset(rootFrame: rootFrame),
@@ -607,8 +632,8 @@ struct MainTabView: View {
     }
 
     /// Starts the onboarding tour after `delay` (no-op once completed). Not
-    /// over the Assistant tab: a first transaction added from the chat
-    /// would otherwise yank the user to Home mid-conversation.
+    /// over the assistant: a first transaction added from the chat would
+    /// otherwise yank the user to Home mid-conversation.
     private func startSpotlight(after delay: Duration) {
         Task { @MainActor in
             try? await Task.sleep(for: delay)
@@ -622,7 +647,7 @@ struct MainTabView: View {
                 try? await Task.sleep(for: .milliseconds(400))
                 if Task.isCancelled { return }
             }
-            guard selectedTab != .assistant else {
+            guard !showAssistant else {
                 spotlightStartPending = true
                 return
             }

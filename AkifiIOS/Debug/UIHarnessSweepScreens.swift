@@ -44,6 +44,8 @@ enum UIHarnessSweepScreen: String, CaseIterable {
     case receiptDetails, receiptLive, receiptLiveOffline
     // «Пересчёт цен» over a drawn shelf (UIHarnessPriceScan.swift)
     case priceScan, priceScanSelected, priceScanDenied
+    // «Уведомления» from the bell on Home (UIHarnessNotifications.swift)
+    case notificationFeed, notificationFeedEmpty
 
     static var requested: UIHarnessSweepScreen? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -97,7 +99,8 @@ struct UIHarnessSweepScreenView: View {
     /// The tab under the screen (sheets over the signed-in UI).
     private var baseTab: AppTab {
         switch screen {
-        case .tabAssistant: .assistant
+        // The assistant is a sheet from Home's top bar now: Home with it.
+        case .tabAssistant: .home
         default: .transactions
         }
     }
@@ -311,6 +314,8 @@ struct UIHarnessSweepScreenView: View {
             UIHarnessReceiptScreen(screen: screen)
         case .priceScan, .priceScanSelected, .priceScanDenied:
             UIHarnessPriceScanScreen(screen: screen)
+        case .notificationFeed, .notificationFeedEmpty:
+            UIHarnessNotificationsScreen(empty: screen == .notificationFeedEmpty)
         }
     }
 }
@@ -461,26 +466,15 @@ private struct EmailPendingReplica: View {
 
 // MARK: - Assistant with a fixture conversation
 
-/// The tab bar of `MainTabView` around an `AssistantView` whose view model
-/// holds a fixture conversation (the real tab owns its own view model).
+/// An `AssistantView` as the sheet shows it (since 2026-12-01 it is not a
+/// tab), its view model holding a fixture conversation.
 private struct UIHarnessAssistantHost: View {
     @Environment(AppViewModel.self) private var app
     @State private var viewModel = AssistantViewModel()
-    @State private var selection: AppTab = .assistant
     let prepare: @MainActor (AssistantViewModel) -> Void
 
     var body: some View {
-        TabView(selection: $selection) {
-            ForEach(AppTab.barTabs, id: \.self) { tab in
-                Tab(tab.title, systemImage: tab.systemImage, value: tab) {
-                    Color(.systemGroupedBackground)
-                }
-            }
-            Tab(AppTab.assistant.title, systemImage: AppTab.assistant.systemImage, value: AppTab.assistant, role: .search) {
-                AssistantView(viewModel: viewModel, showsCloseButton: false)
-            }
-        }
-        .akifiTabBarMinimizeOnScroll()
+        AssistantView(viewModel: viewModel, showsCloseButton: true)
         .tint(Color.accent)
         .onAppear {
             viewModel.dataStore = app.dataStore

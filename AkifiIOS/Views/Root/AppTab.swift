@@ -5,8 +5,10 @@ import Observation
 
 /// Top-level destinations of the signed-in UI — the `TabView` selection.
 ///
-/// The bar (1.6): Главная · Операции · Аналитика · Бюджеты, plus the
-/// Assistant as the separate trailing round tab (`role: .search`).
+/// The bar: Главная · Операции · Аналитика · Бюджеты. The assistant left
+/// it on 2026-12-01 (rarely used): it is a sheet opened from Home's top
+/// bar; `assistant` stays for its screen name and folds back to Home as a
+/// selection (`resolvedForTabBar`).
 /// `journal` is not in the bar: the Journal is a row in «Бета-функции», and
 /// a push or the assistant opens it as an `AppScreen` (UX audit 2026-11-29).
 /// The case stays so the type keeps its meaning for callers and a stray
@@ -34,9 +36,8 @@ enum AppTab: Int, CaseIterable, Sendable {
     /// Regular tabs, in bar order.
     static let barTabs: [AppTab] = [.home, .transactions, .analytics, .budgets]
 
-    /// Every tab that has an item in the tab bar (regular + the trailing
-    /// Assistant tab).
-    static let tabBarTabs: [AppTab] = barTabs + [.assistant]
+    /// Every tab that has an item in the tab bar.
+    static let tabBarTabs: [AppTab] = barTabs
 
     var isInTabBar: Bool { Self.tabBarTabs.contains(self) }
 
@@ -69,8 +70,8 @@ enum AppTab: Int, CaseIterable, Sendable {
         }
     }
 
-    /// Whether the floating «+» button is shown over this tab. Not on the
-    /// Assistant (it has its own composer), never while a keyboard is up.
+    /// Whether the floating «+» button is shown over this tab. Never while
+    /// a keyboard is up (nor over the assistant, were it selected).
     static func showsAddButton(on tab: AppTab, keyboardVisible: Bool) -> Bool {
         tab != .assistant && !keyboardVisible
     }

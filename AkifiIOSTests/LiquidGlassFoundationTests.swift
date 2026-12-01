@@ -85,9 +85,13 @@ final class LiquidGlassFoundationTests: XCTestCase {
 
     // MARK: - Tab bar
 
-    func test_tabBar_orderAndTrailingAssistant() {
+    /// The assistant left the bar on 2026-12-01 (a sheet from Home's top
+    /// bar); a stray selection of it folds back to Home.
+    func test_tabBar_orderWithoutTheAssistant() {
         XCTAssertEqual(AppTab.barTabs, [.home, .transactions, .analytics, .budgets])
-        XCTAssertEqual(AppTab.tabBarTabs, [.home, .transactions, .analytics, .budgets, .assistant])
+        XCTAssertEqual(AppTab.tabBarTabs, [.home, .transactions, .analytics, .budgets])
+        XCTAssertFalse(AppTab.assistant.isInTabBar)
+        XCTAssertEqual(AppTab.assistant.resolvedForTabBar, .home)
     }
 
     func test_tabBar_journalStaysOutOfTheBar() {
