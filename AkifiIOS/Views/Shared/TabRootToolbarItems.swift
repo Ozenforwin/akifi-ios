@@ -140,7 +140,6 @@ struct DisplayCurrencyMenu: View {
 /// own capsule after a fixed gap.
 struct HomeTabToolbar: ToolbarContent {
     let onProfile: () -> Void
-    let onAssistant: () -> Void
     let onNotifications: () -> Void
 
     var body: some ToolbarContent {
@@ -155,7 +154,7 @@ struct HomeTabToolbar: ToolbarContent {
             }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
-            AssistantToolbarButton(action: onAssistant)
+            AssistantToolbarButton()
             NotificationBellButton(action: onNotifications)
         }
         if #available(iOS 26.0, *) {
@@ -167,12 +166,15 @@ struct HomeTabToolbar: ToolbarContent {
     }
 }
 
-/// ✨ — opens the assistant over the current screen.
+/// ✨ — opens the assistant over the current screen. Reads `shell`
+/// itself, so Home doesn't (see `ShellActions`).
 struct AssistantToolbarButton: View {
-    let action: () -> Void
+    @Environment(\.shell) private var shell
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            shell.openAssistant()
+        } label: {
             Image(systemName: "sparkles")
         }
         .accessibilityLabel(String(localized: "tab.assistant"))

@@ -21,8 +21,11 @@ final class UndoToastCenter {
     private(set) var hosts: [UUID] = []
 
     var current: UndoToastSchedule.Toast? { schedule.current }
-    /// Rows a waiting delete hides — every list filters them out.
-    var hiddenTransactionIds: Set<String> { schedule.hiddenTransactionIds }
+    /// Rows a waiting delete hides — every list filters them out. Stored
+    /// apart from `schedule` and written only when it changes: Home and
+    /// «Операции» read it, and every toast — shown, then gone 5 s later —
+    /// changed `schedule` and ran both screens again (2026-12-01).
+    private(set) var hiddenTransactionIds: Set<String> = []
 
     /// What a toast acts on.
     private struct Payload {
@@ -195,7 +198,14 @@ final class UndoToastCenter {
 
     /// Runs `effects`; the returned task finishes when their deletes did.
     @discardableResult
+    private func syncHiddenTransactionIds() {
+        let hidden = schedule.hiddenTransactionIds
+        if hidden != hiddenTransactionIds { hiddenTransactionIds = hidden }
+    }
+
     private func perform(_ effects: [UndoToastSchedule.Effect]) -> Task<Void, Never>? {
+        // `schedule` has just changed (the caller's argument).
+        syncHiddenTransactionIds()
         var work: [Task<Void, Never>] = []
         for effect in effects {
             switch effect {
@@ -214,6 +224,7 @@ final class UndoToastCenter {
                         await Self.delete(payload.transactionIds, in: payload.dataStore)
                     }
                     self?.schedule.didCommit(id)
+                    self?.syncHiddenTransactionIds()
                 })
             }
         }

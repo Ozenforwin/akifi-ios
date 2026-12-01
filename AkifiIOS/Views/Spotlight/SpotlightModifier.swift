@@ -31,17 +31,23 @@ private struct SpotlightAnchor: ViewModifier {
 
     func body(content: Content) -> some View {
         content.overlay {
-            GeometryReader { geo in
-                let frame = geo.frame(in: .global)
-                Color.clear
-                    .onAppear { manager?.report(target, frame: frame, owner: owner) }
-                    .onChange(of: frame) { _, newFrame in
-                        manager?.report(target, frame: newFrame, owner: owner)
-                    }
-                    .onDisappear { manager?.withdraw(target, owner: owner) }
+            // Only while a tour or a lesson runs: a frame in window
+            // coordinates changes on every frame of a scroll, and Home has
+            // four anchors. Started, the reader appears and reports at once
+            // (well within `anchorGracePeriod`).
+            if manager?.isActive == true {
+                GeometryReader { geo in
+                    let frame = geo.frame(in: .global)
+                    Color.clear
+                        .onAppear { manager?.report(target, frame: frame, owner: owner) }
+                        .onChange(of: frame) { _, newFrame in
+                            manager?.report(target, frame: newFrame, owner: owner)
+                        }
+                        .onDisappear { manager?.withdraw(target, owner: owner) }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
         }
     }
 }

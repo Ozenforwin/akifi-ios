@@ -16,7 +16,7 @@ struct NotificationFeedContent {
             amountText: { money.amount($0, currency: $1) },
             now: now
         )
-        history = NotificationFeed.historyItems(NotificationFeedStore.shared.rows, now: now)
+        history = NotificationFeedStore.shared.historyItems(now: now)
     }
 
     var isEmpty: Bool { action.isEmpty && history.isEmpty }

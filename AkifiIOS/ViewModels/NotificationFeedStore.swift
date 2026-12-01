@@ -16,6 +16,7 @@ final class NotificationFeedStore {
 
     @ObservationIgnored private var userId: String?
     @ObservationIgnored private var isRefreshing = false
+    @ObservationIgnored private var historyCache: (rows: [NotificationLogRow], day: Date, items: [NotificationFeedItem])?
 
     /// Network seam (tests replace it).
     struct Remote: Sendable {
@@ -58,6 +59,20 @@ final class NotificationFeedStore {
         hasLoaded = true
     }
 
+    /// The history as the feed's rows (`NotificationFeed.historyItems`),
+    /// built once per fetched set and day: parsing the pushes' HTML is the
+    /// costly part, and the bell asks for it on every render of Home's top
+    /// bar. Reads `rows`, so a view calling it follows them.
+    func historyItems(now: Date = Date(), calendar: Calendar = AppDateFormatters.localCalendar) -> [NotificationFeedItem] {
+        let day = calendar.startOfDay(for: now)
+        if let cache = historyCache, cache.day == day, cache.rows == rows {
+            return cache.items
+        }
+        let items = NotificationFeed.historyItems(rows, now: now, calendar: calendar)
+        historyCache = (rows, day, items)
+        return items
+    }
+
     /// The feed is on screen: everything in it is seen.
     func markSeen(actionIds: Set<String>, now: Date = Date()) {
         let next = NotificationFeedSeen(lastSeen: now, actionIds: actionIds)
@@ -74,6 +89,7 @@ final class NotificationFeedStore {
         hasLoaded = false
         loadFailed = false
         seen = NotificationFeedSeen()
+        historyCache = nil
     }
 
     #if DEBUG

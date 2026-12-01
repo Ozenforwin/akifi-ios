@@ -1,3 +1,4 @@
+import Observation
 import XCTest
 @testable import AkifiIOS
 
@@ -48,4 +49,38 @@ final class TabBarMinimizeTests: XCTestCase {
         XCTAssertNil(AkifiChrome.floatingButtonBottomInset(besideMinimizedBarMidY: 400, screenMaxY: 874, buttonSize: 56))
         XCTAssertNil(AkifiChrome.floatingButtonBottomInset(besideMinimizedBarMidY: 870, screenMaxY: 874, buttonSize: 56))
     }
+
+    // MARK: - Placement
+
+    func testPlusSitsBesideTheMinimisedButtonOtherwiseAboveTheBar() {
+        let minimised = TabBarMinimizeState(isMinimized: true, buttonMidY: 822)
+        // Beside the round button: centred on it, 874 − 822 − 28.
+        XCTAssertEqual(TabBarPlacement.addButtonBottomInset(minimize: minimised, tabBarTop: 791, screenMaxY: 874), 24)
+        // Expanded: the bar's top plus the gap, 874 − 791 + 12.
+        XCTAssertEqual(TabBarPlacement.addButtonBottomInset(minimize: TabBarMinimizeState(), tabBarTop: 791, screenMaxY: 874), 95)
+        // A minimised state without a usable button: above the bar.
+        let odd = TabBarMinimizeState(isMinimized: true, buttonMidY: 400)
+        XCTAssertEqual(TabBarPlacement.addButtonBottomInset(minimize: odd, tabBarTop: 791, screenMaxY: 874), 95)
+    }
+
+    @MainActor
+    func testPlacementKeepsTopsPerTabAndIgnoresRepeats() {
+        let placement = TabBarPlacement()
+        placement.reportTop(791, from: .home)
+        placement.reportTop(874, from: .budgets)
+        XCTAssertEqual(placement.tops, [.home: 791, .budgets: 874])
+        XCTAssertEqual(placement.addButtonBottomInset(selectedTab: .home, screenMaxY: 874), 95)
+
+        let woken = Flag()
+        withObservationTracking { _ = placement.tops } onChange: { woken.value = true }
+        placement.reportTop(791, from: .home)
+        XCTAssertFalse(woken.value, "the same top again doesn't wake the «+»")
+        placement.reportTop(780, from: .home)
+        XCTAssertTrue(woken.value)
+    }
+}
+
+/// Set from an observation callback (`@Sendable`), read after it.
+private final class Flag: @unchecked Sendable {
+    var value = false
 }

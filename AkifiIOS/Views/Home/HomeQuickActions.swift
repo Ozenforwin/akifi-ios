@@ -227,6 +227,32 @@ struct MonthFlowCard: View {
 /// The selected account, pinned under Home's title once its card has
 /// scrolled away: icon, name, balance, this month's income and expense.
 /// A tap goes back to the top.
+/// Whether Home has scrolled past its account card.
+@Observable @MainActor
+final class HomePinnedAccountState {
+    var isPinned = false
+}
+
+/// `HomePinnedAccountBar` while the card is out of sight. Reads the
+/// pinned state itself, so only this overlay runs again when it flips.
+struct HomePinnedAccountOverlay: View {
+    let state: HomePinnedAccountState
+    let account: Account?
+
+    var body: some View {
+        if state.isPinned, let account {
+            HomePinnedAccountBar(account: account) {
+                HapticManager.light()
+                HomeScrollToTop.run()
+            }
+            .padding(.horizontal)
+            .padding(.top, 6)
+            // Slides down from the bar; fades with Reduce Motion.
+            .akifiTransition(from: .top)
+        }
+    }
+}
+
 struct HomePinnedAccountBar: View {
     @Environment(AppViewModel.self) private var appViewModel
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize

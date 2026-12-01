@@ -1,3 +1,4 @@
+import Observation
 import XCTest
 @testable import AkifiIOS
 
@@ -220,6 +221,21 @@ final class UndoToastTests: XCTestCase {
         XCTAssertEqual(store.transactions.map(\.id), [coffee.id], "both legs went with one delete")
     }
 
+    /// Home and «Операции» read the hidden rows: a toast that hides
+    /// nothing must not wake them — neither when it shows nor when it goes.
+    func testOnlyAChangeOfHiddenRowsWakesTheLists() async throws {
+        let store = store([coffee])
+        let center = center()
+        let woken = WokenFlag()
+        withObservationTracking { _ = center.hiddenTransactionIds } onChange: { woken.value = true }
+        center.showChangesSaved()
+        await center.dismiss(try XCTUnwrap(center.current).id)?.value
+        XCTAssertFalse(woken.value, "a save toast, shown and gone")
+
+        center.delete(coffee, label: "кофе 300 ₽", dataStore: store)
+        XCTAssertTrue(woken.value, "a delete hides its row")
+    }
+
     func testChangesSavedOffersNoUndo() throws {
         let center = center()
         center.showChangesSaved()
@@ -239,4 +255,9 @@ final class UndoToastTests: XCTestCase {
         center.removeHost(sheet)
         XCTAssertNotNil(center.toast(for: nil))
     }
+}
+
+/// Set from an observation callback (`@Sendable`), read after it.
+private final class WokenFlag: @unchecked Sendable {
+    var value = false
 }

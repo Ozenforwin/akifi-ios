@@ -11,6 +11,48 @@ struct TabBarMinimizeState: Equatable, Sendable {
     var buttonMidY: CGFloat?
 }
 
+/// Where the tab bar is, for what floats over it — the «+» and the
+/// banners: its top per tab, and its minimised round button.
+///
+/// An object of its own, read only by the floating layers: the bar
+/// minimises at the start of nearly every scroll and comes back at its
+/// end. Held as `@State` in `MainTabView` it ran that body — and through
+/// it Home's — at the start of each scroll, a dropped frame just as the
+/// bar began to shrink (2026-12-01).
+@Observable @MainActor
+final class TabBarPlacement {
+    /// Top edge of the tab bar in global coordinates, per tab. Per tab
+    /// because a hidden tab may re-lay out without the bar's inset and
+    /// report the screen bottom; only the selected tab's value is used.
+    private(set) var tops: [AppTab: CGFloat] = [:]
+    var minimize = TabBarMinimizeState()
+
+    /// Gap between the top of the tab bar and the bottom of the «+».
+    nonisolated static let addButtonGap: CGFloat = 12
+    /// The «+» and the banners following the bar.
+    nonisolated static let followAnimation: Animation = .spring(duration: 0.4, bounce: 0.15)
+
+    func reportTop(_ top: CGFloat, from tab: AppTab) {
+        if tops[tab] != top { tops[tab] = top }
+    }
+
+    /// Bottom inset of the «+» from the screen's bottom edge.
+    func addButtonBottomInset(selectedTab: AppTab, screenMaxY: CGFloat) -> CGFloat {
+        Self.addButtonBottomInset(minimize: minimize, tabBarTop: tops[selectedTab], screenMaxY: screenMaxY)
+    }
+
+    /// Beside a minimised bar's round button, otherwise just above the bar.
+    nonisolated static func addButtonBottomInset(minimize: TabBarMinimizeState, tabBarTop: CGFloat?, screenMaxY: CGFloat) -> CGFloat {
+        if minimize.isMinimized, let midY = minimize.buttonMidY,
+           let inset = AkifiChrome.floatingButtonBottomInset(
+               besideMinimizedBarMidY: midY, screenMaxY: screenMaxY, buttonSize: FABView.mainButtonSize
+           ) {
+            return inset
+        }
+        return AkifiChrome.floatingButtonBottomInset(tabBarTop: tabBarTop, screenMaxY: screenMaxY, gap: addButtonGap)
+    }
+}
+
 /// Watches the window's `UITabBar`. There is no public API for its state
 /// on iOS 26 (iOS 27 adds `UIBarMinimization`, for navigation bars only),
 /// so it reads the bar's own subviews, without private names: the
@@ -85,6 +127,8 @@ struct TabBarMinimizeObserver: UIViewRepresentable {
         private var timer: Timer?
         private var last: TabBarMinimizeState?
         private var stable = TabBarMinimizeState()
+        /// No bar in the window: the next walk of its views, not before.
+        private var nextSearch: CFTimeInterval = 0
 
         static let interval: TimeInterval = 0.05
 
@@ -114,7 +158,12 @@ struct TabBarMinimizeObserver: UIViewRepresentable {
         private func tick() {
             guard let window else { return }
             if bar?.window !== window {
+                // A walk of the whole window: once a second at most while
+                // there is no bar (iPad sidebar, a window without tabs).
+                let now = CACurrentMediaTime()
+                guard now >= nextSearch else { return }
                 bar = Self.findTabBar(in: window)
+                if bar == nil { nextSearch = now + 1 }
             }
             guard let bar else { return }
             let subviews = bar.subviews.map { sub in
@@ -138,3 +187,4 @@ struct TabBarMinimizeObserver: UIViewRepresentable {
         }
     }
 }
+

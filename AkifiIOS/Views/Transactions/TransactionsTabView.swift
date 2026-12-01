@@ -49,6 +49,7 @@ struct TransactionsTabView: View {
             categories: dataStore.categories
         )
 
+        var dayDates: [String: Date?] = [:]
         // Single-pass filter for all criteria
         let matched = base.filter { tx in
             if hidden.contains(tx.id) { return false }
@@ -66,9 +67,16 @@ struct TransactionsTabView: View {
             if !categoryFilter.matches(tx, category: category) { return false }
             // Search text
             if !TransactionSearch.matches(tx, query: query, categoryName: category?.name) { return false }
-            // Date range
+            // Date range — each day parsed once (rows share their days).
             if fromDate != nil || toDate != nil {
-                guard let d = df.date(from: tx.date) else { return true }
+                let parsed: Date?
+                if let cached = dayDates[tx.date] {
+                    parsed = cached
+                } else {
+                    parsed = df.date(from: tx.date)
+                    dayDates[tx.date] = parsed
+                }
+                guard let d = parsed else { return true }
                 if let from = fromDate, d < from { return false }
                 if let to = toDate, d > to { return false }
             }
@@ -96,10 +104,6 @@ struct TransactionsTabView: View {
     /// M7: the filtered list spans accounts in different currencies, so
     /// every row is FX-normalised into base before summing — `$50 + 3 000 ₽`
     /// used to read «3 050 ₽». `formatAmount` then converts base → display.
-    private var summaryTotals: (income: Int64, expense: Int64, transfer: Int64) {
-        Self.summaryTotals(displayedTransactions, amountInBase: dataStore.amountInBase)
-    }
-
     static func summaryTotals(
         _ transactions: [Transaction],
         amountInBase: (Transaction) -> Int64
@@ -129,6 +133,12 @@ struct TransactionsTabView: View {
         // zero totals and «Нет операций» read as real (device feedback
         // 2026-11-29).
         let isFirstLoadSkeleton = appViewModel.showsFirstLoadSkeleton
+        // The filtered history once per render: the list, its emptiness and
+        // the filter totals all read it (it was filtered up to five times).
+        let rows = displayedTransactions
+        let summaryTotals = hasActiveFilters
+            ? Self.summaryTotals(rows, amountInBase: dataStore.amountInBase)
+            : (income: Int64(0), expense: Int64(0), transfer: Int64(0))
         return NavigationStack {
             List {
                 // Mini dashboard (hidden while filtering or searching — the
@@ -211,7 +221,7 @@ struct TransactionsTabView: View {
                                 .transactionSectionHeader()
                         }
                     }
-                } else if displayedTransactions.isEmpty {
+                } else if rows.isEmpty {
                     if isSearching {
                         ContentUnavailableView.search(text: searchQuery)
                             .listRowSeparator(.hidden)
@@ -246,7 +256,7 @@ struct TransactionsTabView: View {
                     }
                 }
 
-                ForEach(TransactionDayGrouping.groups(displayedTransactions)) { group in
+                ForEach(TransactionDayGrouping.groups(rows)) { group in
                     Section {
                         ForEach(group.transactions) { transaction in
                             TransactionRowView(

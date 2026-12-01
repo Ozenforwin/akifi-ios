@@ -154,7 +154,6 @@ struct ContentView: View {
 struct MainTabView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @AppStorage("hapticEnabled") private var hapticEnabled = true
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedTab: AppTab = .home
     @State private var assistantVM = AssistantViewModel()
     @State private var activeSheet: SheetDestination?
@@ -165,15 +164,12 @@ struct MainTabView: View {
     private var achievementCenter: AchievementCenter { .shared }
     @State private var spotlightManager = SpotlightManager()
     @State private var pendingInvite: PendingInvite?
-    /// Top edge of the tab bar in global coordinates, per tab — the «+»
-    /// floats just above it. Per tab because a hidden tab may re-lay out
-    /// without the bar's inset and report the screen bottom; only the
-    /// selected tab's value is used.
-    @State private var tabBarTops: [AppTab: CGFloat] = [:]
+    /// Where the tab bar is — its top, its minimised round button — for
+    /// the «+» and the banners. Read only by their own layers: this body
+    /// never reads it, so the bar minimising at the start of a scroll
+    /// doesn't run it (and every tab's) again.
+    @State private var tabBarPlacement = TabBarPlacement()
     @State private var isKeyboardVisible = false
-    /// The iOS 26 tab bar minimised by a scroll down: the «+» moves down
-    /// beside its round button.
-    @State private var tabBarState = TabBarMinimizeState()
     /// The assistant — a sheet over the current tab, opened from Home's
     /// top bar (it left the tab bar on 2026-12-01: rarely used).
     @State private var showAssistant = false
@@ -203,9 +199,6 @@ struct MainTabView: View {
     /// Debounced offline-queue sync fired when connectivity returns.
     @State private var reconnectSyncTask: Task<Void, Never>?
 
-    /// Gap between the top of the tab bar and the bottom of the «+».
-    private static let addButtonGap: CGFloat = 12
-
     /// The `TabView`'s selection. Its setter runs for taps on the tab bar
     /// only — programmatic switches (deep links, push taps, spotlight, the
     /// assistant) assign `selectedTab` directly — so the tap haptic doesn't
@@ -231,17 +224,13 @@ struct MainTabView: View {
             // «+» — above the tab bar, trailing; beside the round button of
             // a minimised bar (where the assistant's tab used to be).
             // Hidden while a keyboard is up.
-            GeometryReader { root in
-                FABView(
-                    bottomInset: addButtonBottomInset(rootFrame: root.frame(in: .global)),
-                    trailingInset: AkifiChrome.floatingButtonTrailingInset,
-                    isButtonVisible: AppTab.showsAddButton(on: selectedTab, keyboardVisible: isKeyboardVisible)
-                ) { action in
-                    handleFABAction(action)
-                }
-                .animation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.15), value: tabBarState)
+            FloatingAddButtonLayer(
+                placement: tabBarPlacement,
+                selectedTab: selectedTab,
+                isKeyboardVisible: isKeyboardVisible
+            ) { action in
+                handleFABAction(action)
             }
-            .ignoresSafeArea(edges: .bottom)
 
             // Celebration overlay — achievements, a reached goal, a streak
             // milestone — one at a time, the next after this one closes.
@@ -260,12 +249,13 @@ struct MainTabView: View {
             // just above the «+», so they never cover a title or a toolbar
             // (UX audit, 2026-11-29: «Не всё обновилось…» lay over «Главная»).
             // The keyboard's safe area stays: with it up they ride above it.
-            GeometryReader { root in
+            FloatingBannerLayer(
+                placement: tabBarPlacement,
+                selectedTab: selectedTab,
+                isKeyboardVisible: isKeyboardVisible
+            ) {
                 banners
-                    .padding(.bottom, bannerBottomInset(rootFrame: root.frame(in: .global)))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
-            .ignoresSafeArea(.container, edges: .bottom)
             .zIndex(2)
 
             if showTourIntro {
@@ -511,25 +501,25 @@ struct MainTabView: View {
         TabView(selection: tabSelection) {
             Tab(AppTab.home.title, systemImage: AppTab.home.systemImage, value: AppTab.home) {
                 HomeTabView()
-                    .background(TabBarTopReader { reportTabBarTop($0, from: .home) })
+                    .background(TabBarTopReader { [tabBarPlacement] in tabBarPlacement.reportTop($0, from: .home) })
             }
             Tab(AppTab.transactions.title, systemImage: AppTab.transactions.systemImage, value: AppTab.transactions) {
                 TransactionsTabView()
-                    .background(TabBarTopReader { reportTabBarTop($0, from: .transactions) })
+                    .background(TabBarTopReader { [tabBarPlacement] in tabBarPlacement.reportTop($0, from: .transactions) })
             }
             Tab(AppTab.analytics.title, systemImage: AppTab.analytics.systemImage, value: AppTab.analytics) {
                 AnalyticsTabView()
-                    .background(TabBarTopReader { reportTabBarTop($0, from: .analytics) })
+                    .background(TabBarTopReader { [tabBarPlacement] in tabBarPlacement.reportTop($0, from: .analytics) })
             }
             Tab(AppTab.budgets.title, systemImage: AppTab.budgets.systemImage, value: AppTab.budgets) {
                 BudgetsTabView()
-                    .background(TabBarTopReader { reportTabBarTop($0, from: .budgets) })
+                    .background(TabBarTopReader { [tabBarPlacement] in tabBarPlacement.reportTop($0, from: .budgets) })
             }
         }
         .environment(\.shell, shellActions)
         .akifiTabBarMinimizeOnScroll()
         .background {
-            TabBarMinimizeObserver { state in tabBarState = state }
+            TabBarMinimizeObserver { [tabBarPlacement] state in tabBarPlacement.minimize = state }
                 .frame(width: 0, height: 0)
         }
         .tint(Color.accent)
@@ -550,36 +540,7 @@ struct MainTabView: View {
         )
     }
 
-    private func reportTabBarTop(_ top: CGFloat, from tab: AppTab) {
-        if tabBarTops[tab] != top { tabBarTops[tab] = top }
-    }
-
-    /// Bottom inset of the «+» from the screen's bottom edge: beside a
-    /// minimised tab bar's round button, otherwise just above the bar.
-    private func addButtonBottomInset(rootFrame: CGRect) -> CGFloat {
-        if tabBarState.isMinimized, let midY = tabBarState.buttonMidY,
-           let inset = AkifiChrome.floatingButtonBottomInset(
-               besideMinimizedBarMidY: midY, screenMaxY: rootFrame.maxY, buttonSize: FABView.mainButtonSize
-           ) {
-            return inset
-        }
-        return AkifiChrome.floatingButtonBottomInset(
-            tabBarTop: tabBarTops[selectedTab],
-            screenMaxY: rootFrame.maxY,
-            gap: Self.addButtonGap
-        )
-    }
-
     // MARK: - Banners
-
-    /// Bottom of the banner stack: just above the «+», or a little above
-    /// the keyboard while one is up.
-    private func bannerBottomInset(rootFrame: CGRect) -> CGFloat {
-        AkifiChrome.bannerBottomInset(
-            buttonBottomInset: isKeyboardVisible ? nil : addButtonBottomInset(rootFrame: rootFrame),
-            buttonSize: FABView.mainButtonSize
-        )
-    }
 
     @ViewBuilder
     private var banners: some View {
@@ -776,6 +737,57 @@ private struct SpotlightStepKey: Equatable {
 /// Use `frame.maxY` alone — the proxy's `safeAreaInsets` still report the
 /// bar although the frame already excludes it. The keyboard is ignored: the
 /// «+» hides while it is up and must come back to the same place.
+/// The «+» over the tabs. It follows the tab bar (`TabBarPlacement`) in a
+/// view of its own: the bar minimises and comes back with nearly every
+/// scroll, and only this layer runs again for it.
+private struct FloatingAddButtonLayer: View {
+    let placement: TabBarPlacement
+    let selectedTab: AppTab
+    let isKeyboardVisible: Bool
+    let onAction: (FABAction) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { root in
+            FABView(
+                bottomInset: placement.addButtonBottomInset(selectedTab: selectedTab, screenMaxY: root.frame(in: .global).maxY),
+                trailingInset: AkifiChrome.floatingButtonTrailingInset,
+                isButtonVisible: AppTab.showsAddButton(on: selectedTab, keyboardVisible: isKeyboardVisible),
+                onAction: onAction
+            )
+            .animation(reduceMotion ? nil : TabBarPlacement.followAnimation, value: placement.minimize)
+        }
+        .ignoresSafeArea(edges: .bottom)
+    }
+}
+
+/// The banner stack, just above the «+» (or the keyboard) — moving with
+/// it, in a view of its own like `FloatingAddButtonLayer`.
+private struct FloatingBannerLayer<Content: View>: View {
+    let placement: TabBarPlacement
+    let selectedTab: AppTab
+    let isKeyboardVisible: Bool
+    @ViewBuilder let content: Content
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { root in
+            content
+                .padding(.bottom, AkifiChrome.bannerBottomInset(
+                    buttonBottomInset: isKeyboardVisible
+                        ? nil
+                        : placement.addButtonBottomInset(selectedTab: selectedTab, screenMaxY: root.frame(in: .global).maxY),
+                    buttonSize: FABView.mainButtonSize
+                ))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .animation(reduceMotion ? nil : TabBarPlacement.followAnimation, value: placement.minimize)
+        }
+        .ignoresSafeArea(.container, edges: .bottom)
+    }
+}
+
 private struct TabBarTopReader: View {
     let onChange: (CGFloat) -> Void
 

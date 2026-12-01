@@ -165,6 +165,29 @@ final class NotificationFeedTests: XCTestCase {
     // MARK: - Store
 
     @MainActor
+    func testStoreParsesTheHistoryOncePerFetchAndDay() async {
+        let store = NotificationFeedStore()
+        store.defaults = UserDefaults(suiteName: "NotificationFeedTests.cache")!
+        let now = Date()
+        let first = NotificationLogRow(id: "1", notificationType: "large_expense", message: "<b>A</b>", sentAt: stamp(now))
+        let second = NotificationLogRow(id: "2", notificationType: "large_expense", message: "<b>B</b>", sentAt: stamp(now))
+        store.remote = .init(fetch: { _ in [first] }, currentUserId: { "u1" })
+        await store.refresh()
+
+        let items = store.historyItems(now: now)
+        XCTAssertEqual(items, NotificationFeed.historyItems([first], now: now))
+        XCTAssertEqual(store.historyItems(now: now.addingTimeInterval(1)), items, "the same rows and day: the parsed items")
+
+        store.remote = .init(fetch: { _ in [first, second] }, currentUserId: { "u1" })
+        await store.refresh()
+        XCTAssertEqual(store.historyItems(now: now).map(\.id), ["log:1", "log:2"], "new rows are parsed again")
+
+        store.reset()
+        XCTAssertEqual(store.historyItems(now: now), [], "nothing of the user after sign-out")
+    }
+
+
+    @MainActor
     func testStoreKeepsSeenPerUserAndResets() async {
         let defaults = UserDefaults(suiteName: "NotificationFeedTests")!
         defaults.removePersistentDomain(forName: "NotificationFeedTests")

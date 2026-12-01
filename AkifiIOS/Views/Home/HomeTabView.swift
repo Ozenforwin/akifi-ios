@@ -23,7 +23,6 @@ struct HomeTabView: View {
     @State private var showAddTransaction = false
 
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.shell) private var shell
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var dataStore: DataStore { appViewModel.dataStore }
@@ -79,7 +78,10 @@ struct HomeTabView: View {
         (dataStore.profile?.id ?? "") + "|" + dataStore.accounts.map(\.id).sorted().joined(separator: ",")
     }
 
-    @State private var showsPinnedAccount = false
+    /// Whether the account card has scrolled away (`HomePinnedAccountBar`).
+    /// An object only the overlay reads: flipping it mid-scroll used to run
+    /// this whole body — cards, rows, top bar — at that very frame.
+    @State private var pinnedAccount = HomePinnedAccountState()
 
     var body: some View {
         NavigationStack {
@@ -150,20 +152,11 @@ struct HomeTabView: View {
             .akifiHardScrollEdge(.top)
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 HomePinnedAccountBar.isPinned(offset: geometry.contentOffset.y + geometry.contentInsets.top)
-            } action: { _, pinned in
-                withAkifiMotion(.reveal, reduceMotion: reduceMotion) { showsPinnedAccount = pinned }
+            } action: { [pinnedAccount] _, pinned in
+                withAkifiMotion(.reveal, reduceMotion: reduceMotion) { pinnedAccount.isPinned = pinned }
             }
             .overlay(alignment: .top) {
-                if showsPinnedAccount, !isNewUser, let account = selectedAccount {
-                    HomePinnedAccountBar(account: account) {
-                        HapticManager.light()
-                        HomeScrollToTop.run()
-                    }
-                    .padding(.horizontal)
-                    .padding(.top, 6)
-                    // Slides down from the bar; fades with Reduce Motion.
-                    .akifiTransition(from: .top)
-                }
+                HomePinnedAccountOverlay(state: pinnedAccount, account: isNewUser ? nil : selectedAccount)
             }
             .background(Color(.systemGroupedBackground))
             .refreshable {
@@ -189,7 +182,6 @@ struct HomeTabView: View {
             .toolbar {
                 HomeTabToolbar(
                     onProfile: { showProfile = true },
-                    onAssistant: { shell.openAssistant() },
                     onNotifications: { showNotifications = true }
                 )
             }

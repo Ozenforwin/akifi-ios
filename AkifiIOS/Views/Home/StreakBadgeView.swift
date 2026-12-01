@@ -93,7 +93,9 @@ struct StreakBadgeView: View {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
 
-        let uniqueDates = Set(dataStore.transactions.compactMap { df.date(from: $0.date) }.map { calendar.startOfDay(for: $0) })
+        // Each day parsed once, not every row (this runs each time Home
+        // appears — during the tab switch).
+        let uniqueDates = Set(Set(dataStore.transactions.map(\.date)).compactMap { df.date(from: $0) }.map { calendar.startOfDay(for: $0) })
 
         var streak = 0
         var checkDate = today

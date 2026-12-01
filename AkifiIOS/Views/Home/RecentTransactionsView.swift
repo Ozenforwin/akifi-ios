@@ -150,27 +150,42 @@ final class ListHeightProbe {
     var top: CGFloat = 0
     var bottom: CGFloat = 0
     private var reported: CGFloat = -1
+    /// One wait per burst of moves (a scroll), not a task per frame.
     private var pending: Task<Void, Never>?
+    private var lastMove: ContinuousClock.Instant = .now
+    private var report: ((CGFloat) -> Void)?
+
+    /// Quiet for this long: the positions have stopped moving.
+    nonisolated static let quietPeriod: Duration = .milliseconds(60)
 
     /// The rows changed: whatever was reported no longer stands.
     func reset() {
         // The positions stay: the list's top hasn't moved, and if the new
         // rows end where the old ones did, no new reading will come.
         pending?.cancel()
+        pending = nil
         reported = -1
     }
 
     func settle(_ report: @escaping (CGFloat) -> Void) {
-        pending?.cancel()
+        lastMove = .now
+        self.report = report
+        guard pending == nil else { return }
         pending = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(60))
-            guard !Task.isCancelled, let self else { return }
+            // Waits until nothing moved for a quiet period.
+            while true {
+                try? await Task.sleep(for: Self.quietPeriod)
+                guard !Task.isCancelled, let self else { return }
+                if ContinuousClock.now - self.lastMove >= Self.quietPeriod { break }
+            }
+            guard let self else { return }
+            self.pending = nil
             // Not measured since a reset: nothing to report yet.
             guard self.bottom > 0 else { return }
             let height = (self.bottom - self.top).rounded(.up)
             guard height != self.reported else { return }
             self.reported = height
-            report(height)
+            self.report?(height)
         }
     }
 }

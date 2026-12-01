@@ -141,3 +141,33 @@ final class AddAccountCardGlowTests: XCTestCase {
         XCTAssertFalse(AddAccountCard.showsGlow(peeking: true, glows: true))
     }
 }
+
+/// Home's recent-rows list measures itself while Home scrolls: one wait
+/// per scroll, one report per new height.
+final class ListHeightProbeTests: XCTestCase {
+    @MainActor
+    func testReportsOnceAfterTheMovesStop() async throws {
+        let probe = ListHeightProbe()
+        var reports: [CGFloat] = []
+        // A scroll: both ends move together, the height stays 500.
+        for step in 0..<10 {
+            probe.top = CGFloat(100 - step * 7)
+            probe.bottom = CGFloat(600 - step * 7)
+            probe.settle { reports.append($0) }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(reports, [500])
+
+        // The same height again: nothing new to report.
+        probe.settle { reports.append($0) }
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(reports, [500])
+
+        // Other rows: reported again, even at the same height.
+        probe.reset()
+        probe.settle { reports.append($0) }
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(reports, [500, 500])
+    }
+}
