@@ -109,6 +109,7 @@
 		298C8EBD3071E10CF3100F90 /* UIHarnessCovers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D9EDFEB4EDB350BBE0638E8 /* UIHarnessCovers.swift */; };
 		299A3E39D38911A7265B2818 /* BudgetsTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E66DD3DED8AB88DA009D848E /* BudgetsTabView.swift */; };
 		29A27468D981DA3D437E6A57 /* DailyNormTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D962CC2B1381AA5A3FF1E9B /* DailyNormTests.swift */; };
+		29D7500C4E222C07A9C44FED /* TabBarMinimizeObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = B59AD2FB1DB799348D2071DE /* TabBarMinimizeObserver.swift */; };
 		2A01D5085D065370D75088DA /* ReportFilterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9DDD42FC20DF182DE3495E5 /* ReportFilterSheet.swift */; };
 		2A09403603DBC5E46BF89BF5 /* ChallengeCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E166EA48634AAFF5F6084C /* ChallengeCardView.swift */; };
 		2A11056FAC8DAB7D2479E1D1 /* PerfDerivationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CA362150B64F12442D070BA /* PerfDerivationTests.swift */; };
@@ -457,6 +458,7 @@
 		BE8CE895B41654C58B5E97F0 /* SavingsGoalCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59E5F93F8BC1E265B6438CCB /* SavingsGoalCardView.swift */; };
 		BF3B9720ACCAB9BE5391DA4A /* SpeechQuickEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A76B8D519B3FBDFE42AA25 /* SpeechQuickEntry.swift */; };
 		BFBD6B431E8AD52AED378825 /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AB8C3672E516D5C6F79AF1DF /* AppShortcuts.xcstrings */; };
+		BFC8C1917E36C3E63B994416 /* TabBarMinimizeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEBAC8F68B8B793B7122BFAE /* TabBarMinimizeTests.swift */; };
 		C00001869001CAAFF57ED39E /* AiRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC0F925C8D01829EEFAB0374 /* AiRepository.swift */; };
 		C00F3AF21DD96BAB09D212B0 /* QuickEntryPredictor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BA3F9D43728AC1449BF9807 /* QuickEntryPredictor.swift */; };
 		C04DF690C4CF043EF6982C62 /* DebtsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0E309594B29C406D43B13E3 /* DebtsStore.swift */; };
@@ -1057,6 +1059,7 @@
 		B4EB493E006D2DB81E65867F /* ServerNotReadyErrorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerNotReadyErrorTests.swift; sourceTree = "<group>"; };
 		B539FEB0FF0352C0A6E4757A /* BudgetSuggestionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetSuggestionTests.swift; sourceTree = "<group>"; };
 		B5996C1FE9FF6DD33E17657A /* DataStore+NativeBalance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DataStore+NativeBalance.swift"; sourceTree = "<group>"; };
+		B59AD2FB1DB799348D2071DE /* TabBarMinimizeObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabBarMinimizeObserver.swift; sourceTree = "<group>"; };
 		B5D6CF1461DE2A17E4694DBA /* BudgetCategoryBreakdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetCategoryBreakdown.swift; sourceTree = "<group>"; };
 		B711EFFFED8B57AC012BD9E4 /* SplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplashView.swift; sourceTree = "<group>"; };
 		B7E166EA48634AAFF5F6084C /* ChallengeCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChallengeCardView.swift; sourceTree = "<group>"; };
@@ -1076,6 +1079,7 @@
 		BD4F696F8D4A857E9FC979B0 /* SpotlightModifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotlightModifier.swift; sourceTree = "<group>"; };
 		BD71B178C79E5256314A6EC4 /* AuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthManager.swift; sourceTree = "<group>"; };
 		BEAB2B4EE65C625F1796D0F3 /* FeatureFlagRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureFlagRepository.swift; sourceTree = "<group>"; };
+		BEBAC8F68B8B793B7122BFAE /* TabBarMinimizeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabBarMinimizeTests.swift; sourceTree = "<group>"; };
 		BF262E6F5816E55BE6723E91 /* TransactionGuards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionGuards.swift; sourceTree = "<group>"; };
 		BF320330235D1D9B0311ECB9 /* ReceiptSavedItems.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptSavedItems.swift; sourceTree = "<group>"; };
 		BF444FFC2E266A3815C9744B /* DataStoreFirstLoad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataStoreFirstLoad.swift; sourceTree = "<group>"; };
@@ -1397,6 +1401,7 @@
 				C8B74322B7B46BDCF1CC28A4 /* OnboardingView.swift */,
 				4CF551EF03BCF37D8199D695 /* ShellActions.swift */,
 				B711EFFFED8B57AC012BD9E4 /* SplashView.swift */,
+				B59AD2FB1DB799348D2071DE /* TabBarMinimizeObserver.swift */,
 			);
 			path = Root;
 			sourceTree = "<group>";
@@ -1900,6 +1905,7 @@
 				35B0B7D0894F28C922A63CA0 /* SubscriptionScheduleTests.swift */,
 				9A2DF548FF1C2ED36B6861CA /* SupabasePagingTests.swift */,
 				9242B3BB9998B1CD358AD31A /* SyncReliabilityTests.swift */,
+				BEBAC8F68B8B793B7122BFAE /* TabBarMinimizeTests.swift */,
 				D3BAFCDCB5D7086BFAF86676 /* TabOpenBenchmarkTests.swift */,
 				5CB28F90A262A150C154ED75 /* TotalsRulesTests.swift */,
 				B33623FCAD46C0861472BF90 /* TransactionApplyUpdateTests.swift */,
@@ -2561,6 +2567,7 @@
 				367C6E059F4D3815756914AA /* SubscriptionScheduleTests.swift in Sources */,
 				B5F18046B35293E54F57AF4C /* SupabasePagingTests.swift in Sources */,
 				5D7827ABF42584DAB7BF4B9C /* SyncReliabilityTests.swift in Sources */,
+				BFC8C1917E36C3E63B994416 /* TabBarMinimizeTests.swift in Sources */,
 				B67023D27B16156C611FF988 /* TabOpenBenchmarkTests.swift in Sources */,
 				A325C00C2DE28CB6342BBBF2 /* TotalsRulesTests.swift in Sources */,
 				2CE967F3E4B7E0BDEDE52FFB /* TransactionApplyUpdateTests.swift in Sources */,
@@ -2990,6 +2997,7 @@
 				704060E31038BC9A1B94C955 /* SummaryCardsView.swift in Sources */,
 				04DF61DAB1C3076A88989578 /* SupabaseManager.swift in Sources */,
 				8151C12356EBEB11FB8A20A4 /* SupabasePaging.swift in Sources */,
+				29D7500C4E222C07A9C44FED /* TabBarMinimizeObserver.swift in Sources */,
 				CEAB24C0F88C0C15DF5C456B /* TabRootToolbarItems.swift in Sources */,
 				6D05D147B9E4442BA580D874 /* TagManagementView.swift in Sources */,
 				4C12CF7384B84CAEEB987332 /* TargetAllocationView.swift in Sources */,

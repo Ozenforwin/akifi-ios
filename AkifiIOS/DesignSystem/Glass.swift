@@ -395,6 +395,16 @@ enum AkifiChrome {
         }
         return screenMaxY - tabBarTop + gap
     }
+
+    /// Bottom inset of a button of `buttonSize` centred on the minimised
+    /// tab bar's round button (its centre at `buttonMidY`): the «+» moves
+    /// down beside it while the bar is minimised. nil for a measurement
+    /// that can't be a tab bar (off screen, or not near the bottom).
+    static func floatingButtonBottomInset(besideMinimizedBarMidY buttonMidY: CGFloat, screenMaxY: CGFloat, buttonSize: CGFloat) -> CGFloat? {
+        let fromBottom = screenMaxY - buttonMidY
+        guard fromBottom > buttonSize / 2, fromBottom < 160 else { return nil }
+        return fromBottom - buttonSize / 2
+    }
 }
 
 // MARK: - Floating «+» clearance

@@ -154,6 +154,7 @@ struct ContentView: View {
 struct MainTabView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @AppStorage("hapticEnabled") private var hapticEnabled = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedTab: AppTab = .home
     @State private var assistantVM = AssistantViewModel()
     @State private var activeSheet: SheetDestination?
@@ -170,6 +171,9 @@ struct MainTabView: View {
     /// selected tab's value is used.
     @State private var tabBarTops: [AppTab: CGFloat] = [:]
     @State private var isKeyboardVisible = false
+    /// The iOS 26 tab bar minimised by a scroll down: the «+» moves down
+    /// beside its round button.
+    @State private var tabBarState = TabBarMinimizeState()
     /// The assistant — a sheet over the current tab, opened from Home's
     /// top bar (it left the tab bar on 2026-12-01: rarely used).
     @State private var showAssistant = false
@@ -224,8 +228,9 @@ struct MainTabView: View {
         ZStack {
             tabView
 
-            // «+» — above the tab bar, trailing. Hidden while a keyboard is
-            // up.
+            // «+» — above the tab bar, trailing; beside the round button of
+            // a minimised bar (where the assistant's tab used to be).
+            // Hidden while a keyboard is up.
             GeometryReader { root in
                 FABView(
                     bottomInset: addButtonBottomInset(rootFrame: root.frame(in: .global)),
@@ -234,6 +239,7 @@ struct MainTabView: View {
                 ) { action in
                     handleFABAction(action)
                 }
+                .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.12), value: tabBarState)
             }
             .ignoresSafeArea(edges: .bottom)
 
@@ -522,6 +528,10 @@ struct MainTabView: View {
         }
         .environment(\.shell, shellActions)
         .akifiTabBarMinimizeOnScroll()
+        .background {
+            TabBarMinimizeObserver { state in tabBarState = state }
+                .frame(width: 0, height: 0)
+        }
         .tint(Color.accent)
     }
 
@@ -544,9 +554,16 @@ struct MainTabView: View {
         if tabBarTops[tab] != top { tabBarTops[tab] = top }
     }
 
-    /// Bottom inset of the «+» from the screen's bottom edge.
+    /// Bottom inset of the «+» from the screen's bottom edge: beside a
+    /// minimised tab bar's round button, otherwise just above the bar.
     private func addButtonBottomInset(rootFrame: CGRect) -> CGFloat {
-        AkifiChrome.floatingButtonBottomInset(
+        if tabBarState.isMinimized, let midY = tabBarState.buttonMidY,
+           let inset = AkifiChrome.floatingButtonBottomInset(
+               besideMinimizedBarMidY: midY, screenMaxY: rootFrame.maxY, buttonSize: FABView.mainButtonSize
+           ) {
+            return inset
+        }
+        return AkifiChrome.floatingButtonBottomInset(
             tabBarTop: tabBarTops[selectedTab],
             screenMaxY: rootFrame.maxY,
             gap: Self.addButtonGap
