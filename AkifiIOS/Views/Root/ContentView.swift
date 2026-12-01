@@ -239,7 +239,7 @@ struct MainTabView: View {
                 ) { action in
                     handleFABAction(action)
                 }
-                .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.12), value: tabBarState)
+                .animation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.15), value: tabBarState)
             }
             .ignoresSafeArea(edges: .bottom)
 

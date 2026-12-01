@@ -19,6 +19,21 @@ final class TabBarMinimizeTests: XCTestCase {
         XCTAssertEqual(state.buttonMidY, 822)
     }
 
+    /// iOS 27.2: both are visible (plus a 100 pt morph view) for ~0.8 s; the
+    /// «+» goes with the start of the change, either way.
+    func testDuringTheMorphThePlusFollowsTheDirection() {
+        let morph = CGRect(x: 21, y: 791, width: 100, height: 54)
+        let both: [(frame: CGRect, visible: Bool)] = [(round, true), (wide, true), (morph, true)]
+        let shrinking = TabBarMinimizeObserver.state(barWidth: 402, subviews: both, stable: TabBarMinimizeState())
+        XCTAssertTrue(shrinking.isMinimized)
+        XCTAssertEqual(shrinking.buttonMidY, 822, "the round button, not the morph view")
+        let growing = TabBarMinimizeObserver.state(barWidth: 402, subviews: both,
+                                                   stable: TabBarMinimizeState(isMinimized: true, buttonMidY: 822))
+        XCTAssertFalse(growing.isMinimized)
+        XCTAssertFalse(TabBarMinimizeObserver.isStable(barWidth: 402, subviews: both))
+        XCTAssertTrue(TabBarMinimizeObserver.isStable(barWidth: 402, subviews: [(round, true), (wide, false)]))
+    }
+
     func testUnknownLayoutsKeepThePlusWhereItWas() {
         // iOS 18's classic bar: no subviews of this kind, or all wide.
         XCTAssertFalse(TabBarMinimizeObserver.state(barWidth: 402, subviews: []).isMinimized)

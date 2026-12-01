@@ -38,27 +38,55 @@ struct TabBarMinimizeObserver: UIViewRepresentable {
     }
 
     /// The bar's state from its direct subviews' frames and visibility.
-    static func state(barWidth: CGFloat, subviews: [(frame: CGRect, visible: Bool)]) -> TabBarMinimizeState {
+    ///
+    /// Measured on iOS 27.2: the minimised round button appears when the
+    /// bar *starts* to shrink, the wide bar is hidden ~0.8 s later, when
+    /// the morph ends (and back the other way). While both are visible
+    /// the bar is on its way from `stable` — the last state with only one
+    /// of them — to the other, so the «+» moves with the bar's start.
+    static func state(
+        barWidth: CGFloat,
+        subviews: [(frame: CGRect, visible: Bool)],
+        stable: TabBarMinimizeState = TabBarMinimizeState()
+    ) -> TabBarMinimizeState {
+        guard barWidth > 0 else { return TabBarMinimizeState() }
         let visible = subviews.filter(\.visible)
-        guard barWidth > 0, !visible.isEmpty,
-              !visible.contains(where: { $0.frame.width >= barWidth / 2 }),
-              let button = visible.max(by: { $0.frame.width < $1.frame.width }) else {
+        let wide = visible.contains { $0.frame.width >= barWidth / 2 }
+        // The round button: the narrowest visible one (a wider temporary
+        // view joins it during the morph).
+        let button = visible.filter { $0.frame.width < barWidth / 2 }.min { $0.frame.width < $1.frame.width }
+        switch (wide, button) {
+        case (_, nil):
             return TabBarMinimizeState()
+        case (false, let button?):
+            return TabBarMinimizeState(isMinimized: true, buttonMidY: button.frame.midY)
+        case (true, let button?):
+            return stable.isMinimized
+                ? TabBarMinimizeState()
+                : TabBarMinimizeState(isMinimized: true, buttonMidY: button.frame.midY)
         }
-        return TabBarMinimizeState(isMinimized: true, buttonMidY: button.frame.midY)
     }
 
-    /// Looks at the bar ten times a second while on screen. Subscribing to
-    /// the bar's subviews once (KVO) missed changes on a device (iOS 27.2):
-    /// the bar builds or replaces them after it appears. A look costs two
-    /// `isHidden` reads.
+    /// Whether `subviews` show only one of the two bars (not a morph).
+    static func isStable(barWidth: CGFloat, subviews: [(frame: CGRect, visible: Bool)]) -> Bool {
+        let visible = subviews.filter(\.visible)
+        let wide = visible.contains { $0.frame.width >= barWidth / 2 }
+        let narrow = visible.contains { $0.frame.width < barWidth / 2 }
+        return !(wide && narrow)
+    }
+
+    /// Looks at the bar twenty times a second while on screen. Subscribing
+    /// to the bar's subviews once (KVO) missed changes on a device (iOS
+    /// 27.2): the bar builds or replaces them after it appears. A look
+    /// costs a few `isHidden` reads.
     final class ObserverView: UIView {
         var onChange: (@MainActor (TabBarMinimizeState) -> Void)?
         private weak var bar: UITabBar?
         private var timer: Timer?
         private var last: TabBarMinimizeState?
+        private var stable = TabBarMinimizeState()
 
-        static let interval: TimeInterval = 0.1
+        static let interval: TimeInterval = 0.05
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
@@ -76,7 +104,7 @@ struct TabBarMinimizeObserver: UIViewRepresentable {
             let timer = Timer(timeInterval: Self.interval, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.tick() }
             }
-            timer.tolerance = Self.interval / 2
+            timer.tolerance = 0.01
             // `.common`: keeps ticking while a scroll view is tracking.
             RunLoop.main.add(timer, forMode: .common)
             self.timer = timer
@@ -89,12 +117,13 @@ struct TabBarMinimizeObserver: UIViewRepresentable {
                 bar = Self.findTabBar(in: window)
             }
             guard let bar else { return }
-            let state = TabBarMinimizeObserver.state(
-                barWidth: bar.bounds.width,
-                subviews: bar.subviews.map { sub in
-                    (sub.convert(sub.bounds, to: window), !sub.isHidden && sub.alpha > 0.01)
-                }
-            )
+            let subviews = bar.subviews.map { sub in
+                (frame: sub.convert(sub.bounds, to: window), visible: !sub.isHidden && sub.alpha > 0.01)
+            }
+            let state = TabBarMinimizeObserver.state(barWidth: bar.bounds.width, subviews: subviews, stable: stable)
+            if TabBarMinimizeObserver.isStable(barWidth: bar.bounds.width, subviews: subviews) {
+                stable = state
+            }
             guard state != last else { return }
             last = state
             onChange?(state)
