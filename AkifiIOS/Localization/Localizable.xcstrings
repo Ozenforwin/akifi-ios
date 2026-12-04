@@ -667,19 +667,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The debt is paid off. A closed debt moves to the archive and leaves the totals."
+            "value" : "A closed debt moves to the archive and leaves the totals. The history stays."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La deuda está saldada. Una deuda cerrada pasa al archivo y deja de contar en los totales."
+            "value" : "Una deuda cerrada pasa al archivo y deja de contar en los totales. El historial se conserva."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Долг погашен. Закрытый долг уходит в архив и не входит в итоги."
+            "value" : "Закрытый долг уходит в архив и не входит в итоги. История останется."
           }
         }
       }
@@ -702,6 +702,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закрыт"
+          }
+        }
+      }
+    },
+    "debts.closed.footer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This debt is archived and left the totals."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta deuda está archivada y no cuenta en los totales."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Долг в архиве и не входит в итоги."
           }
         }
       }
@@ -855,7 +877,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Должен вам"
+            "value" : "Вам должны"
           }
         }
       }
@@ -992,6 +1014,50 @@
         }
       }
     },
+    "debts.flip.after.iOwe %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afterwards you'll owe %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después deberás %@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "После записи вы будете должны %@."
+          }
+        }
+      }
+    },
+    "debts.flip.after.owedToMe %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afterwards you'll be owed %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después te deberán %@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "После записи вам будут должны %@."
+          }
+        }
+      }
+    },
     "debts.flip.confirm" : {
       "localizations" : {
         "en" : {
@@ -1014,46 +1080,46 @@
         }
       }
     },
-    "debts.flip.inline" : {
+    "debts.flip.inline.iOwe %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The amount is more than the debt — the debt will flip sides."
+            "value" : "That's more than the debt: afterwards you'll owe %@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El importe supera la deuda: la deuda cambiará de lado."
+            "value" : "Es más que la deuda: después deberás %@."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сумма больше долга — долг поменяет сторону."
+            "value" : "Это больше долга: после записи вы будете должны %@."
           }
         }
       }
     },
-    "debts.flip.message" : {
+    "debts.flip.inline.owedToMe %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "After this, the debt flips sides: the other person will owe. Record it?"
+            "value" : "That's more than the debt: afterwards you'll be owed %@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Después de esto, la deuda cambia de lado: deberá la otra persona. ¿Registrarlo?"
+            "value" : "Es más que la deuda: después te deberán %@."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "После этой операции долг поменяет сторону: должен будет другой. Записать?"
+            "value" : "Это больше долга: после записи вам будут должны %@."
           }
         }
       }
@@ -1187,6 +1253,116 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вернуть до"
+          }
+        }
+      }
+    },
+    "debts.form.existing.footer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to record the money on this debt instead of starting a second one."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca para registrar el dinero en esta deuda en lugar de crear otra."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите, чтобы записать деньги в этот долг, а не заводить второй."
+          }
+        }
+      }
+    },
+    "debts.form.existing.header" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already in Debts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya está en Deudas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уже есть в «Долгах»"
+          }
+        }
+      }
+    },
+    "debts.form.existing.reopens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This debt was archived; it will be reopened."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta deuda estaba archivada; se reabrirá."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Долг был в архиве — он откроется снова."
+          }
+        }
+      }
+    },
+    "debts.form.existing.selected" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The money will be recorded on this debt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dinero se registrará en esta deuda."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Деньги запишутся в этот долг."
+          }
+        }
+      }
+    },
+    "debts.form.existing.separate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start a separate debt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear una deuda aparte"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завести отдельный долг"
           }
         }
       }
@@ -1477,50 +1653,6 @@
         }
       }
     },
-    "debts.movement.fromThem" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Money from them"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dinero de esa persona"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Деньги от него"
-          }
-        }
-      }
-    },
-    "debts.movement.toThem" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Money to them"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dinero para esa persona"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Деньги ему"
-          }
-        }
-      }
-    },
     "debts.notFound" : {
       "localizations" : {
         "en" : {
@@ -1706,19 +1838,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ promised to pay you back today"
+            "value" : "%@ is due to pay you back today"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ prometió devolverte el dinero hoy"
+            "value" : "%@: hoy vence la devolución de la deuda"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сегодня %@ обещал вернуть долг"
+            "value" : "%@: сегодня срок возврата долга"
           }
         }
       }
@@ -1855,50 +1987,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открытые"
-          }
-        }
-      }
-    },
-    "debts.settled.keep" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not now"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ahora no"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не сейчас"
-          }
-        }
-      }
-    },
-    "debts.settled.message" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Close the debt? It moves to the archive; the history stays available."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Cerrar la deuda? Pasará al archivo y el historial seguirá disponible."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Закрыть долг? Он уйдёт в архив, историю можно будет посмотреть."
           }
         }
       }

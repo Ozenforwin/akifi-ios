@@ -58,6 +58,7 @@
 		12EFACAE385A4409484D2C94 /* LiabilityFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97B95DF93874ABE78D1DA890 /* LiabilityFormView.swift */; };
 		130373E6B745ECF2FB489CCB /* UndoToastTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AA9C14B0CEC733C6461D179 /* UndoToastTests.swift */; };
 		138352EB96EAC912BB1747B2 /* DebtMovementSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 839F3451F939DA8C7871FDB2 /* DebtMovementSheet.swift */; };
+		1394ED8925BC56CA55EC7792 /* DebtFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA02D8A304CA763E26267670 /* DebtFlowTests.swift */; };
 		14705FC20298E9BA44B26632 /* SettlementCalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6446F759C5B15E88CB44F621 /* SettlementCalculatorTests.swift */; };
 		147773F8D5CB377419D12F5E /* WidgetScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24558E57A678E50D91A97FB1 /* WidgetScreenshotTests.swift */; };
 		1508970EB2E7AAF32852BFDA /* AccountWidgetCarousel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B9BB03B8F9C59FB5AA5A391 /* AccountWidgetCarousel.swift */; };
@@ -199,6 +200,7 @@
 		4F2872F8AAFC59E90F4D6201 /* DailyNorm.swift in Sources */ = {isa = PBXBuildFile; fileRef = D28A084F3107AF67F3A6C6F3 /* DailyNorm.swift */; };
 		4F6B66D760A199BD7994ED20 /* PriceTagReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7151CACAAE46F24C72DE9C88 /* PriceTagReader.swift */; };
 		4F73048A366902C07AAB741B /* SkillTreeEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29F1B0746101FBAE76E1828C /* SkillTreeEngineTests.swift */; };
+		4FA5B18FB55F6B79178C6A6F /* UIHarnessDebts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BA85DABC273C111CE570504 /* UIHarnessDebts.swift */; };
 		501618D44AE25F0862932CC5 /* QuickEntryContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC6691388412DB0C12F54270 /* QuickEntryContext.swift */; };
 		50696583F5BD346D8F7DE5CC /* DataStoreFirstLoad.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF444FFC2E266A3815C9744B /* DataStoreFirstLoad.swift */; };
 		514451E507526B26AA2E35D7 /* QuickAddWidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E3078BFD54618A923B30100 /* QuickAddWidgetViews.swift */; };
@@ -897,6 +899,7 @@
 		6B4C0BE38A10E66E25C4C46C /* UIHarnessSweepScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIHarnessSweepScreens.swift; sourceTree = "<group>"; };
 		6B4F8F2C3681D02D13593C46 /* Transaction+OfflineMutation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Transaction+OfflineMutation.swift"; sourceTree = "<group>"; };
 		6B5FE1332FF774DC471D4F3C /* HomeViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViewModel.swift; sourceTree = "<group>"; };
+		6BA85DABC273C111CE570504 /* UIHarnessDebts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIHarnessDebts.swift; sourceTree = "<group>"; };
 		6BB03DE31D513973DD4BF4A1 /* AccountCoverBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountCoverBackdrop.swift; sourceTree = "<group>"; };
 		6D058D6C4B704A2FC9F6F868 /* InsightCardsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsightCardsView.swift; sourceTree = "<group>"; };
 		6D769AA6AC0764ADEC698AFD /* FirstRun.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstRun.swift; sourceTree = "<group>"; };
@@ -1069,6 +1072,7 @@
 		B96F4FF433E1C2CF0DACDEFC /* StreakMilestoneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreakMilestoneView.swift; sourceTree = "<group>"; };
 		B9A83CFCB55A5D8AF925D014 /* AllAccountsWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AllAccountsWidget.swift; sourceTree = "<group>"; };
 		B9EC05DF6820D25169E24341 /* SpotlightManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotlightManager.swift; sourceTree = "<group>"; };
+		BA02D8A304CA763E26267670 /* DebtFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebtFlowTests.swift; sourceTree = "<group>"; };
 		BA3D17B9D8791B07B1727952 /* PreviewData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewData.swift; sourceTree = "<group>"; };
 		BAA5E064081ADE962D37EA66 /* HomeQuickActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeQuickActions.swift; sourceTree = "<group>"; };
 		BADC37D463C459451679A56A /* ReportsViewModelTransfersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportsViewModelTransfersTests.swift; sourceTree = "<group>"; };
@@ -1695,6 +1699,7 @@
 				F7663DFBBA44F5669E09E0AB /* UIHarnessBudgetDetail.swift */,
 				F83E0D22A469A31785D7CE31 /* UIHarnessBudgetForm.swift */,
 				6D9EDFEB4EDB350BBE0638E8 /* UIHarnessCovers.swift */,
+				6BA85DABC273C111CE570504 /* UIHarnessDebts.swift */,
 				96CCABD5C4592B99B82B3FC4 /* UIHarnessNotifications.swift */,
 				78B36F0E38610C39D91B35CF /* UIHarnessOnboarding.swift */,
 				5EA2481239C17E2BB522E8F0 /* UIHarnessPriceScan.swift */,
@@ -1832,6 +1837,7 @@
 				E8E573FE12D877BB8B69D189 /* DataStoreTests.swift */,
 				86D289D284ED6131300A9312 /* DateFormattersTests.swift */,
 				AFFC94444E70EF3A40B57FCC /* DebtExclusionTests.swift */,
+				BA02D8A304CA763E26267670 /* DebtFlowTests.swift */,
 				DA6A5EFFDBABEFE7D173AAEF /* DebtMathTests.swift */,
 				420591D5829277B36FDD479C /* DebtsDecodingTests.swift */,
 				523A25348BA8B823E62BFA8E /* DebtsScreenshotTests.swift */,
@@ -2494,6 +2500,7 @@
 				3F90696A2E5A9B7CFDFB8779 /* DataStoreTests.swift in Sources */,
 				A8162750A8E9C4C54B74816C /* DateFormattersTests.swift in Sources */,
 				11BCB348A1C086C38EC3BC63 /* DebtExclusionTests.swift in Sources */,
+				1394ED8925BC56CA55EC7792 /* DebtFlowTests.swift in Sources */,
 				79AF449B7A368A02D5CD7573 /* DebtMathTests.swift in Sources */,
 				65757493C93B2278870BD384 /* DebtsDecodingTests.swift in Sources */,
 				2C2B1A6D1C0F4246133F6497 /* DebtsScreenshotTests.swift in Sources */,
@@ -3032,6 +3039,7 @@
 				8658D62554006D2B98B066AA /* UIHarnessBudgetDetail.swift in Sources */,
 				65A44E5880AFAFAD6FADC9EE /* UIHarnessBudgetForm.swift in Sources */,
 				298C8EBD3071E10CF3100F90 /* UIHarnessCovers.swift in Sources */,
+				4FA5B18FB55F6B79178C6A6F /* UIHarnessDebts.swift in Sources */,
 				B14538F1E5A2D238DE79F9A7 /* UIHarnessNotifications.swift in Sources */,
 				A870FA1B502B05650BFED7AB /* UIHarnessOnboarding.swift in Sources */,
 				9A1C8F4AA6ABBDBEDBF9467E /* UIHarnessPriceScan.swift in Sources */,

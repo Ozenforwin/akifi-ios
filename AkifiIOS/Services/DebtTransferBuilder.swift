@@ -26,6 +26,10 @@ enum DebtAction: String, CaseIterable, Identifiable, Sendable {
     /// Sign of the change of the debt balance.
     var balanceSign: Int64 { movesIntoDebt ? 1 : -1 }
 
+    /// The money arrives on my account («Мне вернули», «Взял в долг») —
+    /// «+» in a person's history, the wallet's side, like every other list.
+    var isMoneyIn: Bool { !movesIntoDebt }
+
     /// Repayments close an existing balance; the other two open/grow one.
     var isRepayment: Bool { self == .gotRepaid || self == .repaid }
 

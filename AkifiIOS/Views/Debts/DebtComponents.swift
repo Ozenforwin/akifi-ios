@@ -61,6 +61,16 @@ enum DebtFormat {
         return AppDateFormatters.dayMonthYear.string(from: day)
     }
 
+    /// A movement's day in the history: «30 нояб.» this year, «30 нояб.
+    /// 2025» before — the time said nothing and pushed the account name
+    /// out of the row.
+    static func movementDate(_ day: String, today: Date = Date()) -> String {
+        guard let date = AppDateFormatters.day(day) else { return day }
+        let calendar = AppDateFormatters.localCalendar
+        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: today)
+        return (sameYear ? AppDateFormatters.dayMonth : AppDateFormatters.dayMonthYear).string(from: date)
+    }
+
     /// Text field input ("1 500,50", "1500.5") → main units.
     static func parseAmount(_ text: String) -> Decimal? {
         let cleaned = text
@@ -117,7 +127,8 @@ struct DebtRow: View {
             Text(String(localized: "debts.closed"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
-        } else if let due = DebtFormat.dueDate(entry.dueDate) {
+        } else if entry.balance != 0, let due = DebtFormat.dueDate(entry.dueDate) {
+            // Nothing to return by a date once settled.
             Label(String(localized: "debts.dueDate.short \(due)"), systemImage: entry.remind ? "bell" : "calendar")
                 .font(.caption)
                 .foregroundStyle(.secondary)
