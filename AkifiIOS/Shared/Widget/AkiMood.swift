@@ -258,6 +258,9 @@ struct AkiPalette: Equatable, Sendable {
         }
     }
 
+    /// The «Новый год» widget: a winter night.
+    static let newYear = AkiPalette(background: "#24307A", ink: "#FFFFFF", sub: "#D3D9FF", bar: "#FFC94D", trackOpacity: 0.22, isDark: true)
+
     static func palette(_ mood: AkiMood, night: Bool = false) -> AkiPalette {
         switch mood {
         case .calm: .init(background: "#BFE5FF", ink: "#0E3556", sub: "#2B5579", bar: "#2F7FD8", trackOpacity: 0.14, isDark: false)

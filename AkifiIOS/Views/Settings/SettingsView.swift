@@ -138,6 +138,8 @@ struct SettingsView: View {
                     SettingsRow(icon: "paintbrush.fill", color: .indigo, title: String(localized: "settings.theme"), value: appViewModel.themeManager.themeName)
                 }
 
+                AppIconRow()
+
                 NavigationLink {
                     LanguagePickerView()
                 } label: {

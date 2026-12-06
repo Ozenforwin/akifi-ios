@@ -22,6 +22,7 @@ import UIKit
 /// | `-AkifiUIHarnessCapture <dir> -AkifiUIHarnessPlan name@look,…` | the app snapshots each planned `UIHarnessSweepScreen` into `<dir>` itself |
 /// | `-AkifiUIHarnessQuickEntry <state>` | quick-entry sheet with a Russian fixture: empty, typed, voice (`UIHarnessQuickEntry`) |
 /// | `-AkifiUIHarnessWidgets` | UUID-id accounts + «Повторить» history written into the App Group snapshot, for the real widgets (`UIHarnessWidgets`); `-AkifiUIHarnessWidgetsMany` adds five more accounts |
+/// | `-AkifiUIHarnessDebts` | «Долги» with people and movements; writes land locally (`UIHarnessDebts.swift`) |
 /// | `-AkifiUIHarnessCover <screen>` | account covers: homeBright, homeDark, crop, ownerSection, memberSection, shared (`UIHarnessCovers.swift`) |
 /// | `-spotlight_completed YES` / `NO` | hide / start the onboarding tour (UserDefaults argument domain) |
 enum UIHarness {
@@ -128,6 +129,10 @@ enum UIHarness {
                 previousLastPaymentDate: nil,
                 previousNextPaymentDate: nil
             )
+        }
+        // «Долги» to walk through (UIHarnessDebts.swift).
+        if UIHarnessDebts.isEnabled {
+            UIHarnessDebts.install(in: app)
         }
         if let tab = initialTab {
             app.pendingDeepLink = .tab(tab)

@@ -24,6 +24,9 @@ struct DebtForm: View {
     }
 
     let mode: Mode
+    /// false when pushed (quick add): the back button is there, and a
+    /// second «Отмена» squeezed the title to «Дал в…».
+    var showsCancel = true
     let onDone: () -> Void
 
     @Environment(AppViewModel.self) private var appViewModel
@@ -41,6 +44,9 @@ struct DebtForm: View {
     @State private var errorMessage: String?
     /// A debt `create_debt` already wrote — a retry only records the movement.
     @State private var createdAccount: Account?
+    /// «Уже есть в «Долгах»» picked: the money goes on this person's debt
+    /// (reopened if archived) instead of a second person of the same name.
+    @State private var existingTarget: DebtEntry?
     @State private var didPrefill = false
     @FocusState private var nameFocused: Bool
 
@@ -56,7 +62,14 @@ struct DebtForm: View {
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var amount: Decimal? { DebtFormat.parseAmount(amountText) }
 
+    /// Debts already in «Долги» under the typed name.
+    private var nameMatches: [DebtEntry] {
+        guard isCreate, createdAccount == nil, existingTarget == nil else { return [] }
+        return DebtMath.matches(name: trimmedName, in: debts.entries(dataStore: dataStore))
+    }
+
     private var isValid: Bool {
+        if existingTarget != nil { return amount != nil && realAccountId != nil }
         guard (1...120).contains(trimmedName.count), contact.count <= 200, note.count <= 2000 else { return false }
         // A debt always starts with money: «Я дал» / «Я взял» и сумма.
         if isCreate { return amount != nil && realAccountId != nil }
@@ -86,34 +99,52 @@ struct DebtForm: View {
                 }
             }
 
-            Section {
-                TextField(String(localized: "debts.form.name"), text: $name)
-                    .textContentType(.name)
-                    .focused($nameFocused)
-                    .disabled(createdAccount != nil)
-                TextField(String(localized: "debts.form.contact"), text: $contact)
-                    .textContentType(.telephoneNumber)
+            if let existingTarget {
+                Section {
+                    DebtRow(entry: existingTarget)
+                    Button(String(localized: "debts.form.existing.separate")) {
+                        self.existingTarget = nil
+                        HapticManager.selection()
+                    }
+                } footer: {
+                    Text(existingTarget.isClosed
+                         ? String(localized: "debts.form.existing.reopens")
+                         : String(localized: "debts.form.existing.selected"))
+                }
+            } else {
+                Section {
+                    TextField(String(localized: "debts.form.name"), text: $name)
+                        .textContentType(.name)
+                        .focused($nameFocused)
+                        .disabled(createdAccount != nil)
+                    TextField(String(localized: "debts.form.contact"), text: $contact)
+                        .textContentType(.telephoneNumber)
+                }
+            }
+
+            if !nameMatches.isEmpty {
+                Section {
+                    ForEach(nameMatches) { entry in
+                        Button {
+                            useExisting(entry)
+                        } label: {
+                            DebtRow(entry: entry)
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                } header: {
+                    Text(String(localized: "debts.form.existing.header"))
+                } footer: {
+                    Text(String(localized: "debts.form.existing.footer"))
+                }
             }
 
             if isCreate {
                 moneySection
             }
 
-            Section {
-                Toggle(String(localized: "debts.form.dueDate"), isOn: $hasDueDate.animation())
-                if hasDueDate {
-                    DatePicker(String(localized: "debts.form.dueDate.date"), selection: $dueDate, displayedComponents: .date)
-                    Toggle(String(localized: "debts.form.remind"), isOn: $remind)
-                }
-            } footer: {
-                if hasDueDate && remind {
-                    Text(String(localized: "debts.form.remind.footer"))
-                }
-            }
-
-            Section(String(localized: "debts.form.note")) {
-                TextField(String(localized: "debts.form.note.placeholder"), text: $note, axis: .vertical)
-                    .lineLimit(2...6)
+            if existingTarget == nil {
+                detailsSections
             }
 
             if let errorMessage {
@@ -127,8 +158,10 @@ struct DebtForm: View {
         .navigationTitle(isCreate ? action.title : String(localized: "debts.editDetails"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button(String(localized: "common.cancel")) { onDone() }
+            if showsCancel {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "common.cancel")) { onDone() }
+                }
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button(String(localized: "common.save")) {
@@ -138,6 +171,39 @@ struct DebtForm: View {
             }
         }
         .onAppear(perform: prefill)
+    }
+
+    /// Due date, reminder, note — a new person's or the edited one's.
+    @ViewBuilder
+    private var detailsSections: some View {
+        Section {
+            Toggle(String(localized: "debts.form.dueDate"), isOn: $hasDueDate.animation())
+            if hasDueDate {
+                DatePicker(String(localized: "debts.form.dueDate.date"), selection: $dueDate, displayedComponents: .date)
+                Toggle(String(localized: "debts.form.remind"), isOn: $remind)
+            }
+        } footer: {
+            if hasDueDate && remind {
+                Text(String(localized: "debts.form.remind.footer"))
+            }
+        }
+
+        Section(String(localized: "debts.form.note")) {
+            TextField(String(localized: "debts.form.note.placeholder"), text: $note, axis: .vertical)
+                .lineLimit(2...6)
+        }
+    }
+
+    /// Switches the form to «write into this person's debt».
+    private func useExisting(_ entry: DebtEntry) {
+        existingTarget = entry
+        nameFocused = false
+        if let code = Currency(code: entry.currency) { currency = code }
+        realAccountId = DebtMath.defaultRealAccountId(
+            for: action, debtAccountId: entry.accountId, transactions: dataStore.transactions,
+            moneyAccountIds: Set(dataStore.accounts.map(\.id))
+        ) ?? realAccountId
+        HapticManager.selection()
     }
 
     @ViewBuilder
@@ -162,7 +228,9 @@ struct DebtForm: View {
         } footer: {
             if createdAccount != nil {
                 Text(String(localized: "debts.form.retryMovement"))
-            } else {
+            } else if existingTarget == nil {
+                // The currency is fixed for a NEW debt; an existing one
+                // keeps its own and converts the amount.
                 Text(String(localized: "debts.form.amount.footer"))
             }
         }
@@ -190,6 +258,24 @@ struct DebtForm: View {
         }
     }
 
+    /// The money of the form on a person already in «Долги» (reopened
+    /// first when archived: a closed debt takes no movements on its screen).
+    private func recordOnExisting(_ target: DebtEntry) async throws {
+        guard let amount,
+              let account = dataStore.account(withId: target.accountId),
+              let real = dataStore.accounts.first(where: { $0.id == realAccountId }) else {
+            throw DebtTransferError.notADebtAccount
+        }
+        if target.isClosed {
+            try await debts.setClosed(accountId: target.accountId, closed: false, dataStore: dataStore)
+        }
+        try await debts.record(
+            action, amount: amount, entryCurrency: currency, debtAccount: account,
+            realAccount: real, counterpartyName: target.name, date: Date(), comment: nil,
+            dataStore: dataStore, currencyManager: cm
+        )
+    }
+
     private var dueDateString: String? {
         hasDueDate ? AppDateFormatters.localDate.string(from: dueDate) : nil
     }
@@ -207,6 +293,12 @@ struct DebtForm: View {
                 )
                 onDone()
             case .create:
+                if let target = existingTarget {
+                    try await recordOnExisting(target)
+                    HapticManager.success()
+                    onDone()
+                    return
+                }
                 let account: Account
                 if let createdAccount {
                     account = createdAccount
@@ -267,7 +359,7 @@ struct DebtQuickActionSheet: View {
             List {
                 Section {
                     NavigationLink {
-                        DebtForm(mode: .create(initial: action == .lend || action == .borrow ? action : nil)) { dismiss() }
+                        DebtForm(mode: .create(initial: action == .lend || action == .borrow ? action : nil), showsCancel: false) { dismiss() }
                     } label: {
                         Label(String(localized: "debts.addPerson"), systemImage: "person.badge.plus")
                     }
@@ -276,7 +368,7 @@ struct DebtQuickActionSheet: View {
                     Section(String(localized: "debts.quick.people")) {
                         ForEach(entries) { entry in
                             NavigationLink {
-                                DebtMovementForm(debtAccountId: entry.accountId, mode: .new(action)) { dismiss() }
+                                DebtMovementForm(debtAccountId: entry.accountId, mode: .new(action), showsCancel: false) { dismiss() }
                             } label: {
                                 DebtRow(entry: entry)
                             }

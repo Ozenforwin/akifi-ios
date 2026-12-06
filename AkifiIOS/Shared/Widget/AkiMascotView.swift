@@ -3,32 +3,49 @@ import SwiftUI
 /// Аки, drawn — the design's `Mascot` component (a 200 × 200 box) as a
 /// `Canvas`: sharp at any size, no assets, and a one-colour `mono` mode for
 /// the Lock Screen, where the mood reads from the face and the crossbar.
+/// `hat`: the Santa hat; nil wears it when the season says so
+/// (`\.akiHat`, set from the entry's date — `AkiSeason`).
 struct AkiMascotView: View {
     let mood: AkiMood
     var mono = false
+    var hat: Bool? = nil
+
+    @Environment(\.akiHat) private var seasonHat
 
     var body: some View {
+        let hat = hat ?? seasonHat
         Canvas { context, size in
             let scale = min(size.width, size.height) / 200
             context.translateBy(x: (size.width - 200 * scale) / 2, y: (size.height - 200 * scale) / 2)
             context.scaleBy(x: scale, y: scale)
-            AkiMascotPainter(mood: mood, mono: mono).draw(in: &context)
+            AkiMascotPainter(mood: mood, mono: mono, hat: hat).draw(in: &context)
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)
     }
 }
 
+extension EnvironmentValues {
+    /// Аки wears the Santa hat (`AkiSeason.wearsHat`). Off by default.
+    @Entry var akiHat = false
+}
+
 /// The drawing, in the design's 200-unit space.
 struct AkiMascotPainter {
     let mood: AkiMood
     let mono: Bool
+    var hat = false
+
+    /// The hat sits on the head; the party mood throws the crossbar up
+    /// there, so it goes without.
+    var wearsHat: Bool { hat && mood != .party }
 
     // MARK: Colours
 
     private struct Colors {
         var ground, coral, coralDk, coralHi, yellow, yellowDk, yellowHi, peach, peachDk, peachHi: Color
         var coin, coinRim, ink, white, cheek, mouth, tongue, drop, flame, flameIn, zz, spark, blue: Color
+        var hatRed, hatRedDk, hatRedHi, fur, furDk: Color
     }
 
     private var c: Colors {
@@ -40,7 +57,8 @@ struct AkiMascotPainter {
                 peach: w.opacity(0.78), peachDk: .clear, peachHi: .clear,
                 coin: w.opacity(0.7), coinRim: w.opacity(0.45), ink: Self.hex(0x0B0B12), white: w,
                 cheek: .clear, mouth: Self.hex(0x0B0B12), tongue: w.opacity(0.4), drop: w.opacity(0.8),
-                flame: w.opacity(0.6), flameIn: w.opacity(0.9), zz: w, spark: w, blue: w
+                flame: w.opacity(0.6), flameIn: w.opacity(0.9), zz: w, spark: w, blue: w,
+                hatRed: w.opacity(0.6), hatRedDk: .clear, hatRedHi: .clear, fur: w.opacity(0.95), furDk: .clear
             )
         }
         return Colors(
@@ -51,7 +69,9 @@ struct AkiMascotPainter {
             coin: Self.hex(0xFFA412), coinRim: Self.hex(0xFFC35E), ink: Self.hex(0x2A2238), white: .white,
             cheek: Self.hex(0xFF7F86), mouth: Self.hex(0x7A2433), tongue: Self.hex(0xFF8E9A), drop: Self.hex(0x6EC3FF),
             flame: Self.hex(0xFF7A1A), flameIn: Self.hex(0xFFD23F), zz: Self.hex(0xDCE5FF), spark: Self.hex(0xFFB300),
-            blue: Self.hex(0x4AA8F5)
+            blue: Self.hex(0x4AA8F5),
+            hatRed: Self.hex(0xEE3B35), hatRedDk: Self.hex(0xC0262B), hatRedHi: Self.hex(0xFF8F80),
+            fur: .white, furDk: Self.hex(0xC9DCF0)
         )
     }
 
@@ -113,7 +133,8 @@ struct AkiMascotPainter {
         // Ground shadow.
         ctx.fill(Path(ellipseIn: CGRect(x: 51, y: 180, width: 112, height: 12)), with: .color(c.ground))
 
-        if mood == .fire { drawFlame(&ctx, c) }
+        // With the hat on, the flame burns beside it.
+        if mood == .fire { drawFlame(&ctx, c, offset: wearsHat ? CGSize(width: 60, height: 4) : .zero) }
         if mood == .nudge { drawClock(&ctx, c) }
         if mood == .sleepy { drawZz(&ctx, c) }
         if mood == .party { drawConfetti(&ctx, c) }
@@ -135,6 +156,41 @@ struct AkiMascotPainter {
         }
 
         drawPill(&ctx, crossbar, fill: c.peach, shade: c.peachDk, highlight: c.peachHi, highlightOpacity: 0.65, shadeOffset: CGSize(width: 2, height: 4))
+
+        if wearsHat { drawHat(&ctx, c) }
+    }
+
+    /// A Santa hat on the apex, its tip drooping to the left — the right
+    /// side holds the coin, the sweat drop and the «Zz».
+    private func drawHat(_ ctx: inout GraphicsContext, _ c: Colors) {
+        var cone = Path()
+        cone.move(to: CGPoint(x: 137, y: 58))
+        cone.addCurve(to: CGPoint(x: 103, y: 17), control1: CGPoint(x: 136, y: 36), control2: CGPoint(x: 122, y: 18))
+        cone.addCurve(to: CGPoint(x: 70, y: 27), control1: CGPoint(x: 90, y: 15), control2: CGPoint(x: 77, y: 18))
+        cone.addCurve(to: CGPoint(x: 82, y: 38), control1: CGPoint(x: 74, y: 32), control2: CGPoint(x: 80, y: 32))
+        cone.addCurve(to: CGPoint(x: 78, y: 56), control1: CGPoint(x: 83, y: 44), control2: CGPoint(x: 79, y: 50))
+        cone.closeSubpath()
+        ctx.fill(cone.offsetBy(dx: 2, dy: 4), with: .color(c.hatRedDk))
+        ctx.fill(cone, with: .color(c.hatRed))
+        var streak = Path()
+        streak.move(to: CGPoint(x: 90, y: 44))
+        streak.addQuadCurve(to: CGPoint(x: 104, y: 25), control: CGPoint(x: 92, y: 30))
+        ctx.stroke(streak, with: .color(c.hatRedHi.opacity(0.7)), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+
+        // The brim, across both capsules' tops.
+        var brim = ctx
+        brim.translateBy(x: 107, y: 56)
+        brim.rotate(by: .degrees(8))
+        let band = Path(roundedRect: CGRect(x: -36, y: -11, width: 72, height: 22), cornerRadius: 11)
+        brim.fill(band.offsetBy(dx: 1.5, dy: 3.5), with: .color(c.furDk))
+        brim.fill(band, with: .color(c.fur))
+        brim.stroke(line(CGPoint(x: -25, y: -5), CGPoint(x: 24, y: -5)),
+                    with: .color(c.white.opacity(mono ? 0 : 0.9)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+
+        // The pompom.
+        let pc = CGPoint(x: 68, y: 27), pr: CGFloat = 10
+        ctx.fill(Path(ellipseIn: CGRect(x: pc.x - pr + 1.5, y: pc.y - pr + 3, width: pr * 2, height: pr * 2)), with: .color(c.furDk))
+        ctx.fill(Path(ellipseIn: CGRect(x: pc.x - pr, y: pc.y - pr, width: pr * 2, height: pr * 2)), with: .color(c.fur))
     }
 
     private func line(_ a: CGPoint, _ b: CGPoint) -> Path {
@@ -278,7 +334,9 @@ struct AkiMascotPainter {
         }
     }
 
-    private func drawFlame(_ ctx: inout GraphicsContext, _ c: Colors) {
+    private func drawFlame(_ ctx: inout GraphicsContext, _ c: Colors, offset: CGSize = .zero) {
+        var ctx = ctx
+        ctx.translateBy(x: offset.width, y: offset.height)
         var outer = Path()
         outer.move(to: CGPoint(x: 106, y: 2))
         outer.addCurve(to: CGPoint(x: 126, y: 40), control1: CGPoint(x: 118, y: 16), control2: CGPoint(x: 130, y: 24))
@@ -335,7 +393,8 @@ struct AkiMascotPainter {
     }
 
     private func drawSparkles(_ ctx: inout GraphicsContext, _ c: Colors) {
-        for (x, y, r) in [(188.0, 36.0, 8.0), (136.0, 31.0, 5.0), (190.0, 83.0, 5.0)] as [(CGFloat, CGFloat, CGFloat)] {
+        let all: [(CGFloat, CGFloat, CGFloat)] = [(188, 36, 8), (136, 31, 5), (190, 83, 5)]
+        for (x, y, r) in all where !(wearsHat && x < 140) {
             var p = Path()
             p.move(to: CGPoint(x: x, y: y - r))
             p.addQuadCurve(to: CGPoint(x: x + r, y: y), control: CGPoint(x: x, y: y))

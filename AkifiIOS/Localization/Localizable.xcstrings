@@ -667,19 +667,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The debt is paid off. A closed debt moves to the archive and leaves the totals."
+            "value" : "A closed debt moves to the archive and leaves the totals. The history stays."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La deuda está saldada. Una deuda cerrada pasa al archivo y deja de contar en los totales."
+            "value" : "Una deuda cerrada pasa al archivo y deja de contar en los totales. El historial se conserva."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Долг погашен. Закрытый долг уходит в архив и не входит в итоги."
+            "value" : "Закрытый долг уходит в архив и не входит в итоги. История останется."
           }
         }
       }
@@ -702,6 +702,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закрыт"
+          }
+        }
+      }
+    },
+    "debts.closed.footer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This debt is archived and left the totals."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta deuda está archivada y no cuenta en los totales."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Долг в архиве и не входит в итоги."
           }
         }
       }
@@ -855,7 +877,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Должен вам"
+            "value" : "Вам должны"
           }
         }
       }
@@ -992,6 +1014,50 @@
         }
       }
     },
+    "debts.flip.after.iOwe %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afterwards you'll owe %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después deberás %@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "После записи вы будете должны %@."
+          }
+        }
+      }
+    },
+    "debts.flip.after.owedToMe %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afterwards you'll be owed %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después te deberán %@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "После записи вам будут должны %@."
+          }
+        }
+      }
+    },
     "debts.flip.confirm" : {
       "localizations" : {
         "en" : {
@@ -1014,46 +1080,46 @@
         }
       }
     },
-    "debts.flip.inline" : {
+    "debts.flip.inline.iOwe %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The amount is more than the debt — the debt will flip sides."
+            "value" : "That's more than the debt: afterwards you'll owe %@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El importe supera la deuda: la deuda cambiará de lado."
+            "value" : "Es más que la deuda: después deberás %@."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сумма больше долга — долг поменяет сторону."
+            "value" : "Это больше долга: после записи вы будете должны %@."
           }
         }
       }
     },
-    "debts.flip.message" : {
+    "debts.flip.inline.owedToMe %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "After this, the debt flips sides: the other person will owe. Record it?"
+            "value" : "That's more than the debt: afterwards you'll be owed %@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Después de esto, la deuda cambia de lado: deberá la otra persona. ¿Registrarlo?"
+            "value" : "Es más que la deuda: después te deberán %@."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "После этой операции долг поменяет сторону: должен будет другой. Записать?"
+            "value" : "Это больше долга: после записи вам будут должны %@."
           }
         }
       }
@@ -1187,6 +1253,116 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вернуть до"
+          }
+        }
+      }
+    },
+    "debts.form.existing.footer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to record the money on this debt instead of starting a second one."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca para registrar el dinero en esta deuda en lugar de crear otra."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите, чтобы записать деньги в этот долг, а не заводить второй."
+          }
+        }
+      }
+    },
+    "debts.form.existing.header" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already in Debts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya está en Deudas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уже есть в «Долгах»"
+          }
+        }
+      }
+    },
+    "debts.form.existing.reopens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This debt was archived; it will be reopened."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta deuda estaba archivada; se reabrirá."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Долг был в архиве — он откроется снова."
+          }
+        }
+      }
+    },
+    "debts.form.existing.selected" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The money will be recorded on this debt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dinero se registrará en esta deuda."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Деньги запишутся в этот долг."
+          }
+        }
+      }
+    },
+    "debts.form.existing.separate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start a separate debt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear una deuda aparte"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завести отдельный долг"
           }
         }
       }
@@ -1477,50 +1653,6 @@
         }
       }
     },
-    "debts.movement.fromThem" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Money from them"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dinero de esa persona"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Деньги от него"
-          }
-        }
-      }
-    },
-    "debts.movement.toThem" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Money to them"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dinero para esa persona"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Деньги ему"
-          }
-        }
-      }
-    },
     "debts.notFound" : {
       "localizations" : {
         "en" : {
@@ -1706,19 +1838,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ promised to pay you back today"
+            "value" : "%@ is due to pay you back today"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ prometió devolverte el dinero hoy"
+            "value" : "%@: hoy vence la devolución de la deuda"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сегодня %@ обещал вернуть долг"
+            "value" : "%@: сегодня срок возврата долга"
           }
         }
       }
@@ -1855,50 +1987,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открытые"
-          }
-        }
-      }
-    },
-    "debts.settled.keep" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not now"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ahora no"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не сейчас"
-          }
-        }
-      }
-    },
-    "debts.settled.message" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Close the debt? It moves to the archive; the history stays available."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Cerrar la deuda? Pasará al archivo y el historial seguirá disponible."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Закрыть долг? Он уйдёт в архив, историю можно будет посмотреть."
           }
         }
       }
@@ -3243,6 +3331,121 @@
         }
       }
     },
+    "settings.appIcon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App icon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icono de la app"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Значок приложения"
+          }
+        }
+      }
+    },
+    "settings.appIcon.error" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't change the icon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo cambiar el icono"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не получилось сменить значок"
+          }
+        }
+      }
+    },
+    "settings.appIcon.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS confirms the change with a message. You can switch back here anytime."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS confirmará el cambio con un mensaje. Puedes volver al estándar aquí."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS покажет сообщение о смене значка. Вернуть обычный можно здесь же."
+          }
+        }
+      }
+    },
+    "settings.appIcon.newYear" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Year"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Año Nuevo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новогодний"
+          }
+        }
+      }
+    },
+    "settings.appIcon.standard" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estándar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обычный"
+          }
+        }
+      }
+    },
     "settings.tutorial" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4303,6 +4506,305 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ из %2$@"
+          }
+        }
+      }
+    },
+    "aki.ny.caption.far" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aki is counting the days"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aki ya cuenta los días"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Аки уже считает дни"
+          }
+        }
+      }
+    },
+    "aki.ny.caption.final" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home stretch — gifts sorted?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recta final: ¿regalos listos?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Финишная прямая — подарки куплены?"
+          }
+        }
+      }
+    },
+    "aki.ny.caption.gifts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time to make a gift list"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buen momento para la lista de regalos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Самое время составить список подарков"
+          }
+        }
+      }
+    },
+    "aki.ny.caption.save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time to save up for the holidays"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hora de ahorrar para las fiestas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пора откладывать на праздник"
+          }
+        }
+      }
+    },
+    "aki.ny.daysShort" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "days"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "días"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "дн."
+          }
+        }
+      }
+    },
+    "aki.ny.eve.big" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tonight!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Esta noche!"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сегодня!"
+          }
+        }
+      }
+    },
+    "aki.ny.eve.caption" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Happy New Year's Eve!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Feliz Nochevieja!"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С наступающим!"
+          }
+        }
+      }
+    },
+    "aki.ny.eve.inline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Year is tonight!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Año Nuevo esta noche!"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый год сегодня!"
+          }
+        }
+      }
+    },
+    "aki.ny.eve.label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Year"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Año Nuevo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый год"
+          }
+        }
+      }
+    },
+    "aki.ny.holidays.caption" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "May it be a generous year"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Que sea un año generoso"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пусть год будет щедрым"
+          }
+        }
+      }
+    },
+    "aki.ny.holidays.label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Happy New Year!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Feliz Año Nuevo!"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С Новым годом!"
+          }
+        }
+      }
+    },
+    "aki.ny.inline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Year in %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Año Nuevo en %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "До Нового года %@"
+          }
+        }
+      }
+    },
+    "aki.ny.label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until New Year"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta Año Nuevo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "До Нового года"
           }
         }
       }

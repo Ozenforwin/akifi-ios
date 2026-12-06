@@ -188,16 +188,100 @@ enum DebtMath {
 
     /// The legs of a debt account, newest first — the person's history.
     static func movements(accountId: String, transactions: [Transaction]) -> [Transaction] {
-        transactions
-            .filter { $0.accountId == accountId }
-            .sorted { a, b in
-                if a.rawDateTime != b.rawDateTime { return a.rawDateTime > b.rawDateTime }
-                return (a.createdAt ?? "") > (b.createdAt ?? "")
-            }
+        movements(transactions.filter { $0.accountId == accountId })
     }
 
     /// Signed effect of one row on the debt balance (+ they owe me more).
     static func signedEffect(_ tx: Transaction) -> Int64 {
         NativeBalance.signedAmount(tx)
+    }
+
+    /// What each movement was, read against the balance just before it
+    /// (oldest first, from `initialBalance`): money to them while I owed
+    /// them is «Я вернул», otherwise «Дал в долг»; money from them while
+    /// they owed me is «Мне вернули», otherwise «Взял в долг». Keyed by
+    /// leg id. The history used to say «Деньги ему / от него» with the
+    /// debt's own sign — a loan read «+», a repayment «−».
+    static func movementActions(initialBalance: Int64, legs: [Transaction]) -> [String: DebtAction] {
+        var running = initialBalance
+        var out: [String: DebtAction] = [:]
+        for leg in movements(legs).reversed() {
+            let effect = signedEffect(leg)
+            if effect >= 0 {
+                out[leg.id] = running < 0 ? .repaid : .lend
+            } else {
+                out[leg.id] = running > 0 ? .gotRepaid : .borrow
+            }
+            running += effect
+        }
+        return out
+    }
+
+    /// Newest first (the history's order), ties by `created_at`.
+    private static func movements(_ legs: [Transaction]) -> [Transaction] {
+        legs.sorted { a, b in
+            if a.rawDateTime != b.rawDateTime { return a.rawDateTime > b.rawDateTime }
+            return (a.createdAt ?? "") > (b.createdAt ?? "")
+        }
+    }
+
+    /// The two buttons of a person's screen: the repayment the balance
+    /// points to first, then more of the same debt; at zero a new loan
+    /// either way. The other two actions are the same transfers under
+    /// another name («Взял в долг» at someone who owes me is a repayment
+    /// by another name), so four buttons offered two that never fit.
+    static func suggestedActions(balance: Int64) -> [DebtAction] {
+        if balance > 0 { return [.gotRepaid, .lend] }
+        if balance < 0 { return [.repaid, .borrow] }
+        return [.lend, .borrow]
+    }
+
+    /// Money account a new movement starts from: a repayment goes back
+    /// where the loan went from (the newest movement the other way), a new
+    /// loan uses the account of the newest one in its own direction; then
+    /// the newest movement at all. nil — no movement on an account that is
+    /// still a money account (the caller falls back to the primary one).
+    /// The form used to default to the primary account, so a loan from one
+    /// card was «returned» to a shared account.
+    static func defaultRealAccountId(
+        for action: DebtAction,
+        debtAccountId: String,
+        transactions: [Transaction],
+        moneyAccountIds: Set<String>
+    ) -> String? {
+        let legs = movements(transactions.filter { $0.accountId == debtAccountId })
+        let groups = Set(legs.compactMap(\.transferGroupId))
+        guard !groups.isEmpty else { return nil }
+        var partner: [String: String] = [:]
+        for tx in transactions {
+            guard let group = tx.transferGroupId, groups.contains(group),
+                  let account = tx.accountId, account != debtAccountId,
+                  moneyAccountIds.contains(account) else { continue }
+            partner[group] = account
+        }
+        // Money to them (`signedEffect` > 0) is a loan I gave or my repayment.
+        let wantsMoneyToThem = action.isRepayment ? !action.movesIntoDebt : action.movesIntoDebt
+        let matching = legs.first { leg in
+            guard let group = leg.transferGroupId, partner[group] != nil else { return false }
+            return (signedEffect(leg) > 0) == wantsMoneyToThem
+        }
+        let fallback = legs.first { $0.transferGroupId.flatMap { partner[$0] } != nil }
+        return (matching ?? fallback)?.transferGroupId.flatMap { partner[$0] }
+    }
+
+    /// Debts whose person has this name (case, «ё» and spacing ignored) —
+    /// «Добавить человека» with a name already in «Долги» offers that
+    /// person instead of a second one.
+    static func matches(name: String, in entries: [DebtEntry]) -> [DebtEntry] {
+        let key = nameKey(name)
+        guard !key.isEmpty else { return [] }
+        return entries.filter { nameKey($0.name) == key }
+    }
+
+    static func nameKey(_ name: String) -> String {
+        name.lowercased()
+            .replacingOccurrences(of: "ё", with: "е")
+            .split(whereSeparator: { $0.isWhitespace })
+            .joined(separator: " ")
     }
 }

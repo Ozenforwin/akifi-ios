@@ -85,7 +85,7 @@ struct DailyLimitWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: DailyLimitProvider()) { entry in
-            AkiSmallWidgetEntryView(kind: .limit, entry: entry)
+            AkiSmallWidgetEntryView(kind: .limit, entry: entry).akiSeason(entry.date)
         }
         .configurationDisplayName(
             Text(LocalizedStringResource("widget.dailyLimit.displayName", defaultValue: "Лимит на сегодня"))
@@ -106,7 +106,7 @@ struct StreakWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: StreakProvider()) { entry in
-            AkiSmallWidgetEntryView(kind: .streak, entry: entry)
+            AkiSmallWidgetEntryView(kind: .streak, entry: entry).akiSeason(entry.date)
         }
         .configurationDisplayName(
             Text(LocalizedStringResource("widget.streak.displayName", defaultValue: "Стрик"))
@@ -127,7 +127,7 @@ struct BalanceWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: BalanceProvider()) { entry in
-            AkiSmallWidgetEntryView(kind: .balance, entry: entry)
+            AkiSmallWidgetEntryView(kind: .balance, entry: entry).akiSeason(entry.date)
         }
         .configurationDisplayName(
             Text(LocalizedStringResource("widget.balance.displayName", defaultValue: "Баланс"))
@@ -148,7 +148,7 @@ struct DaySummaryWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: DaySummaryProvider()) { entry in
-            AkiSmallWidgetEntryView(kind: .day, entry: entry)
+            AkiSmallWidgetEntryView(kind: .day, entry: entry).akiSeason(entry.date)
         }
         .configurationDisplayName(
             Text(LocalizedStringResource("widget.daySummary.displayName", defaultValue: "Итог дня"))
@@ -171,7 +171,7 @@ struct TodayWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: DailyLimitProvider()) { entry in
-            TodayWidgetEntryView(entry: entry)
+            TodayWidgetEntryView(entry: entry).akiSeason(entry.date)
         }
         .configurationDisplayName(
             Text(LocalizedStringResource("widget.today.displayName", defaultValue: "Сегодня с Аки"))

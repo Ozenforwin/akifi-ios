@@ -173,3 +173,20 @@
 "control.priceScan.label" = "Prices";
 "control.priceScan.displayName" = "Price converter";
 "control.priceScan.description" = "The camera shows prices in your currency";
+
+/* «Новый год» (2026-12): the countdown widget, Аки in a Santa hat */
+"aki.ny.label" = "Until New Year";
+"aki.ny.inline" = "New Year in %@";
+"aki.ny.caption.far" = "Aki is counting the days";
+"aki.ny.caption.save" = "Time to save up for the holidays";
+"aki.ny.caption.gifts" = "Time to make a gift list";
+"aki.ny.caption.final" = "Home stretch — gifts sorted?";
+"aki.ny.eve.label" = "New Year";
+"aki.ny.eve.big" = "Tonight!";
+"aki.ny.eve.caption" = "Happy New Year's Eve!";
+"aki.ny.eve.inline" = "New Year is tonight!";
+"aki.ny.holidays.label" = "Happy New Year!";
+"aki.ny.holidays.caption" = "May it be a generous year";
+"aki.ny.daysShort" = "days";
+"widget.newYear.displayName" = "New Year";
+"widget.newYear.description" = "Days until the holiday — with Aki in a Santa hat";

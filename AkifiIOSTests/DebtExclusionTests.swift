@@ -163,6 +163,7 @@ final class DebtExclusionGuardTests: XCTestCase {
         "Debug/UIHarness.swift": "DEBUG-only screenshot fixtures write the store (compiled out of Release)",
         "Debug/UIHarnessWidgets.swift": "DEBUG-only widget fixtures write the store (compiled out of Release)",
         "Debug/UIHarnessOnboarding.swift": "DEBUG-only first-run fixtures write the store (compiled out of Release)",
+        "Debug/UIHarnessDebts.swift": "DEBUG-only «Долги» fixtures write the store and build the fake summary (compiled out of Release)",
     ]
 
     /// Any use of the identifiers (with or without `dataStore.` — the

@@ -34,6 +34,8 @@ struct DebtMovementForm: View {
 
     let debtAccountId: String
     let mode: Mode
+    /// false when pushed (quick add): the back button is there already.
+    var showsCancel = true
     let onDone: () -> Void
 
     @Environment(AppViewModel.self) private var appViewModel
@@ -45,8 +47,14 @@ struct DebtMovementForm: View {
     @State private var isSaving = false
     @State private var errorMessage: String?
     @State private var pendingFlip: DebtsStore.PreparedMovement?
-    @State private var showSettledPrompt = false
     @State private var didPrefill = false
+    /// The balance when the form opened. A save refreshes the store before
+    /// the sheet goes away, and the live balance then showed «0 ₽ · В
+    /// расчёте» with «Сумма больше долга» under the repayment that had
+    /// just settled it (device feedback 2026-12-03).
+    @State private var openingBalance: Int64?
+    /// Saved: nothing on the form reacts to the new balance any more.
+    @State private var didCommit = false
     @FocusState private var amountFocused: Bool
 
     private var dataStore: DataStore { appViewModel.dataStore }
@@ -85,24 +93,35 @@ struct DebtMovementForm: View {
     var body: some View {
         Form {
             if let entry {
+                let balance = shownBalance(entry)
+                let direction = DebtDirection(balance: balance)
                 Section {
                     LabeledContent(entry.name) {
-                        Text(DebtFormat.amount(entry.balance, currency: entry.currency, cm: cm))
+                        Text(DebtFormat.amount(balance, currency: entry.currency, cm: cm))
                             .monospacedDigit()
-                            .foregroundStyle(DebtFormat.color(entry.direction))
+                            .foregroundStyle(DebtFormat.color(direction))
                     }
                 } footer: {
-                    Text(DebtFormat.directionCaption(entry.direction))
+                    Text(DebtFormat.directionCaption(direction))
                 }
             }
 
-            Section(String(localized: "common.amount")) {
+            Section {
                 HStack {
                     TextField(String(localized: "debts.amount.placeholder"), text: $amountText)
                         .keyboardType(.decimalPad)
                         .font(.title2.monospacedDigit())
                         .focused($amountFocused)
                     ActiveCurrencyPicker(selection: $entryCurrency, pinned: currencyChoices)
+                }
+            } header: {
+                Text(String(localized: "common.amount"))
+            } footer: {
+                // Right under the amount: at the bottom of the form the
+                // keyboard covered it.
+                if let warning = flipWarning {
+                    Label(warning, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(Color.warning)
                 }
             }
 
@@ -122,14 +141,6 @@ struct DebtMovementForm: View {
                 TextField(String(localized: "debts.comment"), text: $comment)
             }
 
-            if let warning = flipWarning {
-                Section {
-                    Label(warning, systemImage: "exclamationmark.triangle")
-                        .font(.footnote)
-                        .foregroundStyle(Color.warning)
-                }
-            }
-
             if let errorMessage {
                 Section {
                     Text(errorMessage)
@@ -141,8 +152,10 @@ struct DebtMovementForm: View {
         .navigationTitle(isEditing ? String(localized: "common.editing") : action.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button(String(localized: "common.cancel")) { onDone() }
+            if showsCancel {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(String(localized: "common.cancel")) { onDone() }
+                }
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button(isEditing ? String(localized: "common.update") : String(localized: "common.save")) {
@@ -170,20 +183,17 @@ struct DebtMovementForm: View {
                 Task { await commit(prepared) }
             }
             Button(String(localized: "common.cancel"), role: .cancel) {}
-        } message: { _ in
-            Text(String(localized: "debts.flip.message"))
+        } message: { prepared in
+            Text(flipText(after: prepared.action.balance(
+                after: prepared.debtAmountMinor, from: openingBalance ?? entry?.balance ?? 0
+            ), inline: false))
         }
-        .alert(String(localized: "debts.settled.title"), isPresented: $showSettledPrompt) {
-            Button(String(localized: "debts.close")) {
-                Task {
-                    try? await debts.setClosed(accountId: debtAccountId, closed: true, dataStore: dataStore)
-                    onDone()
-                }
-            }
-            Button(String(localized: "debts.settled.keep"), role: .cancel) { onDone() }
-        } message: {
-            Text(String(localized: "debts.settled.message"))
-        }
+    }
+
+    /// A new movement shows the balance it starts from; an edit the
+    /// current one (it already contains the movement).
+    private func shownBalance(_ entry: DebtEntry) -> Int64 {
+        isEditing ? entry.balance : (openingBalance ?? entry.balance)
     }
 
     private var accountPickerTitle: String {
@@ -192,9 +202,24 @@ struct DebtMovementForm: View {
 
     /// Shown live while typing a repayment in the debt's currency.
     private var flipWarning: String? {
-        guard !isEditing, let entry, let amount, entryCurrency == debtAccount?.currencyCode,
-              action.flipsSign(amount: amount.kopecks, balance: entry.balance) else { return nil }
-        return String(localized: "debts.flip.inline")
+        guard !isEditing, !didCommit, let entry, let amount, entryCurrency == debtAccount?.currencyCode else { return nil }
+        let start = shownBalance(entry)
+        guard action.flipsSign(amount: amount.kopecks, balance: start) else { return nil }
+        return flipText(after: action.balance(after: amount.kopecks, from: start), inline: true)
+    }
+
+    /// «Это больше долга: после записи вам будут должны 2 000 ₽» — what the
+    /// other side of the debt becomes, instead of «долг поменяет сторону».
+    /// `inline: false` — the alert, whose title already says «Сумма больше
+    /// долга».
+    private func flipText(after balance: Int64, inline: Bool) -> String {
+        let amount = DebtFormat.amount(balance, currency: entry?.currency ?? debtAccount?.currency ?? "RUB", cm: cm)
+        switch (balance > 0, inline) {
+        case (true, true): return String(localized: "debts.flip.inline.owedToMe \(amount)")
+        case (false, true): return String(localized: "debts.flip.inline.iOwe \(amount)")
+        case (true, false): return String(localized: "debts.flip.after.owedToMe \(amount)")
+        case (false, false): return String(localized: "debts.flip.after.iOwe \(amount)")
+        }
     }
 
     // MARK: - Prefill
@@ -205,7 +230,12 @@ struct DebtMovementForm: View {
         let primary = realAccounts.first(where: \.isPrimary) ?? realAccounts.first
         switch mode {
         case .new(let action):
-            realAccountId = primary?.id
+            openingBalance = entry?.balance
+            // Back where the loan went from, not the primary account.
+            realAccountId = DebtMath.defaultRealAccountId(
+                for: action, debtAccountId: debtAccountId, transactions: dataStore.transactions,
+                moneyAccountIds: Set(realAccounts.map(\.id))
+            ) ?? primary?.id
             entryCurrency = debtAccount?.currencyCode ?? cm.dataCurrency
             if let entry, let minor = action.defaultAmount(balance: entry.balance) {
                 amountText = DebtFormat.fieldText(minor)
@@ -274,7 +304,7 @@ struct DebtMovementForm: View {
                     realAccount: realAccount, counterpartyName: name, date: date, comment: note,
                     currencyManager: cm
                 )
-                if action.flipsSign(amount: prepared.debtAmountMinor, balance: entry?.balance ?? 0) {
+                if action.flipsSign(amount: prepared.debtAmountMinor, balance: openingBalance ?? entry?.balance ?? 0) {
                     pendingFlip = prepared
                     return
                 }
@@ -285,18 +315,18 @@ struct DebtMovementForm: View {
         }
     }
 
+    /// Writes and closes. A repayment that settles the debt asks nothing
+    /// here: the person's screen then shows «Долг погашен» with «Закрыть
+    /// долг» — one place, instead of an alert over a form that already
+    /// showed the new balance.
     private func commit(_ prepared: DebtsStore.PreparedMovement) async {
-        let before = entry?.balance ?? 0
         isSaving = true
         defer { isSaving = false }
         do {
             try await debts.commit(prepared, dataStore: dataStore)
+            didCommit = true
             HapticManager.success()
-            if prepared.action.settles(amount: prepared.debtAmountMinor, balance: before), entry?.hasDetails == true {
-                showSettledPrompt = true
-            } else {
-                onDone()
-            }
+            onDone()
         } catch {
             errorMessage = FormErrorMessage.text(for: error)
         }
