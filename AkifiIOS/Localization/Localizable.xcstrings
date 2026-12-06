@@ -6929,6 +6929,29 @@
         }
       }
     },
+    "payments.setup26.allow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the **Akifi ApplePay** tile once and choose **Allow**. When it asks for the amount, tap **Cancel** — a payment fills it in by itself."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca una vez el mosaico **Akifi ApplePay** y elige **Permitir**. Cuando pregunte el importe, toca **Cancelar**: al pagar se rellena solo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите на плитку **«Akifi ApplePay»** один раз и выберите **«Разрешить»**. На вопрос о сумме нажмите **«Отменить»** — при оплате сумма подставится сама."
+          }
+        }
+      }
+    },
     "payments.setup26.auto1" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7027,19 +7050,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pick **Akifi Apple Pay** from your shortcuts. If there’s a **Done** button, tap it."
+            "value" : "Pick **Akifi ApplePay** from your shortcuts. If there’s a **Done** button, tap it."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige **Akifi Apple Pay** entre tus atajos. Si aparece **OK**, tócalo."
+            "value" : "Elige **Akifi ApplePay** entre tus atajos. Si aparece **OK**, tócalo."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "В списке команд выберите **«Akifi Apple Pay»**. Если есть кнопка **«Готово»** — нажмите её."
+            "value" : "В списке команд выберите **«Akifi ApplePay»**. Если есть кнопка **«Готово»** — нажмите её."
           }
         }
       }
@@ -7165,19 +7188,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap the arrow in the action and turn off **Show When Run** — otherwise every payment waits for a tap. Tap the name at the top, call the shortcut **Akifi Apple Pay** and tap **Done**."
+            "value" : "Tap the arrow in the action and turn off **Show When Run** — otherwise every payment waits for a tap. Tap the name at the top, call the shortcut **Akifi ApplePay** and tap **Done**."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toca la flecha de la acción y desactiva **Mostrar al ejecutar**: si no, cada pago esperará un toque. Toca el nombre arriba, llama al atajo **Akifi Apple Pay** y toca **OK**."
+            "value" : "Toca la flecha de la acción y desactiva **Mostrar al ejecutar**: si no, cada pago esperará un toque. Toca el nombre arriba, llama al atajo **Akifi ApplePay** y toca **OK**."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Нажмите стрелку в действии и выключите **«Показать при запуске»** — иначе каждая оплата будет ждать нажатия. Нажмите название вверху, назовите команду **«Akifi Apple Pay»** и нажмите **«Готово»**."
+            "value" : "Нажмите стрелку в действии и выключите **«Показать при запуске»** — иначе каждая оплата будет ждать нажатия. Нажмите название вверху, назовите команду **«Akifi ApplePay»** и нажмите **«Готово»**."
           }
         }
       }
@@ -7247,6 +7270,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Соберите команду"
+          }
+        }
+      }
+    },
+    "payments.setup27.allow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap **▶** on the **Akifi Apple Pay** tile and choose **Allow**. When it asks for the amount, tap **Cancel** — a payment fills it in by itself."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca **▶** en el mosaico **Akifi Apple Pay** y elige **Permitir**. Cuando pregunte el importe, toca **Cancelar**: al pagar se rellena solo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите **▶** на плитке **«Akifi Apple Pay»** и выберите **«Разрешить»**. На вопрос о сумме нажмите **«Отменить»** — при оплате сумма подставится сама."
           }
         }
       }

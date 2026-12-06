@@ -10,13 +10,15 @@ import Foundation
 /// найти») and to a «Транзакция» trigger that iOS calls «Wallet»:
 /// - iOS 27 folded automations into shortcuts. The Wallet trigger is the
 ///   shortcut's first action and travels with a shared shortcut, off until
-///   the person turns «Автоматизация» on. So the ready shortcut takes three
-///   taps.
+///   the person turns «Автоматизация» on.
 /// - iOS 18–26 has the «Автоматизация» tab. The trigger is «Wallet»
 ///   («Cartera» in Spanish), near the end of the list, and the automation
 ///   runs a shortcut. A shortcut shared from iOS 27 shows «Unknown Variable»
-///   here, so this system needs its own link; until there is one, the
-///   shortcut is built by hand.
+///   here, so this system has its own link.
+/// - A shared shortcut asks «Allow … to run actions from “Akifi”?» on its
+///   first run (both systems). Left to the first payment, that question
+///   would stall it, so the steps run it once by hand: allow, then cancel
+///   the amount question.
 enum ApplePaySetupGuide: Equatable, Sendable {
     /// iOS 18–26: a shortcut, then an automation on the «Автоматизация» tab.
     case automationTab
@@ -67,10 +69,11 @@ enum ApplePaySetupGuide: Equatable, Sendable {
     /// при запуске» off. Shared from an iPhone on iOS 27.
     static let readyShortcut27 = URL(string: "https://www.icloud.com/shortcuts/df995e6b2b144453811e1f53bd8f7527")
 
-    /// The same shortcut built on iOS 26 (the input set to «Транзакция»), for
-    /// the automation to run. nil until it is shared from an iPhone on iOS 26:
-    /// the iOS 27 one shows «Unknown Variable» there.
-    static let readyShortcut26: URL? = nil
+    /// «Akifi ApplePay» (no space — its name as shared): «Записать оплату»
+    /// fed from the shortcut's input, «Показать при запуске» off, for the
+    /// automation to run. Shared from an iPhone on iOS 26.6.1; the iOS 27 one
+    /// shows «Unknown Variable» there.
+    static let readyShortcut26 = URL(string: "https://www.icloud.com/shortcuts/769615abe5a94218a59512c05c9b0280")
 
     /// The ready shortcut for this system, if there is one.
     var readyShortcutURL: URL? {
@@ -91,6 +94,7 @@ enum ApplePaySetupGuide: Equatable, Sendable {
                 return Self.numbered([
                     ("payments.setup27.group.ready", [
                         Step("payments.setup27.ready1", image: "applepay-27-add", action: .addReadyShortcut(ready)),
+                        Step("payments.setup27.allow"),
                         Step("payments.setup27.ready2", image: "applepay-27-open"),
                         Step("payments.setup27.ready3", image: "applepay-27-on"),
                     ]),
@@ -112,7 +116,8 @@ enum ApplePaySetupGuide: Equatable, Sendable {
             let shortcut: (String, [Step])
             if let ready {
                 shortcut = ("payments.setup26.group.add", [
-                    Step("payments.setup26.add", action: .addReadyShortcut(ready)),
+                    Step("payments.setup26.add", image: "applepay-26-add", action: .addReadyShortcut(ready)),
+                    Step("payments.setup26.allow"),
                 ])
             } else {
                 shortcut = ("payments.setup26.group.build", [

@@ -305,14 +305,29 @@ final class ApplePaySetupGuideTests: XCTestCase {
         let guide = ApplePaySetupGuide.triggerInShortcut
         let url = try XCTUnwrap(guide.readyShortcutURL)
         XCTAssertEqual(url.host, "www.icloud.com")
-        XCTAssertEqual(guide.stepCount, 3, "add, open, turn «Автоматизация» on")
+        XCTAssertEqual(guide.stepCount, 4, "add, allow, open, turn «Автоматизация» on")
         XCTAssertEqual(guide.groups, guide.groups(ready: url))
         XCTAssertEqual(guide.manualGroups, guide.groups(ready: nil))
-        // A shortcut shared from iOS 27 reads «Unknown Variable» on iOS 26.
-        XCTAssertNotEqual(ApplePaySetupGuide.readyShortcut26, ApplePaySetupGuide.readyShortcut27)
-        if ApplePaySetupGuide.readyShortcut26 == nil {
-            XCTAssertEqual(ApplePaySetupGuide.automationTab.groups, ApplePaySetupGuide.automationTab.groups(ready: nil))
-            XCTAssertTrue(ApplePaySetupGuide.automationTab.manualGroups.isEmpty, "the main steps already are the hand-built ones")
+    }
+
+    /// A shortcut shared from iOS 27 reads «Unknown Variable» on iOS 26: that
+    /// system has its own link, then the automation that runs it.
+    func testIOS26HasItsOwnReadyShortcut() throws {
+        let guide = ApplePaySetupGuide.automationTab
+        let url = try XCTUnwrap(guide.readyShortcutURL)
+        XCTAssertNotEqual(url, ApplePaySetupGuide.readyShortcut27)
+        XCTAssertEqual(url.host, "www.icloud.com")
+        XCTAssertEqual(guide.stepCount, 7, "add, allow, then five for the automation")
+        XCTAssertEqual(guide.manualGroups, guide.groups(ready: nil))
+    }
+
+    /// The first run asks to allow Akifi's actions; the steps do it by hand,
+    /// right after adding, so the first payment doesn't wait on it.
+    func testTheReadyShortcutIsAllowedRightAfterItIsAdded() {
+        for guide in guides {
+            let steps = guide.groups(ready: link).flatMap(\.steps)
+            XCTAssertEqual(steps.dropFirst().first?.key.hasSuffix(".allow"), true, "\(guide)")
+            XCTAssertFalse(guide.groups(ready: nil).flatMap(\.steps).contains { $0.key.hasSuffix(".allow") })
         }
     }
 
