@@ -781,6 +781,58 @@ final class DataStoreSyncTests: XCTestCase {
         XCTAssertNil(store.issue)
     }
 
+    // A return to the app reloads what the server wrote meanwhile — a
+    // subscription charge announced by a push (2026-12-06).
+
+    func test_returnToApp_reloadsOnlyWhenTheServerMayHaveWritten() async throws {
+        let script = RemoteScript(results: [Fixture.result(accounts: [Fixture.account("acc-1")], transactions: [])])
+        let store = Fixture.onlineStore(persistence: persistence, script: script)
+
+        await store.reloadIfStale(newestNotificationAt: nil)
+        var calls = await script.fetchAllCalls
+        XCTAssertEqual(calls, 0, "before the first load lands, the return leaves it to that load")
+
+        await store.loadAll()
+        let loaded = try XCTUnwrap(store.lastCompleteLoadAt)
+
+        await store.reloadIfStale(newestNotificationAt: nil, now: loaded.addingTimeInterval(30))
+        calls = await script.fetchAllCalls
+        XCTAssertEqual(calls, 1, "fresh data, nothing new announced: no reload")
+
+        await store.reloadIfStale(newestNotificationAt: loaded.addingTimeInterval(1), now: loaded.addingTimeInterval(30))
+        calls = await script.fetchAllCalls
+        XCTAssertEqual(calls, 2, "a push newer than the data: reload at once")
+
+        let reloaded = try XCTUnwrap(store.lastCompleteLoadAt)
+        await store.reloadIfStale(newestNotificationAt: nil, now: reloaded.addingTimeInterval(ForegroundRefresh.staleAfter))
+        calls = await script.fetchAllCalls
+        XCTAssertEqual(calls, 3, "two minutes away: reload")
+    }
+
+    func test_returnToApp_joinsARunningLoadInsteadOfAddingARound() async throws {
+        let gate = Gate()
+        let script = RemoteScript(
+            results: [Fixture.result(accounts: [Fixture.account("acc-1")], transactions: [])],
+            gates: [1: gate]
+        )
+        let store = Fixture.onlineStore(persistence: persistence, script: script)
+        await store.loadAll()
+        let loaded = try XCTUnwrap(store.lastCompleteLoadAt)
+
+        // A push started a load; the return to the app lands during it.
+        let pushLoad = Task { await store.loadAll() }
+        try await waitUntil { await script.fetchAllCalls == 2 }
+        // Newer than any load here: run on its own, it would always reload.
+        let back = Task { await store.reloadIfStale(newestNotificationAt: loaded.addingTimeInterval(3600), now: loaded.addingTimeInterval(600)) }
+        for _ in 0..<5 { await Task.yield() }
+        await gate.open()
+        await pushLoad.value
+        await back.value
+
+        let calls = await script.fetchAllCalls
+        XCTAssertEqual(calls, 2, "the running load is fresh enough — no second round")
+    }
+
     // buildAssistantContext must not count transfer legs.
 
     func test_assistantContext_excludesTransferLegs() {

@@ -301,6 +301,22 @@ final class DataStore {
         await task.value
     }
 
+    /// Reloads on a return to the app when the server may have written
+    /// since the last load (`ForegroundRefresh`). A load already running
+    /// started just now: joining it is enough, no second round.
+    func reloadIfStale(newestNotificationAt: Date?, now: Date = Date()) async {
+        if let running = loadTask {
+            await running.value
+            return
+        }
+        guard ForegroundRefresh.shouldReload(
+            lastLoadAt: lastCompleteLoadAt,
+            newestNotificationAt: newestNotificationAt,
+            now: now
+        ) else { return }
+        await loadAll()
+    }
+
     /// Decodes the on-disk cache once (off the main thread) and shows it.
     /// Never overwrites data already in memory. Returns whether anything
     /// is displayable afterwards — `AppViewModel` lifts the splash on it.

@@ -439,6 +439,7 @@
 		B1FABFA35CEDE40AB5D5DF7C /* AssetRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 010E6B39DAFCD6706D5AC7AA /* AssetRepository.swift */; };
 		B2FFBCF327ADA2A19BFE10D2 /* CashflowChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29891E6399B2BA4131567067 /* CashflowChartView.swift */; };
 		B38B9A56DE9E8DFF17D4AD9E /* AccountWidgetIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BEDD2EA921FF387A28EB18B /* AccountWidgetIntent.swift */; };
+		B4E044B596556DE29428908B /* ForegroundRefreshTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6620E018FA93D69D65FA21EB /* ForegroundRefreshTests.swift */; };
 		B5AB9D5CF2F7AD9B710E69B5 /* InFlightGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 307AFB6E6616C376127675D7 /* InFlightGuard.swift */; };
 		B5F18046B35293E54F57AF4C /* SupabasePagingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A2DF548FF1C2ED36B6861CA /* SupabasePagingTests.swift */; };
 		B6582C7809554B67622C9A59 /* QuickEntryParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2038CBE0CEBFD1F17953E66B /* QuickEntryParserTests.swift */; };
@@ -466,6 +467,7 @@
 		BD8AB698596BA04C28B9527E /* CalculatorState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C7A9D14959BF7037F672A30 /* CalculatorState.swift */; };
 		BE8CE895B41654C58B5E97F0 /* SavingsGoalCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59E5F93F8BC1E265B6438CCB /* SavingsGoalCardView.swift */; };
 		BF3B9720ACCAB9BE5391DA4A /* SpeechQuickEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A76B8D519B3FBDFE42AA25 /* SpeechQuickEntry.swift */; };
+		BF6C7F81EC24E85FC9611035 /* ForegroundRefresh.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08DC650CEFF6B0D16F7D9B6A /* ForegroundRefresh.swift */; };
 		BFBD6B431E8AD52AED378825 /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AB8C3672E516D5C6F79AF1DF /* AppShortcuts.xcstrings */; };
 		BFC8C1917E36C3E63B994416 /* TabBarMinimizeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEBAC8F68B8B793B7122BFAE /* TabBarMinimizeTests.swift */; };
 		C00001869001CAAFF57ED39E /* AiRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC0F925C8D01829EEFAB0374 /* AiRepository.swift */; };
@@ -669,6 +671,7 @@
 		074FD729D5B6540F6E107913 /* HapticManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticManager.swift; sourceTree = "<group>"; };
 		078DB91A5775EA921538DB48 /* TransactionsMiniDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionsMiniDashboardView.swift; sourceTree = "<group>"; };
 		087CC767E464F7BAC39111BE /* PriceScanInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PriceScanInbox.swift; sourceTree = "<group>"; };
+		08DC650CEFF6B0D16F7D9B6A /* ForegroundRefresh.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForegroundRefresh.swift; sourceTree = "<group>"; };
 		09F8FC1BC19D850F522374AB /* HiddenBalances.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HiddenBalances.swift; sourceTree = "<group>"; };
 		0A0F906E34FC03563FD301D4 /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchView.swift; sourceTree = "<group>"; };
 		0AEF2354B872AD507CEBF9CE /* InvestmentHoldingsListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvestmentHoldingsListView.swift; sourceTree = "<group>"; };
@@ -888,6 +891,7 @@
 		6446F759C5B15E88CB44F621 /* SettlementCalculatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettlementCalculatorTests.swift; sourceTree = "<group>"; };
 		647B598F1EF3475B51CAFB41 /* SkillTreeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkillTreeView.swift; sourceTree = "<group>"; };
 		65434B73BB450853FC3F444E /* CurrencyText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrencyText.swift; sourceTree = "<group>"; };
+		6620E018FA93D69D65FA21EB /* ForegroundRefreshTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForegroundRefreshTests.swift; sourceTree = "<group>"; };
 		6633B27B4F20DFC65872DEDD /* TransactionDayGrouping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionDayGrouping.swift; sourceTree = "<group>"; };
 		66DD31195D714F4FCC81FCD0 /* SharedSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedSnapshot.swift; sourceTree = "<group>"; };
 		6764D3E159F3AADF6B91B4EF /* DaySummaryProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DaySummaryProvider.swift; sourceTree = "<group>"; };
@@ -1863,6 +1867,7 @@
 				72780002F720B7F64957B56D /* FIREImpactCalculatorTests.swift */,
 				0B100671DEFA1BB219EE226E /* FIREProjectorTests.swift */,
 				6A1C6BDF8B584CAA893BCEC0 /* FirstRunTests.swift */,
+				6620E018FA93D69D65FA21EB /* ForegroundRefreshTests.swift */,
 				43D9B2D3489763BDB683717F /* GlassSweepHomeAnalyticsBudgetsTests.swift */,
 				9D81416DF845627EFBC97F9F /* GlassSweepTransactionsAssistantAuthTests.swift */,
 				9FA39FF56024993CEAB05A74 /* HomeCardsAndMotionTests.swift */,
@@ -2172,6 +2177,7 @@
 				523ADEA12B8BA6D31B0B17D4 /* FIREImpactCalculator.swift */,
 				78B30AE9CAFBF75E6E4F7A58 /* FIREProjector.swift */,
 				6D769AA6AC0764ADEC698AFD /* FirstRun.swift */,
+				08DC650CEFF6B0D16F7D9B6A /* ForegroundRefresh.swift */,
 				F1A78672B20481F877204C51 /* FormDiscardGuard.swift */,
 				074FD729D5B6540F6E107913 /* HapticManager.swift */,
 				09F8FC1BC19D850F522374AB /* HiddenBalances.swift */,
@@ -2529,6 +2535,7 @@
 				71CA2F5DD3B83EAF8D03DE55 /* FIREProjectorTests.swift in Sources */,
 				D8A5DB36EC95A58D446B22A5 /* FeatureStreamFixesTests.swift in Sources */,
 				59E5422D9734B6E058C4C66A /* FirstRunTests.swift in Sources */,
+				B4E044B596556DE29428908B /* ForegroundRefreshTests.swift in Sources */,
 				CC1690A1FBEF60D120A866A5 /* GlassSweepHomeAnalyticsBudgetsTests.swift in Sources */,
 				06306A351EAA24C82DAD4EA6 /* GlassSweepTransactionsAssistantAuthTests.swift in Sources */,
 				240E74E4BAED42673F394192 /* HomeCardsAndMotionTests.swift in Sources */,
@@ -2838,6 +2845,7 @@
 				DE1DB9A61239B62C36EEF0A8 /* FinancialNote.swift in Sources */,
 				990C2390F47AF2B757CFF5DC /* FinancialNoteRepository.swift in Sources */,
 				5DBAE0F1509DC3D3FB4804D6 /* FirstRun.swift in Sources */,
+				BF6C7F81EC24E85FC9611035 /* ForegroundRefresh.swift in Sources */,
 				3BC4D74D7CB56B6A8D9B16D2 /* ForgotPasswordView.swift in Sources */,
 				FCB579BC6A2D654BDDB0D623 /* FormDiscardGuard.swift in Sources */,
 				DC3D14AC4D1EA816EF074C61 /* Glass.swift in Sources */,
@@ -3204,7 +3212,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 1.6.4;
+				MARKETING_VERSION = 1.6.5;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -3272,7 +3280,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 1.6.4;
+				MARKETING_VERSION = 1.6.5;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

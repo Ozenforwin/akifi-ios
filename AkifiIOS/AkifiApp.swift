@@ -43,6 +43,11 @@ struct AkifiApp: App {
                     await appViewModel.authManager.refreshSessionIfNeeded()
                     guard appViewModel.authManager.isAuthenticated else { return }
                     await appViewModel.dataStore.syncPendingOperations()
+                    // What the server wrote while we were away (a charge, a
+                    // partner's spend) — not only on a pull or cold start.
+                    await appViewModel.dataStore.reloadIfStale(
+                        newestNotificationAt: await ForegroundRefresh.newestDeliveredNotification()
+                    )
                 }
             case .background:
                 // Debounced widget snapshot and background cache writes must
@@ -57,6 +62,14 @@ struct AkifiApp: App {
     private var appContent: some View {
         ContentView()
             .environment(appViewModel)
+            // A push with the app open, or a tapped one: the server has
+            // just written what it announces.
+            .onChange(of: PushArrivals.shared.count) { _, _ in
+                Task {
+                    guard appViewModel.authManager.isAuthenticated else { return }
+                    await appViewModel.dataStore.loadAll()
+                }
+            }
             // A new language rebuilds every screen: strings are read when a
             // view is built, and nothing else tells them to be read again.
             .id(AppLanguageState.shared.code)
