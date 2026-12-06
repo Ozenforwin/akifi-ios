@@ -347,7 +347,7 @@ final class LocalizationSweepTests: XCTestCase {
     }
 
     /// «Операции», never «транзакции», in Russian UI text. The Apple Pay
-    /// set-up steps quote the Shortcuts app's own «Транзакция» trigger.
+    /// set-up steps quote the Shortcuts app's own «Транзакция» type.
     func test_ru_noTransactionWordOutsideTheShortcutsSteps() throws {
         let path = try XCTUnwrap(Bundle.main.path(forResource: "Localizable", ofType: "strings", inDirectory: nil, forLocalization: "ru"))
         let strings = try XCTUnwrap(NSDictionary(contentsOfFile: path) as? [String: String])
@@ -358,7 +358,7 @@ final class LocalizationSweepTests: XCTestCase {
                 plurals[key] = "\(value)"
             }
         }
-        let allowed: Set<String> = ["payments.setup.step1", "payments.setup27.step4", "payments.setup27.step5"]
+        let allowed: Set<String> = ["payments.setup26.build4", "payments.setup27.step4", "payments.setup27.step5"]
         let offenders = (strings.merging(plurals) { a, _ in a })
             .filter { !allowed.contains($0.key) && $0.value.range(of: "транзакц", options: .caseInsensitive) != nil }
             .map(\.key)
