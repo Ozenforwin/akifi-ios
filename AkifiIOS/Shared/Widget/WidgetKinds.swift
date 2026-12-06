@@ -18,6 +18,10 @@ enum AkifiWidgetKind {
     /// «Сегодня» — Аки, the day's limit and quick entry (1.6.1).
     static let today = "ru.akifi.widget.today"
 
+    /// «Новый год» — the countdown with Аки in a Santa hat (2026-12).
+    /// Reads only the date: no reload on data changes.
+    static let newYear = "ru.akifi.widget.newYear"
+
     /// The widgets Аки lives on: his mood reads the limit, the streak, the
     /// day and the hidden balances together, so they reload together.
     static let aki: Set<String> = [balance, dailyLimit, streak, daySummary, today]

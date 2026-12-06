@@ -157,6 +157,8 @@ final class AkiWidgetTests: XCTestCase {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let model = try String(contentsOf: root.appendingPathComponent("AkifiIOS/Shared/Widget/AkiWidgetModel.swift"), encoding: .utf8)
             + String(contentsOf: root.appendingPathComponent("AkifiIOS/Shared/Widget/AkiWidgetViews.swift"), encoding: .utf8)
+            + String(contentsOf: root.appendingPathComponent("AkifiIOS/Shared/Widget/AkiNewYear.swift"), encoding: .utf8)
+            + String(contentsOf: root.appendingPathComponent("AkifiIOS/Shared/Widget/AkiNewYearViews.swift"), encoding: .utf8)
         let regex = try NSRegularExpression(pattern: #"\"(aki\.[A-Za-z.]+)(?: \\\()?"#)
         let keys = Set(regex.matches(in: model, range: NSRange(model.startIndex..., in: model)).compactMap {
             Range($0.range(at: 1), in: model).map { String(model[$0]) }

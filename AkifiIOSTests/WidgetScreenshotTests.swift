@@ -304,4 +304,41 @@ final class WidgetScreenshotTests: XCTestCase {
         try renderQuickAdd("quickadd-small-xxxl-light", Self.repeats, family: .systemSmall, look: .light, dynamicType: .accessibility3)
         try renderQuickAdd("quickadd-medium-xxxl-dark", Self.repeats, family: .systemMedium, look: .dark, dynamicType: .accessibility3)
     }
+
+    // MARK: - «Новый год»
+
+    private func renderNewYear(_ name: String, on date: Date, family: WidgetFamily, look: Look,
+                               dynamicType: DynamicTypeSize = .large) throws {
+        let card = AkiNewYear.card(on: date)
+        try render(name, family: family, look: look, dynamicType: dynamicType) { mode in
+            switch family {
+            case .systemSmall: AkiNewYearSmallView(card: card, renderingMode: mode)
+            case .systemMedium: AkiNewYearMediumView(card: card, renderingMode: mode)
+            default: AkiNewYearAccessoryView(card: card, family: family)
+            }
+        } background: { _ in
+            AkiWinterBackground(driftWidth: family == .systemMedium ? AkiNewYearMediumView.driftWidth : 1)
+        }
+    }
+
+    func test_newYearWidget() throws {
+        let cal = Calendar.current
+        let days: [(String, Date)] = [
+            ("26days", cal.date(from: DateComponents(year: 2026, month: 12, day: 6, hour: 12))!),
+            ("eve", cal.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 12))!),
+            ("holidays", cal.date(from: DateComponents(year: 2027, month: 1, day: 2, hour: 12))!),
+        ]
+        for (tag, date) in days {
+            try renderNewYear("newyear-small-\(tag)", on: date, family: .systemSmall, look: .light)
+            try renderNewYear("newyear-medium-\(tag)", on: date, family: .systemMedium, look: .light)
+            try renderNewYear("newyear-lock-rect-\(tag)", on: date, family: .accessoryRectangular, look: .dark)
+            try renderNewYear("newyear-lock-circular-\(tag)", on: date, family: .accessoryCircular, look: .dark)
+            try renderNewYear("newyear-lock-inline-\(tag)", on: date, family: .accessoryInline, look: .dark)
+        }
+        let far = days[0].1
+        try renderNewYear("newyear-small-tinted", on: far, family: .systemSmall, look: .tinted)
+        try renderNewYear("newyear-medium-tinted", on: far, family: .systemMedium, look: .tinted)
+        try renderNewYear("newyear-small-xxxl", on: far, family: .systemSmall, look: .light, dynamicType: .accessibility3)
+        try renderNewYear("newyear-medium-xxxl", on: far, family: .systemMedium, look: .light, dynamicType: .accessibility3)
+    }
 }

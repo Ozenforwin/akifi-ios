@@ -61,6 +61,9 @@ struct AkifiApp: App {
             // view is built, and nothing else tells them to be read again.
             .id(AppLanguageState.shared.code)
             .environment(\.locale, AppLanguage.locale)
+            // Аки on the empty states wears the Santa hat in the season,
+            // like on the widgets.
+            .akiSeason(Date())
             .preferredColorScheme(appViewModel.themeManager.selectedScheme)
             .onAppear { installTapToDismissKeyboard() }
     }

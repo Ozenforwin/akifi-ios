@@ -112,6 +112,13 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ru.akifi.app
+        # The New Year icon is the primary one for the holidays (1.6.3,
+        # «делаем основным на праздники»); the standard one stays a choice in
+        # Settings → «Значок приложения» (AppIconChoice). In January swap the
+        # two lines back: APPICON_NAME AppIcon, ALTERNATE AppIcon-NewYear
+        # (and NewYearTests.test_iconChoice_everyIconIsInTheBundle).
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon-NewYear
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIcon
         CODE_SIGN_ENTITLEMENTS: AkifiIOS/AkifiIOS.entitlements
         DEVELOPMENT_TEAM: 8GPVB9MQ58
         CODE_SIGN_STYLE: Automatic

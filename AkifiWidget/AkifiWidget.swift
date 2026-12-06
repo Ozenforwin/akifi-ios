@@ -19,6 +19,7 @@ struct AkifiWidgetBundle: WidgetBundle {
         StreakWidget()
         DaySummaryWidget()
         TodayWidget()
+        NewYearWidget()
         QuickEntryControl()
         PriceScanControl()
     }
