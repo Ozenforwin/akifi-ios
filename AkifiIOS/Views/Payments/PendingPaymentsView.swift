@@ -462,7 +462,6 @@ struct PendingPaymentsHeaderCard: View {
 /// the Apple Pay automation — its status, six steps, a check — and the
 /// ways to open a new entry with one press.
 struct ApplePaySetupView: View {
-    @Environment(\.openURL) private var openURL
     @AppStorage("tutorial_applePay_seen") private var seen = false
     /// Set by `RecordPaymentIntent` — the only sign the automation works
     /// (apps can't ask Shortcuts which automations exist).
@@ -481,30 +480,20 @@ struct ApplePaySetupView: View {
                     .listRowBackground(Color.clear)
             }
 
-            Section {
-                Button {
-                    if let url = URL(string: "shortcuts://") { openURL(url) }
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "square.stack.3d.up.fill")
-                            .accessibilityHidden(true)
-                        Text(String(localized: "payments.setup.openShortcuts"))
-                    }
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.akifiPrimary)
-                .controlSize(.large)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-            }
-
-            if guide.offersReadyShortcut(), let url = ApplePaySetupGuide.readyShortcutURL {
-                readyShortcut(url)
-            }
-
             ForEach(guide.groups, id: \.titleKey) { group in
-                steps(String(localized: String.LocalizationValue(group.titleKey)), keys: group.stepKeys, from: group.first)
+                ApplePaySetupSteps(group: group)
+            }
+
+            if !guide.manualGroups.isEmpty {
+                Section {
+                    NavigationLink {
+                        ApplePayManualSetupView(guide: guide)
+                    } label: {
+                        Label(String(localized: "payments.setup.manual.link"), systemImage: "hand.point.up.left")
+                    }
+                } footer: {
+                    Text(String(localized: "payments.setup.manual.footer"))
+                }
             }
 
             Section {
@@ -582,7 +571,7 @@ struct ApplePaySetupView: View {
         let foot = working
             ? String(format: String(localized: "payments.setup.status.last"),
                      AppDateFormatters.dayMonth.string(from: Date(timeIntervalSince1970: lastPayment)))
-            : String(localized: "payments.setup.status.steps")
+            : String(localized: "payments.setup.status.stepCount \(guide.stepCount)")
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 Image(systemName: "bolt.fill")
@@ -618,56 +607,97 @@ struct ApplePaySetupView: View {
         .accountColorCard(AccountCardLook(colorHex: working ? "#16A36B" : "#6D4BD8", tint: 100, texture: nil))
         .accessibilityElement(children: .combine)
     }
+}
 
-    /// iOS 27: the shortcut with its trigger, added in one tap; the steps
-    /// below stay for doing it by hand.
-    private func readyShortcut(_ url: URL) -> some View {
-        Section {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 12) {
-                    SettingsIconTile(systemName: "square.and.arrow.down.fill", color: .indigo)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(String(localized: "payments.setup.ready.title"))
-                            .font(.headline)
-                        Text(String(localized: "payments.setup.ready.body"))
+/// One group of the Apple Pay setup: numbered steps, each with its button
+/// (add the ready shortcut, open «Команды») and the real screen with the
+/// thing to tap ringed — in the app's language, like the text.
+struct ApplePaySetupSteps: View {
+    let group: ApplePaySetupGuide.Group
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Section(String(localized: String.LocalizationValue(group.titleKey))) {
+            ForEach(Array(group.steps.enumerated()), id: \.offset) { index, step in
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .top, spacing: 12) {
+                        Text(verbatim: "\(group.first + index)")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 28, height: 28)
+                            .background(Color.accent, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .accessibilityHidden(true)
+                        Text(markdown: String(localized: String.LocalizationValue(step.key)))
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
+                            .noMidWordHyphens()
+                    }
+                    if let action = step.action {
+                        actionButton(action)
+                    }
+                    if let image = step.image {
+                        // A picture of «Команды», not a control: smaller,
+                        // on a grey mat, so nobody taps its buttons here.
+                        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        Image(ApplePaySetupGuide.imageName(image, language: AppLanguage.code))
+                            .resizable()
+                            .scaledToFit()
+                            .clipShape(shape)
+                            .overlay(shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
+                            .frame(maxWidth: 280)
+                            .padding(10)
+                            .frame(maxWidth: .infinity)
+                            .background(Color(.systemGray5), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .accessibilityHidden(true)
                     }
                 }
-                Button {
-                    openURL(url)
-                } label: {
-                    Text(String(localized: "payments.setup.ready.add"))
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.akifiPrimary)
+                .padding(.vertical, 4)
             }
-            .padding(.vertical, 4)
-        } footer: {
-            Text(String(localized: "payments.setup.ready.manual"))
         }
     }
 
-    private func steps(_ title: String, keys: [String], from first: Int) -> some View {
-        Section(title) {
-            ForEach(Array(keys.enumerated()), id: \.offset) { index, key in
-                HStack(alignment: .top, spacing: 12) {
-                    Text(verbatim: "\(first + index)")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 28, height: 28)
-                        .background(Color.accent, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .accessibilityHidden(true)
-                    Text(markdown: String(localized: String.LocalizationValue(key)))
-                        .font(.subheadline)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .noMidWordHyphens()
-                }
-                .padding(.vertical, 2)
+    private func actionButton(_ action: ApplePaySetupGuide.Action) -> some View {
+        let title: String
+        let icon: String
+        let url: URL?
+        switch action {
+        case .addReadyShortcut(let link):
+            title = String(localized: "payments.setup.ready.add")
+            icon = "square.and.arrow.down.fill"
+            url = link
+        case .openShortcuts:
+            title = String(localized: "payments.setup.openShortcuts")
+            icon = "square.stack.3d.up.fill"
+            url = URL(string: "shortcuts://")
+        }
+        return Button {
+            if let url { openURL(url) }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .accessibilityHidden(true)
+                Text(title)
+            }
+            .font(.headline)
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.akifiPrimary)
+        .controlSize(.large)
+    }
+}
+
+/// The shortcut built by hand, for when the ready one's link doesn't open.
+struct ApplePayManualSetupView: View {
+    let guide: ApplePaySetupGuide
+
+    var body: some View {
+        List {
+            ForEach(guide.manualGroups, id: \.titleKey) { group in
+                ApplePaySetupSteps(group: group)
             }
         }
+        .navigationTitle(String(localized: "payments.setup.manual.title"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

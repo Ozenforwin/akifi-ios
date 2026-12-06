@@ -240,8 +240,12 @@ final class PendingPaymentsTests: XCTestCase {
 }
 
 /// The Apple Pay setup steps follow the system: iOS 27 has no
-/// «Автоматизация» tab — the trigger lives in the shortcut.
+/// «Автоматизация» tab — the trigger lives in the shortcut, and a shared
+/// shortcut carries it, so the ready one is three taps.
 final class ApplePaySetupGuideTests: XCTestCase {
+    private let link = URL(string: "https://www.icloud.com/shortcuts/0123456789abcdef")!
+    private let guides: [ApplePaySetupGuide] = [.automationTab, .triggerInShortcut]
+
     func testTheStepsFollowTheSystemVersion() {
         XCTAssertEqual(ApplePaySetupGuide.forSystem(majorVersion: 18), .automationTab)
         XCTAssertEqual(ApplePaySetupGuide.forSystem(majorVersion: 26), .automationTab)
@@ -249,28 +253,98 @@ final class ApplePaySetupGuideTests: XCTestCase {
         XCTAssertEqual(ApplePaySetupGuide.forSystem(majorVersion: 28), .triggerInShortcut)
     }
 
-    func testBothGuidesNumberSixStepsInOrder() {
-        for guide in [ApplePaySetupGuide.automationTab, .triggerInShortcut] {
-            XCTAssertEqual(guide.stepCount, 6, "the status card says «6 шагов»")
-            var next = 1
-            for group in guide.groups {
-                XCTAssertEqual(group.first, next)
-                next += group.stepKeys.count
-            }
-            let keys = guide.groups.flatMap(\.stepKeys) + guide.groups.map(\.titleKey)
-            XCTAssertEqual(Set(keys).count, keys.count)
-            for key in keys {
-                XCTAssertNotEqual(Bundle.main.localizedString(forKey: key, value: "∅", table: nil), "∅", key)
+    func testEveryWayNumbersItsStepsInOrderAndSaysThemInEveryLanguage() throws {
+        var tables: [String: [String: String]] = [:]
+        for language in ["ru", "en", "es"] {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: "Localizable", ofType: "strings", inDirectory: nil, forLocalization: language))
+            tables[language] = try XCTUnwrap(NSDictionary(contentsOfFile: path) as? [String: String])
+        }
+        for guide in guides {
+            for ready in [link, nil] as [URL?] {
+                let groups = guide.groups(ready: ready)
+                var next = 1
+                for group in groups {
+                    XCTAssertEqual(group.first, next)
+                    XCTAssertFalse(group.steps.isEmpty)
+                    next += group.steps.count
+                }
+                let keys = groups.flatMap { $0.steps.map(\.key) } + groups.map(\.titleKey)
+                XCTAssertEqual(Set(keys).count, keys.count, "\(guide)")
+                for (language, table) in tables {
+                    for key in keys {
+                        XCTAssertFalse((table[key] ?? "").isEmpty, "\(key) in \(language)")
+                    }
+                }
             }
         }
-        XCTAssertNotEqual(ApplePaySetupGuide.automationTab.groups.flatMap(\.stepKeys),
-                          ApplePaySetupGuide.triggerInShortcut.groups.flatMap(\.stepKeys))
     }
 
-    func testTheReadyShortcutIsOfferedOnlyWhereTheTriggerTravelsWithIt() {
-        let link = URL(string: "https://www.icloud.com/shortcuts/0123456789abcdef")
-        XCTAssertTrue(ApplePaySetupGuide.triggerInShortcut.offersReadyShortcut(url: link))
-        XCTAssertFalse(ApplePaySetupGuide.automationTab.offersReadyShortcut(url: link), "before iOS 27 a shared shortcut has no trigger")
-        XCTAssertFalse(ApplePaySetupGuide.triggerInShortcut.offersReadyShortcut(url: nil), "no link yet — no button")
+    /// The ready shortcut's link is the first step's button and nowhere else;
+    /// by hand, the first step opens «Команды».
+    func testTheReadyShortcutIsTheFirstStep() {
+        func adds(_ step: ApplePaySetupGuide.Step) -> Bool {
+            if case .addReadyShortcut = step.action { return true }
+            return false
+        }
+        for guide in guides {
+            let ready = guide.groups(ready: link).flatMap(\.steps)
+            XCTAssertEqual(ready.first?.action, .addReadyShortcut(link))
+            XCTAssertEqual(ready.filter(adds).count, 1)
+            let manual = guide.groups(ready: nil).flatMap(\.steps)
+            XCTAssertEqual(manual.first?.action, .openShortcuts)
+            XCTAssertFalse(manual.contains(where: adds))
+        }
+        // The automation that runs the shortcut is the same either way.
+        let withLink = ApplePaySetupGuide.automationTab.groups(ready: link).last
+        let byHand = ApplePaySetupGuide.automationTab.groups(ready: nil).last
+        XCTAssertEqual(withLink?.titleKey, byHand?.titleKey)
+        XCTAssertEqual(withLink?.steps, byHand?.steps)
+    }
+
+    func testIOS27HasItsReadyShortcutAndTheHandBuiltWayBehindIt() throws {
+        let guide = ApplePaySetupGuide.triggerInShortcut
+        let url = try XCTUnwrap(guide.readyShortcutURL)
+        XCTAssertEqual(url.host, "www.icloud.com")
+        XCTAssertEqual(guide.stepCount, 4, "add, allow, open, turn «Автоматизация» on")
+        XCTAssertEqual(guide.groups, guide.groups(ready: url))
+        XCTAssertEqual(guide.manualGroups, guide.groups(ready: nil))
+    }
+
+    /// A shortcut shared from iOS 27 reads «Unknown Variable» on iOS 26: that
+    /// system has its own link, then the automation that runs it.
+    func testIOS26HasItsOwnReadyShortcut() throws {
+        let guide = ApplePaySetupGuide.automationTab
+        let url = try XCTUnwrap(guide.readyShortcutURL)
+        XCTAssertNotEqual(url, ApplePaySetupGuide.readyShortcut27)
+        XCTAssertEqual(url.host, "www.icloud.com")
+        XCTAssertEqual(guide.stepCount, 7, "add, allow, then five for the automation")
+        XCTAssertEqual(guide.manualGroups, guide.groups(ready: nil))
+    }
+
+    /// The first run asks to allow Akifi's actions; the steps do it by hand,
+    /// right after adding, so the first payment doesn't wait on it.
+    func testTheReadyShortcutIsAllowedRightAfterItIsAdded() {
+        for guide in guides {
+            let steps = guide.groups(ready: link).flatMap(\.steps)
+            XCTAssertEqual(steps.dropFirst().first?.key.hasSuffix(".allow"), true, "\(guide)")
+            XCTAssertFalse(guide.groups(ready: nil).flatMap(\.steps).contains { $0.key.hasSuffix(".allow") })
+        }
+    }
+
+    func testEveryPictureShipsInEveryLanguage() {
+        var names: Set<String> = []
+        for guide in guides {
+            for ready in [link, nil] as [URL?] {
+                names.formUnion(guide.groups(ready: ready).flatMap(\.steps).compactMap(\.image))
+            }
+        }
+        XCTAssertFalse(names.isEmpty)
+        for name in names {
+            for language in ApplePaySetupGuide.imageLanguages {
+                let asset = ApplePaySetupGuide.imageName(name, language: language)
+                XCTAssertNotNil(UIImage(named: asset), asset)
+            }
+        }
+        XCTAssertEqual(ApplePaySetupGuide.imageName("applepay-26-tab", language: "de"), "applepay-26-tab-en")
     }
 }

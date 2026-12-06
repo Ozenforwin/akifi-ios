@@ -6329,48 +6329,48 @@
         }
       }
     },
-    "payments.setup.link" : {
+    "payments.setup.card.subtitle" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "How to Set Up"
+            "value" : "Payments land in New Payments"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cómo configurarlo"
+            "value" : "Los pagos llegan a Pagos nuevos"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Как настроить"
+            "value" : "Оплаты попадают в «Новые оплаты»"
           }
         }
       }
     },
-    "payments.setup.openShortcuts" : {
+    "payments.setup.card.title" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Shortcuts"
+            "value" : "Expense after Apple Pay"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir Atajos"
+            "value" : "Gasto tras Apple Pay"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Открыть «Команды»"
+            "value" : "Расход после Apple Pay"
           }
         }
       }
@@ -6398,6 +6398,305 @@
         }
       }
     },
+    "payments.setup.check.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pay with Apple Pay — the payment shows up in New Payments. File it as is or change the account and category there."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paga con Apple Pay: el pago aparecerá en Pagos nuevos. Ahí lo registras tal cual o cambias la cuenta y la categoría."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заплатите Apple Pay — оплата появится в «Новых оплатах». Там запишете её как есть или поменяете счёт и категорию."
+          }
+        }
+      }
+    },
+    "payments.setup.check.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check It"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compruébalo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверьте"
+          }
+        }
+      }
+    },
+    "payments.setup.group.fill" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fill in the action"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completa la acción"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заполните действие"
+          }
+        }
+      }
+    },
+    "payments.setup.howToLaunch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to Launch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo abrirlo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Как запускать"
+          }
+        }
+      }
+    },
+    "payments.setup.link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to Set Up"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo configurarlo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Как настроить"
+          }
+        }
+      }
+    },
+    "payments.setup.manual.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If the link doesn’t open."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si el enlace no se abre."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Если ссылка не открывается."
+          }
+        }
+      }
+    },
+    "payments.setup.manual.link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Build the shortcut by hand"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear el atajo a mano"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Собрать команду вручную"
+          }
+        }
+      }
+    },
+    "payments.setup.manual.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By hand"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A mano"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вручную"
+          }
+        }
+      }
+    },
+    "payments.setup.newEntry.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akifi's shortcuts open a new entry right away — expense, income or by voice."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los atajos de Akifi abren un registro al instante: gasto, ingreso o por voz."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Команды Akifi сразу открывают запись — расход, доход или голосом."
+          }
+        }
+      }
+    },
+    "payments.setup.newEntry.section" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Entry"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo registro"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новая запись"
+          }
+        }
+      }
+    },
+    "payments.setup.newEntry.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akifi in One Press"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akifi con un toque"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akifi одним нажатием"
+          }
+        }
+      }
+    },
+    "payments.setup.openShortcuts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Shortcuts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Atajos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть «Команды»"
+          }
+        }
+      }
+    },
+    "payments.setup.ready.add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to Shortcuts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir a Atajos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить в «Команды»"
+          }
+        }
+      }
+    },
     "payments.setup.russianCards" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6417,6 +6716,836 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Российские карты в Apple Pay не работают — автоматизация сработает только для карт других стран."
+          }
+        }
+      }
+    },
+    "payments.setup.status.label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatización"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Автоматизация"
+          }
+        }
+      }
+    },
+    "payments.setup.status.last" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last payment — %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Último pago — %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Последняя оплата — %@"
+          }
+        }
+      }
+    },
+    "payments.setup.status.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Set Up"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin configurar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не настроена"
+          }
+        }
+      }
+    },
+    "payments.setup.status.stepCount %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Setup — %lld step"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Setup — %lld steps"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Configuración: %lld paso"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Configuración: %lld pasos"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Настройка — %lld шаг"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Настройка — %lld шага"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Настройка — %lld шагов"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Настройка — %lld шага"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "payments.setup.status.working" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Working"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funciona"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Работает"
+          }
+        }
+      }
+    },
+    "payments.setup.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick Buttons"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Botones rápidos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Быстрые кнопки"
+          }
+        }
+      }
+    },
+    "payments.setup26.add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the button — Shortcuts opens. There, tap **Add Shortcut** at the bottom."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca el botón: se abrirá Atajos. Allí toca **Añadir atajo** abajo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите кнопку — откроются «Команды». Там нажмите **«Добавить»** внизу."
+          }
+        }
+      }
+    },
+    "payments.setup26.allow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the **Akifi ApplePay** tile once and choose **Allow**. When it asks for the amount, tap **Cancel** — a payment fills it in by itself."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca una vez el mosaico **Akifi ApplePay** y elige **Permitir**. Cuando pregunte el importe, toca **Cancelar**: al pagar se rellena solo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите на плитку **«Akifi ApplePay»** один раз и выберите **«Разрешить»**. На вопрос о сумме нажмите **«Отменить»** — при оплате сумма подставится сама."
+          }
+        }
+      }
+    },
+    "payments.setup26.auto1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At the bottom, open the **Automation** tab."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abajo, abre la pestaña **Automatización**."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Внизу откройте вкладку **«Автоматизация»**."
+          }
+        }
+      }
+    },
+    "payments.setup26.auto2" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap **New Automation**. If you already have automations, tap **+** at the top right."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca **Nueva automatización**. Si ya tienes automatizaciones, toca **+** arriba a la derecha."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите **«Новая автоматизация»**. Если автоматизации уже есть — **«+»** вверху справа."
+          }
+        }
+      }
+    },
+    "payments.setup26.auto3" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scroll almost to the end of the list and pick **Wallet**."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desliza la lista casi hasta el final y elige **Cartera**."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пролистайте список почти до конца и выберите **«Wallet»**."
+          }
+        }
+      }
+    },
+    "payments.setup26.auto4" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose your cards, select **Run Immediately** and tap **Next**."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marca tus tarjetas, elige **Ejecutar inmediatamente** y toca **Siguiente**."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отметьте свои карты, выберите **«Немедленный запуск»** и нажмите **«Далее»**."
+          }
+        }
+      }
+    },
+    "payments.setup26.auto5" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick **Akifi ApplePay** from your shortcuts. If there’s a **Done** button, tap it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige **Akifi ApplePay** entre tus atajos. Si aparece **OK**, tócalo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В списке команд выберите **«Akifi ApplePay»**. Если есть кнопка **«Готово»** — нажмите её."
+          }
+        }
+      }
+    },
+    "payments.setup26.build1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At the bottom, open **Library**, then **All Shortcuts**. The first Library screen has no **+** button."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abajo, abre **Biblioteca** y luego **Todos los atajos**. La primera pantalla de la biblioteca no tiene el botón **+**."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Внизу откройте **«Медиатека»**, затем **«Все быстрые команды»**. На первом экране медиатеки кнопки **«+»** нет."
+          }
+        }
+      }
+    },
+    "payments.setup26.build2" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap **+** at the top right. Search the actions for **Akifi** and pick **Record Payment**."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca **+** arriba a la derecha. Busca **Akifi** en las acciones y elige **Registrar pago**."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите **«+»** вверху справа. В поиске действий найдите **«Akifi»** и выберите **«Записать оплату»**."
+          }
+        }
+      }
+    },
+    "payments.setup26.build3" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the **Amount** field. Above the keyboard, scroll the suggestions to **Shortcut Input** and tap it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca el campo **Importe**. Encima del teclado, desliza las sugerencias hasta **Entrada del atajo** y tócala."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите поле **«Сумма»**. Над клавиатурой пролистайте подсказки вправо до **«Входные данные команды»** и нажмите её."
+          }
+        }
+      }
+    },
+    "payments.setup26.build4" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the blue token that appears → **Type** → **Transaction**, then pick **Amount**."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca la etiqueta azul que aparece → **Tipo** → **Transacción** y elige **Importe**."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите появившуюся синюю метку → **«Тип»** → **«Транзакция»** и выберите **«Сумма»**."
+          }
+        }
+      }
+    },
+    "payments.setup26.build5" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fill in **Merchant** (→ **Merchant**) and **Card** (→ **Card or Pass**) the same way."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rellena igual **Comercio** (→ **Comercio**) y **Tarjeta** (→ **Tarjeta o pase**)."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Так же заполните **«Магазин»** (→ **«Продавец»**) и **«Карта»** (→ **«Карта, пропуск или…»**)."
+          }
+        }
+      }
+    },
+    "payments.setup26.build6" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the arrow in the action and turn off **Show When Run** — otherwise every payment waits for a tap. Tap the name at the top, call the shortcut **Akifi ApplePay** and tap **Done**."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca la flecha de la acción y desactiva **Mostrar al ejecutar**: si no, cada pago esperará un toque. Toca el nombre arriba, llama al atajo **Akifi ApplePay** y toca **OK**."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите стрелку в действии и выключите **«Показать при запуске»** — иначе каждая оплата будет ждать нажатия. Нажмите название вверху, назовите команду **«Akifi ApplePay»** и нажмите **«Готово»**."
+          }
+        }
+      }
+    },
+    "payments.setup26.group.add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add the shortcut"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade el atajo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавьте команду"
+          }
+        }
+      }
+    },
+    "payments.setup26.group.auto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run it when you pay"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Que se ejecute al pagar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запуск при оплате"
+          }
+        }
+      }
+    },
+    "payments.setup26.group.build" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Build the shortcut"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea el atajo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Соберите команду"
+          }
+        }
+      }
+    },
+    "payments.setup27.allow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap **▶** on the **Akifi Apple Pay** tile and choose **Allow**. When it asks for the amount, tap **Cancel** — a payment fills it in by itself."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca **▶** en el mosaico **Akifi Apple Pay** y elige **Permitir**. Cuando pregunte el importe, toca **Cancelar**: al pagar se rellena solo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите **▶** на плитке **«Akifi Apple Pay»** и выберите **«Разрешить»**. На вопрос о сумме нажмите **«Отменить»** — при оплате сумма подставится сама."
+          }
+        }
+      }
+    },
+    "payments.setup27.group.create" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create the shortcut"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea el atajo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создайте команду"
+          }
+        }
+      }
+    },
+    "payments.setup27.group.ready" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ready shortcut"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atajo listo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Готовая команда"
+          }
+        }
+      }
+    },
+    "payments.setup27.ready1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the button — Shortcuts opens. There, tap **Add Shortcut**."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca el botón: se abrirá Atajos. Allí toca **Añadir atajo**."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите кнопку — откроются «Команды». Там нажмите **«Добавить»**."
+          }
+        }
+      }
+    },
+    "payments.setup27.ready2" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open **Akifi Apple Pay**: tap the tile, not **▶**. If a description of the shortcut opens first, tap **Edit**."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre **Akifi Apple Pay**: toca el mosaico, no **▶**. Si primero se abre la descripción del atajo, toca **Editar**."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Откройте **«Akifi Apple Pay»** — нажмите на плитку, но не на **▶**. Если сначала откроется описание команды, нажмите **«Изменить»**."
+          }
+        }
+      }
+    },
+    "payments.setup27.ready3" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the **⌄** arrow in **When Any Card is tapped** and turn on **Automation**. That’s it — you can leave."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca la flecha **⌄** en **Al usar Cualquier tarjeta** y activa **Automatización**. Listo, ya puedes salir."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите стрелку **⌄** в строке **«При поднесении… к считывателю»** и включите **«Автоматизация»**. Всё — можно выходить."
+          }
+        }
+      }
+    },
+    "payments.setup27.step1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Shortcuts, tap **+** at the bottom center. If **Describe a Shortcut** opens, switch to editing it manually."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Atajos, toca **+** abajo en el centro. Si se abre **Describir un atajo**, cambia a la edición manual."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В «Командах» нажмите **«+»** внизу по центру. Если откроется **«Опишите команду»**, перейдите к ручному редактированию."
+          }
+        }
+      }
+    },
+    "payments.setup27.step2" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the action search, open **Automation** → **Wallet**. Keep **Any Card** or pick your cards — the trigger goes to the top of the shortcut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la búsqueda de acciones, abre **Automatización** → **Wallet**. Deja **Cualquier tarjeta** o elige tus tarjetas: el disparador se coloca al principio del atajo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В поиске действий откройте **«Автоматизация»** → **«Wallet»**. Оставьте **«Любая карта»** или выберите свои карты — триггер встанет в начало команды."
+          }
+        }
+      }
+    },
+    "payments.setup27.step3" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search actions for **Akifi** and add **Record Payment** below the trigger."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca **Akifi** en las acciones y añade **Registrar pago** debajo del disparador."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Найдите в поиске действий **«Akifi»** и добавьте **«Записать оплату»** под триггером."
+          }
+        }
+      }
+    },
+    "payments.setup27.step4" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap **Amount** → **Select Variable** → **Transaction** under the trigger. Tap the blue token that appears and choose **Amount**."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca **Importe** → **Seleccionar variable** → **Transacción** bajo el disparador. Toca la etiqueta azul que aparece y elige **Importe**."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите поле **«Сумма»** → **«Выбрать переменную»** → **«Транзакция»** под триггером. Нажмите появившуюся синюю метку и выберите **«Сумма»**."
+          }
+        }
+      }
+    },
+    "payments.setup27.step5" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do the same for **Merchant** → **Transaction** → **Merchant** and **Card** → **Transaction** → **Card or Pass**."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz lo mismo con **Comercio** → **Transacción** → **Comercio** y **Tarjeta** → **Transacción** → **Tarjeta o pase**."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Так же заполните **«Магазин»** → **«Транзакция»** → **«Продавец»** и **«Карта»** → **«Транзакция»** → **«Карта или пропуск»**."
+          }
+        }
+      }
+    },
+    "payments.setup27.step6" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the action, turn off **Show When Run**. In the trigger, tap the **⌄** arrow and turn on **Automation**. Go back with **‹** — the shortcut saves itself."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la acción, desactiva **Mostrar al ejecutar**. En el disparador, toca la flecha **⌄** y activa **Automatización**. Vuelve con **‹**: el atajo se guarda solo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В действии выключите **«Показать при запуске»**. В триггере нажмите стрелку **⌄** и включите **«Автоматизация»**. Вернитесь кнопкой **«‹»** — команда сохранится сама."
           }
         }
       }
@@ -6699,512 +7828,6 @@
         }
       }
     },
-    "payments.setup.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quick Buttons"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Botones rápidos"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Быстрые кнопки"
-          }
-        }
-      }
-    },
-    "payments.setup.step1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In Shortcuts, open the **Automation** tab → **+** and choose **Transaction** (on newer iOS — **Wallet**)."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En Atajos, abre la pestaña **Automatización** → **+** y elige **Transacción** (en iOS más nuevos, **Wallet**)."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В «Командах» — вкладка **«Автоматизация»** → **«+»** и выберите **«Транзакция»** (в новых iOS — **«Wallet»**)."
-          }
-        }
-      }
-    },
-    "payments.setup.step2" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select your cards, choose **Run Immediately** and tap **Next**."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marca tus tarjetas, elige **Ejecutar inmediatamente** y toca **Siguiente**."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отметьте карты, выберите **«Немедленный запуск»** и нажмите **«Далее»**."
-          }
-        }
-      }
-    },
-    "payments.setup.step3" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap **New Blank Automation** (on newer iOS — **Create New Shortcut**), search actions for **Akifi** and pick **Record Payment**."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toca **Nueva automatización en blanco** (en iOS más nuevos, **Crear nuevo atajo**), busca **Akifi** y elige **Registrar pago**."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нажмите **«Новая автоматизация»** (в новых iOS — **«Создать новую быструю команду»**), найдите в поиске действий **«Akifi»** и выберите **«Записать оплату»**."
-          }
-        }
-      }
-    },
-    "payments.setup.step4" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap **Amount** → **Select Variable** → **Shortcut Input**. Tap the new token and choose **Amount**."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toca **Importe** → **Seleccionar variable** → **Entrada del atajo**. Toca la etiqueta que aparece y elige **Importe**."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нажмите поле **«Сумма»** → **«Выбрать переменную»** → **«Входные данные команды»**. Нажмите появившуюся метку и выберите **«Сумма»**."
-          }
-        }
-      }
-    },
-    "payments.setup.step5" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap the arrow in the action, then do the same for **Merchant** → **Shortcut Input** → **Merchant**. To have the account picked by card, fill **Card** the same way."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toca la flecha de la acción y haz lo mismo con **Comercio** → **Entrada del atajo** → **Comercio**. Para que la cuenta se elija por tarjeta, rellena **Tarjeta** igual."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нажмите стрелку в действии, затем так же **«Магазин»** → **«Входные данные команды»** → **«Продавец»**. Чтобы счёт выбирался по карте, так же заполните **«Карта»**."
-          }
-        }
-      }
-    },
-    "payments.setup.step6" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap **Done**. No need to pick an account or category — Akifi fills them in."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toca **Listo**. No hace falta elegir cuenta ni categoría: Akifi las completa."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нажмите **«Готово»**. Счёт и категорию выбирать не нужно — Akifi подставит их сам."
-          }
-        }
-      }
-    },
-    "payments.setup.card.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Expense after Apple Pay"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gasto tras Apple Pay"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Расход после Apple Pay"
-          }
-        }
-      }
-    },
-    "payments.setup.card.subtitle" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Payments land in New Payments"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los pagos llegan a Pagos nuevos"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Оплаты попадают в «Новые оплаты»"
-          }
-        }
-      }
-    },
-    "payments.setup.status.label" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automation"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatización"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Автоматизация"
-          }
-        }
-      }
-    },
-    "payments.setup.status.off" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not Set Up"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin configurar"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не настроена"
-          }
-        }
-      }
-    },
-    "payments.setup.status.working" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Working"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Funciona"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Работает"
-          }
-        }
-      }
-    },
-    "payments.setup.status.last" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last payment — %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Último pago — %@"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Последняя оплата — %@"
-          }
-        }
-      }
-    },
-    "payments.setup.status.steps" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Setup — 6 steps"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configuración — 6 pasos"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Настройка — 6 шагов"
-          }
-        }
-      }
-    },
-    "payments.setup.group.create" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create the automation"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crea la automatización"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Создайте автоматизацию"
-          }
-        }
-      }
-    },
-    "payments.setup.group.fill" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fill in the action"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Completa la acción"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Заполните действие"
-          }
-        }
-      }
-    },
-    "payments.setup.check.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check It"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compruébalo"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Проверьте"
-          }
-        }
-      }
-    },
-    "payments.setup.check.body" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pay with Apple Pay — the payment shows up in New Payments. File it as is or change the account and category there."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paga con Apple Pay: el pago aparecerá en Pagos nuevos. Ahí lo registras tal cual o cambias la cuenta y la categoría."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Заплатите Apple Pay — оплата появится в «Новых оплатах». Там запишете её как есть или поменяете счёт и категорию."
-          }
-        }
-      }
-    },
-    "payments.setup.newEntry.section" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New Entry"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuevo registro"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Новая запись"
-          }
-        }
-      }
-    },
-    "payments.setup.newEntry.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Akifi in One Press"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Akifi con un toque"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Akifi одним нажатием"
-          }
-        }
-      }
-    },
-    "payments.setup.newEntry.body" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Akifi's shortcuts open a new entry right away — expense, income or by voice."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los atajos de Akifi abren un registro al instante: gasto, ingreso o por voz."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Команды Akifi сразу открывают запись — расход, доход или голосом."
-          }
-        }
-      }
-    },
-    "payments.setup.howToLaunch" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "How to Launch"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cómo abrirlo"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Как запускать"
-          }
-        }
-      }
-    },
     "payments.launch.action.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7385,259 +8008,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Скажите: «Добавь расход в Akifi» — Siri спросит сумму и запишет."
-          }
-        }
-      }
-    },
-    "payments.setup27.group.create" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create the shortcut"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crea el atajo"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Создайте команду"
-          }
-        }
-      }
-    },
-    "payments.setup27.step1" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In Shortcuts, tap **+** to create a shortcut. If **Describe a Shortcut** opens, switch to editing it manually."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En Atajos, toca **+** para crear un atajo. Si se abre **Describir un atajo**, cambia a la edición manual."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В «Командах» нажмите **«+»**, чтобы создать команду. Если откроется **«Опишите команду»**, перейдите к ручному редактированию."
-          }
-        }
-      }
-    },
-    "payments.setup27.step2" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In the action search, open **Automation** → **Wallet**. Keep **Any Card** or pick your cards — the trigger goes to the top of the shortcut."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En la búsqueda de acciones, abre **Automatización** → **Wallet**. Deja **Cualquier tarjeta** o elige tus tarjetas: el disparador se coloca al principio del atajo."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В поиске действий откройте **«Автоматизация»** → **«Wallet»**. Оставьте **«Любая карта»** или выберите свои карты — триггер встанет в начало команды."
-          }
-        }
-      }
-    },
-    "payments.setup27.step3" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Search actions for **Akifi** and add **Record Payment** below the trigger."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Busca **Akifi** en las acciones y añade **Registrar pago** debajo del disparador."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Найдите в поиске действий **«Akifi»** и добавьте **«Записать оплату»** под триггером."
-          }
-        }
-      }
-    },
-    "payments.setup27.step4" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap **Amount** → **Select Variable** → **Transaction** under the trigger. Tap the blue token that appears and choose **Amount**."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toca **Importe** → **Seleccionar variable** → **Transacción** bajo el disparador. Toca la etiqueta azul que aparece y elige **Importe**."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нажмите поле **«Сумма»** → **«Выбрать переменную»** → **«Транзакция»** под триггером. Нажмите появившуюся синюю метку и выберите **«Сумма»**."
-          }
-        }
-      }
-    },
-    "payments.setup27.step5" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Do the same for **Merchant** → **Transaction** → **Merchant** and **Card** → **Transaction** → **Card or Pass**."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Haz lo mismo con **Comercio** → **Transacción** → **Comercio** y **Tarjeta** → **Transacción** → **Tarjeta o pase**."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Так же заполните **«Магазин»** → **«Транзакция»** → **«Продавец»** и **«Карта»** → **«Транзакция»** → **«Карта или пропуск»**."
-          }
-        }
-      }
-    },
-    "payments.setup27.step6" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check that the **Automation** toggle in the trigger is on, then go back with **‹** — the shortcut saves itself."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comprueba que el interruptor **Automatización** del disparador está activado y vuelve con **‹**: el atajo se guarda solo."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Проверьте, что в триггере включён переключатель **«Автоматизация»**, и вернитесь кнопкой **«‹»** — команда сохранится сама."
-          }
-        }
-      }
-    },
-    "payments.setup.ready.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ready-made Shortcut"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Atajo listo"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Готовая команда"
-          }
-        }
-      }
-    },
-    "payments.setup.ready.body" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add it to Shortcuts and turn on the toggle at the top — nothing else to set up."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añádelo a Atajos y activa el interruptor de arriba: no hay que configurar nada más."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Добавьте её в «Команды» и включите переключатель вверху — больше ничего настраивать не нужно."
-          }
-        }
-      }
-    },
-    "payments.setup.ready.add" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add to Shortcuts"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadir a Atajos"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Добавить в «Команды»"
-          }
-        }
-      }
-    },
-    "payments.setup.ready.manual" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Or set it up yourself — steps below."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O configúralo tú: los pasos están abajo."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Или настройте сами — шаги ниже."
           }
         }
       }
