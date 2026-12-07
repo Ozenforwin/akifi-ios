@@ -118,6 +118,20 @@ Fallback mapping (iOS 18–25), provided by `Glass.swift`:
   opaque bars.
 - Full-screen celebration overlays stay content (no glass), dimmed backdrop.
 
+### Achievement badges (2026-12-07)
+- Badges are illustration, so they are the one place with crafted
+  gradients and a contact shadow. Everything is drawn in SwiftUI
+  (`AchievementBadgeArt`); the mapping is pure and tested (`AchievementArt`).
+- Shape = tier (bronze round medal, silver rounded hexagon, gold scalloped
+  rosette, diamond faceted octagon), rim = tier metal, face = category
+  colour, white SF Symbol per key (category fallback), a series shows its
+  number («7», «1K», «25%»). Sparkle on gold and diamond only.
+- Not earned: the same silhouette and glyph in system greys (no lock),
+  progress as a thin bar with «3/7» under the name. Secret: «?».
+- Badges sit free on the grouped background (no card per cell). No looping
+  animation in the grid; the detail sheet tilts and shines once (none under
+  Reduce Motion); Increase Contrast drops the gloss and darkens the edge.
+
 ## 4. Colour and type tokens
 - Accent: `Color.accent` (#3B82F6) — also the app `AccentColor`.
 - Semantic: `income` #10B981, `expense` #F43F5E, `transfer` = accent,

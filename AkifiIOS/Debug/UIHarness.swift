@@ -16,7 +16,7 @@ import UIKit
 /// | `-AkifiUIHarnessScroll <points>` | scroll the visible list down after launch (collapses the large title; the iOS 26 tab bar minimises only on a real drag — `idb ui swipe`) |
 /// | `-AkifiUIHarnessBanners` | show the data-issue and auto-match banners |
 /// | `-AkifiUIHarnessGallery` | design-system gallery instead of the tabs |
-/// | `-AkifiUIHarnessScreen <name>` | open one screen directly (`UIHarnessScreen` in `UIHarnessScreens.swift`) |
+/// | `-AkifiUIHarnessScreen <name>` | open one screen directly (`UIHarnessScreen` in `UIHarnessScreens.swift`); `achievementDetail` takes `-AkifiUIHarnessAchievement <key>` |
 /// | `-AkifiUIHarnessSweep <name>` | Transactions / Assistant / Auth / onboarding screens and sheets (`UIHarnessSweepScreen` in `UIHarnessSweepScreens.swift`) |
 /// | `-AkifiUIHarnessHome <state>` | Home before data: noTransactions, empty, loading (`UIHarnessFirstRun` in `UIHarnessOnboarding.swift`) |
 /// | `-AkifiUIHarnessCapture <dir> -AkifiUIHarnessPlan name@look,…` | the app snapshots each planned `UIHarnessSweepScreen` into `<dir>` itself |

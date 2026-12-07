@@ -284,43 +284,119 @@ enum UIHarnessFixtures {
         ]
     }
 
-    private static func achievement(_ id: String, _ category: String, _ name: String, _ icon: String,
-                                     _ tier: String, _ points: Int, secret: Bool = false,
+    /// Rows of the real catalogue (prod, 2026-12-07): key, category, tier,
+    /// emoji, condition and names as they are there; descriptions written
+    /// for the harness. Points by tier.
+    private static func achievement(_ key: String, _ category: String, _ tier: String, _ icon: String,
+                                     _ condition: String, _ value: Int, ru: String, en: String,
+                                     about: (ru: String, en: String), secret: Bool = false,
                                      order: Int) -> [String: Any] {
-        ["id": id, "key": id, "category": category, "name_ru": name, "name_en": name,
-         "description_en": name, "icon": icon, "tier": tier, "points": points,
-         "condition_type": "count", "is_secret": secret, "sort_order": order]
+        let points = ["bronze": 10, "silver": 25, "gold": 50, "diamond": 100][tier] ?? 10
+        return ["id": "ach-\(key)", "key": key, "category": category, "name_ru": ru, "name_en": en,
+                "description_ru": about.ru, "description_en": about.en, "icon": icon, "tier": tier,
+                "points": points, "condition_type": condition, "condition_value": value,
+                "is_secret": secret, "sort_order": order]
     }
 
+    /// A spread for the badge wall: every category but «getting started»
+    /// twice at most, all four tiers, earned and not, counting progress,
+    /// a secret still hidden and one revealed.
     private static var achievements: [[String: Any]] {
         [
-            achievement("ach-1", "getting_started", "First step", "🚀", "bronze", 10, order: 1),
-            achievement("ach-2", "getting_started", "Budgeter", "🎯", "bronze", 10, order: 2),
-            achievement("ach-3", "streaks", "Week streak", "🔥", "silver", 25, order: 3),
-            achievement("ach-4", "streaks", "Month streak", "📅", "gold", 50, order: 4),
-            achievement("ach-5", "transactions", "Hundred entries", "📊", "silver", 25, order: 5),
-            achievement("ach-6", "savings", "Goal reached", "💰", "gold", 50, order: 6),
-            achievement("ach-7", "ai", "Curious mind", "🤖", "bronze", 10, order: 7),
-            achievement("ach-8", "advanced", "Master", "💎", "diamond", 100, order: 8),
-            achievement("ach-9", "secret", "Night owl", "🦉", "gold", 50, secret: true, order: 9),
+            achievement("first_transaction", "getting_started", "bronze", "📝", "count", 1,
+                        ru: "Первая запись", en: "First entry",
+                        about: ("Добавьте первую операцию", "Add your first transaction"), order: 1),
+            achievement("first_account", "getting_started", "bronze", "💳", "count", 1,
+                        ru: "Мой первый счёт", en: "My first account",
+                        about: ("Создайте первый счёт", "Create your first account"), order: 2),
+            achievement("streak_7", "streaks", "silver", "🔥", "streak", 7,
+                        ru: "Неделя порядка", en: "A week of order",
+                        about: ("Записывайте операции 7 дней подряд", "Log transactions 7 days in a row"), order: 3),
+            achievement("streak_30", "streaks", "gold", "🔥", "streak", 30,
+                        ru: "Месяц дисциплины", en: "A month of discipline",
+                        about: ("Записывайте операции 30 дней подряд", "Log transactions 30 days in a row"), order: 4),
+            achievement("streak_90", "streaks", "diamond", "🏆", "streak", 90,
+                        ru: "Квартальный чемпион", en: "Quarter champion",
+                        about: ("Записывайте операции 90 дней подряд", "Log transactions 90 days in a row"), order: 5),
+            achievement("streak_365", "streaks", "diamond", "👑", "streak", 365,
+                        ru: "Год учёта", en: "A year of tracking",
+                        about: ("Записывайте операции 365 дней подряд", "Log transactions 365 days in a row"), order: 6),
+            achievement("tx_10", "transactions", "bronze", "📝", "count", 10,
+                        ru: "Десяточка", en: "Ten",
+                        about: ("Запишите 10 операций", "Record 10 transactions"), order: 7),
+            achievement("tx_100", "transactions", "silver", "📝", "count", 100,
+                        ru: "Сотня", en: "A hundred",
+                        about: ("Запишите 100 операций", "Record 100 transactions"), order: 8),
+            achievement("tx_1000", "transactions", "diamond", "📝", "count", 1000,
+                        ru: "Тысячник", en: "Thousander",
+                        about: ("Запишите 1000 операций", "Record 1,000 transactions"), order: 9),
+            achievement("budget_all_green", "budgets", "silver", "✅", "boolean", 1,
+                        ru: "Всё под контролем", en: "All under control",
+                        about: ("Все бюджеты месяца в зелёной зоне", "Every budget of the month stays green"), order: 10),
+            achievement("budget_streak_3", "budgets", "gold", "🎯", "streak", 3,
+                        ru: "Три в ряд", en: "Three in a row",
+                        about: ("Уложитесь в бюджет 3 месяца подряд", "Stay within budget 3 months in a row"), order: 11),
+            achievement("savings_25", "savings", "silver", "📈", "threshold", 25,
+                        ru: "Четверть пути", en: "A quarter of the way",
+                        about: ("Накопите 25% суммы цели", "Save 25% of a goal"), order: 12),
+            achievement("savings_complete", "savings", "gold", "🎯", "threshold", 100,
+                        ru: "Цель достигнута!", en: "Goal reached!",
+                        about: ("Накопите всю сумму цели", "Save the full amount of a goal"), order: 13),
+            achievement("ai_voice", "ai", "silver", "🎙️", "boolean", 1,
+                        ru: "Голосовой контроль", en: "Voice control",
+                        about: ("Добавьте операцию голосом", "Add a transaction by voice"), order: 14),
+            achievement("ai_10_queries", "ai", "silver", "🤖", "count", 10,
+                        ru: "Любопытный", en: "Curious",
+                        about: ("Задайте ассистенту 10 вопросов", "Ask the assistant 10 questions"), order: 15),
+            achievement("receipt_10", "advanced", "silver", "📸", "count", 10,
+                        ru: "Чековый маньяк", en: "Receipt maniac",
+                        about: ("Отсканируйте 10 чеков", "Scan 10 receipts"), order: 16),
+            achievement("invite_friend", "advanced", "bronze", "🤝", "count", 1,
+                        ru: "Пригласил друга", en: "Invited a friend",
+                        about: ("Пригласите друга в Akifi", "Invite a friend to Akifi"), order: 17),
+            achievement("savings_rate_20", "wisdom", "gold", "🐷", "percentage", 20,
+                        ru: "Копилка 20%", en: "Piggy bank 20%",
+                        about: ("Отложите 20% дохода за месяц", "Save 20% of a month's income"), order: 18),
+            achievement("no_impulse_week", "wisdom", "silver", "🧘", "boolean", 1,
+                        ru: "Без импульсов", en: "No impulses",
+                        about: ("Неделя без импульсивных покупок", "A week without impulse buys"), order: 19),
+            achievement("night_owl", "secret", "bronze", "🦉", "boolean", 1,
+                        ru: "Сова", en: "Night owl",
+                        about: ("Запишите операцию глубокой ночью", "Record a transaction deep in the night"),
+                        secret: true, order: 20),
+            achievement("premium_supporter", "secret", "gold", "👑", "boolean", 1,
+                        ru: "Меценат", en: "Patron",
+                        about: ("Поддержите Akifi подпиской", "Support Akifi with a subscription"),
+                        secret: true, order: 21),
         ]
     }
 
     private static var userAchievements: [[String: Any]] {
-        func row(_ id: String, unlocked: Bool, progress: Double) -> [String: Any] {
-            var row: [String: Any] = ["id": "ua-\(id)", "user_id": "demo", "achievement_id": id,
+        func row(_ key: String, unlocked: Bool, progress: Double) -> [String: Any] {
+            var row: [String: Any] = ["id": "ua-\(key)", "user_id": "demo", "achievement_id": "ach-\(key)",
                                       "progress": progress, "notified": true]
             if unlocked { row["unlocked_at"] = timestamp(-7) }
             return row
         }
         return [
-            row("ach-1", unlocked: true, progress: 1),
-            row("ach-2", unlocked: true, progress: 1),
-            row("ach-3", unlocked: true, progress: 1),
-            row("ach-4", unlocked: false, progress: 0.4),
-            row("ach-5", unlocked: false, progress: 0.7),
-            row("ach-6", unlocked: true, progress: 1),
-            row("ach-8", unlocked: false, progress: 0.1),
+            row("first_transaction", unlocked: true, progress: 1),
+            row("first_account", unlocked: true, progress: 1),
+            row("streak_7", unlocked: true, progress: 1),
+            row("streak_30", unlocked: true, progress: 1),
+            row("streak_90", unlocked: true, progress: 1),
+            row("streak_365", unlocked: false, progress: 120.0 / 365),
+            row("tx_10", unlocked: true, progress: 1),
+            row("tx_100", unlocked: true, progress: 1),
+            row("tx_1000", unlocked: false, progress: 0.42),
+            row("budget_all_green", unlocked: true, progress: 1),
+            row("budget_streak_3", unlocked: false, progress: 1.0 / 3),
+            row("savings_25", unlocked: true, progress: 1),
+            row("savings_complete", unlocked: true, progress: 1),
+            row("ai_voice", unlocked: true, progress: 1),
+            row("ai_10_queries", unlocked: false, progress: 0.6),
+            row("receipt_10", unlocked: false, progress: 0.3),
+            row("savings_rate_20", unlocked: true, progress: 1),
+            row("premium_supporter", unlocked: true, progress: 1),
         ]
     }
 
@@ -385,7 +461,7 @@ enum UIHarnessScreen: String, CaseIterable, Hashable {
     case savings, savingsDetail, savingsForm, contribution
     case deposits, depositDetail, depositForm
     case challenges, challengeDetail, challengeForm
-    case achievements, skillTree, levelUp, streak
+    case achievements, achievementDetail, skillTree, levelUp, streak
     case fire, compound
     case netWorth, assets, debts
     case journal, journalDetail, journalForm
@@ -404,7 +480,7 @@ enum UIHarnessScreen: String, CaseIterable, Hashable {
         switch self {
         case .settings, .components: .root
         case .savingsForm, .contribution, .depositForm, .challengeDetail, .challengeForm,
-             .journalForm, .receipt, .currencyPicker: .sheet
+             .journalForm, .receipt, .currencyPicker, .achievementDetail: .sheet
         case .levelUp, .streak: .overlay
         default: .push
         }
@@ -463,8 +539,11 @@ struct UIHarnessScreenHost: View {
     @ViewBuilder
     private var overlay: some View {
         if screen == .levelUp {
-            LevelUpView(achievementName: "Goal reached", points: 50, icon: "💰", tier: "gold") {
-                overlayRun += 1
+            if let achievement = UIHarnessFixtures.decode(Achievement.self, table: "achievements")
+                .first(where: { $0.key == "streak_30" }) {
+                LevelUpView(achievement: achievement) {
+                    overlayRun += 1
+                }
             }
         } else {
             StreakMilestoneView(info: StreakTracker.info(for: 30)) {
@@ -577,8 +656,31 @@ private struct UIHarnessSheetScreen: View {
             ReceiptScannerView {}
         case .currencyPicker:
             CurrencyPickerView(selection: $currency)
+        case .achievementDetail:
+            achievementDetail
         default:
             EmptyView()
+        }
+    }
+
+    /// `-AkifiUIHarnessAchievement <key>` picks the badge (default
+    /// `streak_30`); its fixture row decides earned / progress.
+    @ViewBuilder
+    private var achievementDetail: some View {
+        let args = ProcessInfo.processInfo.arguments
+        let key = args.firstIndex(of: "-AkifiUIHarnessAchievement")
+            .flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } ?? "streak_30"
+        let states = UIHarnessFixtures.decode(UserAchievement.self, table: "user_achievements")
+        if let achievement = UIHarnessFixtures.decode(Achievement.self, table: "achievements")
+            .first(where: { $0.key == key }) {
+            let state = states.first { $0.achievementId == achievement.id }
+            AchievementDetailSheet(
+                achievement: achievement,
+                isUnlocked: state?.unlockedAt != nil,
+                progress: state?.progress ?? 0,
+                unlockedAt: state?.unlockedAt
+            )
+            .presentationDetents([.medium, .large])
         }
     }
 }
