@@ -102,7 +102,8 @@ final class AchievementCenter {
             transactions: dataStore.transactions,
             accounts: dataStore.accounts,
             budgets: dataStore.budgets,
-            goals: goals
+            goals: goals,
+            noSpendDays: NoSpendDaysStore.shared.days
         )
         var toShow: [Achievement] = []
 

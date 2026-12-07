@@ -1,11 +1,15 @@
 import Foundation
 
-/// Client-side streak tracker.
+/// Client-side streak tracker: the one place every screen reads the
+/// streak from (Home, the widgets' snapshot, celebrations, achievements,
+/// the skill tree). The rules are `StreakRules` / `StreakHistory`.
 ///
-/// A "streak" is the number of consecutive days (ending today) on which the
-/// user recorded at least one transaction. This mirrors the implementation
-/// already present in `StreakBadgeView.calculateStreak()` but centralises it
-/// so milestone detection is deterministic across screens.
+/// Until 1.6.5 Home counted «days with an operation, ending today»: 0
+/// every morning until the first entry, while the widgets kept the run
+/// alive until midnight — two answers, and a day without spending ended
+/// it (2026-12-07). Now a day counts with an OWN entry (a partner's on a
+/// shared account is theirs) or a «без трат» mark; freezes cover missed
+/// days; today never ends anything before midnight.
 ///
 /// Milestones (in ascending order): 7, 14, 30, 60, 100, 180, 365.
 /// The tracker persists the highest milestone previously celebrated in
@@ -14,30 +18,67 @@ import Foundation
 enum StreakTracker {
 
     /// Ordered milestone thresholds.
-    static let milestones: [Int] = [7, 14, 30, 60, 100, 180, 365]
+    static let milestones: [Int] = AkiStreak.milestones
 
     private static let lastCelebratedKey = "streak.lastCelebratedMilestone"
     private static let maxStreakKey = "streak.maxStreakReached"
 
     // MARK: - Public API
 
-    /// Recompute the current streak from transactions.
-    ///
-    /// Works on the stored `yyyy-MM-dd` local-day strings directly, walking
-    /// back from today's local day — no locale-dependent parsing.
-    static func currentStreak(from transactions: [Transaction], now: Date = Date()) -> Int {
-        guard !transactions.isEmpty else { return 0 }
-        let days = Set(transactions.map { String($0.date.prefix(10)) })
-
-        let calendar = AppDateFormatters.localCalendar
-        var checkDate = calendar.startOfDay(for: now)
-        var streak = 0
-        while days.contains(AppDateFormatters.isoDate.string(from: checkDate)) {
-            streak += 1
-            guard let prev = calendar.date(byAdding: .day, value: -1, to: checkDate) else { break }
-            checkDate = prev
+    /// The days that count: the user's own entries and «без трат» marks
+    /// («yyyy-MM-dd»). Without a user id every entry counts.
+    static func countedDays(
+        transactions: [Transaction], userId: String?, noSpendDays: Set<String> = []
+    ) -> Set<String> {
+        let me = userId?.lowercased()
+        var days = Set<String>()
+        for tx in transactions where me == nil || tx.userId.lowercased() == me {
+            days.insert(String(tx.date.prefix(10)))
         }
-        return streak
+        return days.union(noSpendDays)
+    }
+
+    /// The run as it stood on its last counted day.
+    static func history(
+        transactions: [Transaction], userId: String?, noSpendDays: Set<String> = [], now: Date = Date()
+    ) -> StreakHistory {
+        StreakHistory.compute(
+            days: countedDays(transactions: transactions, userId: userId, noSpendDays: noSpendDays),
+            today: SharedSnapshot.dayKey(for: now)
+        )
+    }
+
+    /// The streak as it reads now.
+    static func state(
+        transactions: [Transaction], userId: String?, noSpendDays: Set<String> = [], now: Date = Date()
+    ) -> AkiStreak {
+        AkiStreak.resolve(history(transactions: transactions, userId: userId, noSpendDays: noSpendDays, now: now), on: now)
+    }
+
+    /// Counted days in the run alive now — a run still waiting for today
+    /// included (it used to read 0 until the day's first entry).
+    static func currentStreak(
+        from transactions: [Transaction], userId: String? = nil, noSpendDays: Set<String> = [], now: Date = Date()
+    ) -> Int {
+        state(transactions: transactions, userId: userId, noSpendDays: noSpendDays, now: now).days
+    }
+
+    /// The streak of the signed-in user, from the data store and the marks.
+    @MainActor
+    static func state(dataStore: DataStore, now: Date = Date()) -> AkiStreak {
+        state(transactions: dataStore.transactions, userId: dataStore.profile?.id,
+              noSpendDays: NoSpendDaysStore.shared.days, now: now)
+    }
+
+    @MainActor
+    static func history(dataStore: DataStore, now: Date = Date()) -> StreakHistory {
+        history(transactions: dataStore.transactions, userId: dataStore.profile?.id,
+                noSpendDays: NoSpendDaysStore.shared.days, now: now)
+    }
+
+    /// The longest run: the history's or the highest ever seen here.
+    static func best(_ history: StreakHistory) -> Int {
+        max(history.best, maxStreakReached())
     }
 
     /// Persisted highest streak the user has ever hit.

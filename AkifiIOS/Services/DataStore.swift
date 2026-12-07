@@ -262,6 +262,12 @@ final class DataStore {
         }
     }
 
+    /// Something outside the store that the widgets show changed (a «день
+    /// без трат» mark): rewrite the snapshot.
+    func widgetInputsChanged() {
+        writeWidgetSnapshot()
+    }
+
     private func hiddenBalancesMayHaveChanged() {
         let ids = HiddenBalances.ids()
         guard ids != widgetHiddenBalanceIds else { return }

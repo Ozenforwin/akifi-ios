@@ -43,10 +43,24 @@ final class StreakTrackerTests: XCTestCase {
         XCTAssertEqual(StreakTracker.currentStreak(from: []), 0)
     }
 
-    func testCurrentStreak_NoTxToday_ReturnsZero() {
-        // Tx yesterday only — no streak continues into today.
-        let txs = [tx(on: todayString(offset: -1))]
-        XCTAssertEqual(StreakTracker.currentStreak(from: txs), 0)
+    func testCurrentStreak_NoTxTodayYet_StaysAliveUntilMidnight() {
+        // 1.6.5: Home read 0 every morning until the first entry (2026-12-07).
+        let txs = [tx(on: todayString(offset: -2)), tx(on: todayString(offset: -1))]
+        XCTAssertEqual(StreakTracker.currentStreak(from: txs), 2)
+    }
+
+    func testCurrentStreak_CountsOnlyTheUsersOwnEntries() {
+        var partner = tx(on: todayString(offset: -1))
+        partner = Transaction(
+            id: partner.id, userId: "partner", accountId: "a1", amount: 100_00, currency: "RUB",
+            description: nil, categoryId: nil, type: .expense, date: partner.date, merchantName: nil,
+            merchantFuzzy: nil, transferGroupId: nil, status: nil, createdAt: nil, updatedAt: nil
+        )
+        let txs = [tx(on: todayString(offset: -2)), partner, tx(on: todayString(offset: 0))]
+        XCTAssertEqual(StreakTracker.currentStreak(from: txs, userId: "U1"), 1,
+                       "a partner's entry on a shared account doesn't keep my run")
+        XCTAssertEqual(StreakTracker.currentStreak(from: txs, userId: "U1", noSpendDays: [todayString(offset: -1)]), 3,
+                       "a «без трат» mark does")
     }
 
     func testCurrentStreak_ThreeConsecutiveDaysIncludingToday_ReturnsThree() {

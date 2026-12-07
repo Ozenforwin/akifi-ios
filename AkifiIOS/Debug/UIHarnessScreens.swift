@@ -98,6 +98,11 @@ enum UIHarnessFixtures {
             return Reply(status: 503, headers: json,
                          body: Data(#"{"error":"UI harness: no server"}"#.utf8))
         }
+        // «День без трат» marks are kept for the run, so a mark survives the
+        // screen's next refresh like it does against the server.
+        if parts[2] == "no_spend_days", let reply = NoSpendDays.reply(to: request, components: components) {
+            return reply
+        }
         // Writes and RPCs succeed without doing anything.
         guard (request.httpMethod ?? "GET") == "GET", parts[2] != "rpc" else {
             return Reply(status: 200, headers: json, body: Data("[]".utf8))
@@ -156,8 +161,50 @@ enum UIHarnessFixtures {
 
     // MARK: Tables
 
+    /// The marks written in this run (`no_spend_days`).
+    enum NoSpendDays {
+        nonisolated(unsafe) private static var days: Set<String> = []
+        private static let lock = NSLock()
+
+        static func reply(to request: URLRequest, components: URLComponents) -> Reply? {
+            let json = ["Content-Type": "application/json"]
+            lock.lock(); defer { lock.unlock() }
+            switch request.httpMethod ?? "GET" {
+            case "POST":
+                let body = request.httpBody ?? request.httpBodyStream.map(Self.read) ?? Data()
+                let object = try? JSONSerialization.jsonObject(with: body)
+                let rows = (object as? [[String: Any]]) ?? (object as? [String: Any]).map { [$0] } ?? []
+                for row in rows { if let day = row["day"] as? String { days.insert(day) } }
+                return Reply(status: 201, headers: json, body: Data("[]".utf8))
+            case "DELETE":
+                for item in components.queryItems ?? [] where item.name == "day" {
+                    if let value = item.value, value.hasPrefix("eq.") { days.remove(String(value.dropFirst(3))) }
+                }
+                return Reply(status: 204, headers: json, body: Data())
+            default:
+                // Through the generic GET path below (paging headers).
+                return nil
+            }
+        }
+
+        static var rows: [[String: Any]] { lock.lock(); defer { lock.unlock() }; return days.sorted().map { ["day": $0] } }
+
+        private static func read(_ stream: InputStream) -> Data {
+            stream.open(); defer { stream.close() }
+            var data = Data()
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while stream.hasBytesAvailable {
+                let n = stream.read(&buffer, maxLength: buffer.count)
+                guard n > 0 else { break }
+                data.append(buffer, count: n)
+            }
+            return data
+        }
+    }
+
     static func rows(for table: String) -> [[String: Any]] {
         switch table {
+        case "no_spend_days": NoSpendDays.rows
         case "savings_goals": savingsGoals
         case "savings_contributions": savingsContributions
         case "deposits": deposits

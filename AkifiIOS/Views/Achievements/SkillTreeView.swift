@@ -65,7 +65,7 @@ struct SkillTreeView: View {
             budgets: dataStore.budgets,
             subscriptions: dataStore.subscriptions,
             goals: goals,
-            currentStreak: StreakTracker.currentStreak(from: dataStore.transactions),
+            bestStreak: StreakTracker.best(StreakTracker.history(dataStore: dataStore)),
             hasExportedReport: SkillTreeFlags.hasExportedPDF
         )
     }
@@ -171,7 +171,7 @@ extension SkillTreeEngine {
             transactions: input.transactions, accounts: input.accounts,
             categories: input.categories, budgets: input.budgets,
             subscriptions: input.subscriptions, goals: input.goals + [anyGoal],
-            currentStreak: input.currentStreak, hasExportedReport: input.hasExportedReport
+            bestStreak: input.bestStreak, hasExportedReport: input.hasExportedReport
         )
         return unlockedNodes(withGoal).subtracting(unlockedNodes(input))
     }

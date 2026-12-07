@@ -104,6 +104,11 @@ struct SharedSnapshot: Codable, Sendable, Equatable {
     /// Days with an entry among the last 14, "yyyy-MM-dd" — the week row
     /// of the large widget.
     var recentEntryDays: [String]? = nil
+    /// Freezes banked on `streakLastDay` (1.6.5, `StreakHistory`); nil in
+    /// older payloads = none.
+    var streakFreezes: Int? = nil
+    /// Days a freeze covered among the last 14 (before `streakLastDay`).
+    var recentFrozenDays: [String]? = nil
 
     // MARK: Daily norm (Settings → «Виджеты», 2026-11-29) — optional.
     /// How `dailyLimit` was made (`DailyNorm` in the app), so a later day —

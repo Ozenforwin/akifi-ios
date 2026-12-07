@@ -195,7 +195,7 @@ final class SkillTreeAwaitingGoalsTests: XCTestCase {
         SkillTreeEngine.Input(
             transactions: [], accounts: accounts, categories: [],
             budgets: [], subscriptions: [], goals: goals,
-            currentStreak: 0, hasExportedReport: false
+            bestStreak: 0, hasExportedReport: false
         )
     }
 

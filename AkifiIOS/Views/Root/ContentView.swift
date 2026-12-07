@@ -710,7 +710,7 @@ struct MainTabView: View {
     }
 
     private func checkStreakMilestone() {
-        let streak = StreakTracker.currentStreak(from: appViewModel.dataStore.transactions)
+        let streak = StreakTracker.state(dataStore: appViewModel.dataStore).days
         guard streak > 0 else { return }
         if let milestone = StreakTracker.detectNewMilestone(currentStreak: streak) {
             achievementCenter.enqueue(.streak(days: milestone))
@@ -897,6 +897,10 @@ private struct TransactionCountObserver: View {
             .accessibilityHidden(true)
             .onChange(of: appViewModel.dataStore.transactions.count) { _, newCount in
                 onChange(newCount)
+            }
+            // A «день без трат» mark counts like an entry (1.6.5).
+            .onChange(of: NoSpendDaysStore.shared.days) { _, _ in
+                onChange(appViewModel.dataStore.transactions.count)
             }
     }
 }

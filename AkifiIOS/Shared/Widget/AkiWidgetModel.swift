@@ -149,7 +149,7 @@ enum AkiCopy {
             return AkiCard(
                 mood: .party, label: String(localized: "aki.streak.milestone.label", defaultValue: "Новая веха"),
                 big: days(milestone) + "!",
-                caption: String(localized: "aki.streak.milestone.cap", defaultValue: "без единого пропуска"),
+                caption: String(localized: "aki.streak.milestone.cap", defaultValue: "день за днём"),
                 progress: 1,
                 foot: streak.nextMilestone > milestone
                     ? String(format: String(localized: "aki.streak.milestone.next", defaultValue: "дальше — %lld"), streak.nextMilestone)
@@ -161,17 +161,17 @@ enum AkiCopy {
                 mood: .nudge,
                 label: String(format: String(localized: "aki.streak.risk.label", defaultValue: "Стрик · %@"), days(streak.days)),
                 big: timeLeft(minutes: day.minutesLeft),
-                caption: String(localized: "aki.streak.risk.cap", defaultValue: "до полуночи — запиши хоть одну трату"),
+                caption: String(localized: "aki.streak.risk.cap", defaultValue: "запиши трату или отметь день без трат"),
                 progress: 0,
-                foot: String(localized: "aki.streak.risk.foot", defaultValue: "записей нет")
+                foot: String(localized: "aki.streak.risk.foot", defaultValue: "заморозок нет")
             )
         }
         if streak.days == 0 {
-            let broken = streak.brokenRun > 0
+            let paused = streak.brokenRun > 0
             return AkiCard(
-                mood: broken ? .sad : mood, label: label, big: "0",
-                caption: broken
-                    ? String(format: String(localized: "aki.streak.broken.cap", defaultValue: "было %@. начнём заново?"), days(streak.brokenRun))
+                mood: mood, label: label, big: paused ? days(streak.brokenRun) : "0",
+                caption: paused
+                    ? String(localized: "aki.streak.paused.cap", defaultValue: "серия на паузе · верни её в Akifi")
                     : String(localized: "aki.streak.zero.cap", defaultValue: "запиши трату — начнём стрик"),
                 progress: 0,
                 foot: streak.best > 0
@@ -183,12 +183,18 @@ enum AkiCopy {
         return AkiCard(
             mood: mood, label: label, big: days(streak.days),
             caption: streak.recordedToday
-                ? String(localized: "aki.streak.cap", defaultValue: "подряд записываешь траты")
-                : String(localized: "aki.streak.cap.pending", defaultValue: "подряд. запиши и сегодня"),
+                ? String(localized: "aki.streak.cap", defaultValue: "подряд ведёшь учёт")
+                : streak.frozenSinceLast.isEmpty
+                    ? String(localized: "aki.streak.cap.pending", defaultValue: "подряд. отметь и сегодня")
+                    : String(localized: "aki.streak.cap.frozen", defaultValue: "заморозка сохранила серию"),
             progress: streak.progress,
-            foot: left > 0
-                ? String(format: String(localized: "aki.streak.toMilestone", defaultValue: "до вехи %@"), days(left))
-                : ""
+            foot: streak.freezes > 0
+                ? (left > 0
+                    ? String(format: String(localized: "aki.streak.freezes", defaultValue: "❄️ %lld · до вехи %@"), streak.freezes, days(left))
+                    : "❄️ \(streak.freezes)")
+                : left > 0
+                    ? String(format: String(localized: "aki.streak.toMilestone", defaultValue: "до вехи %@"), days(left))
+                    : ""
         )
     }
 
@@ -280,9 +286,7 @@ enum AkiCopy {
         case .party:
             return String(format: String(localized: "aki.head.party", defaultValue: "Веха: %@ подряд!"), days(streak.days))
         case .nudge:
-            return String(format: String(localized: "aki.head.nudge", defaultValue: "Сегодня ни одной записи. Стрик %@ сгорит в 23:59"), days(streak.days))
-        case .sad:
-            return String(localized: "aki.head.sad", defaultValue: "Стрик прервался. Начнём заново?")
+            return String(format: String(localized: "aki.head.nudge", defaultValue: "Сегодня ещё нет записей. Отметь день — и серия %@ продолжится"), days(streak.days))
         default:
             break
         }
@@ -325,7 +329,7 @@ enum AkiCopy {
     /// The Lock Screen's one line.
     static func inline(_ s: SharedSnapshot, day: AkiDay) -> String {
         if day.streak.atRisk, day.isEvening {
-            return String(localized: "aki.inline.nudge", defaultValue: "Стрик сгорит в 23:59")
+            return String(localized: "aki.inline.nudge", defaultValue: "Отметь сегодняшний день")
         }
         if let exhausted = day.exhausted {
             return exhausted.overspend > 0
@@ -358,7 +362,7 @@ enum AkiCopy {
     // MARK: Week
 
     struct WeekDay: Equatable, Sendable, Identifiable {
-        enum State: Sendable { case done, today, missed, future }
+        enum State: Sendable { case done, frozen, today, missed, future }
         let id: String
         /// «Пн».
         let label: String
@@ -374,13 +378,15 @@ enum AkiCopy {
         let today = cal.startOfDay(for: date)
         guard let start = cal.dateInterval(of: .weekOfYear, for: today)?.start else { return [] }
         var recorded = Set(s.recentEntryDays ?? [])
+        var frozen = Set(s.recentFrozenDays ?? [])
         // Payloads without the day list: the run still marks its days.
         let streak = AkiStreak.resolve(
             run: s.streakRun ?? s.currentStreak,
             lastDay: s.streakLastDay ?? (s.currentStreak > 0 ? s.effectiveDayKey : nil),
-            best: 0, on: date, calendar: calendar
+            best: 0, freezes: s.streakFreezes ?? 0, on: date, calendar: calendar
         )
-        if streak.days > 0 {
+        frozen.formUnion(streak.frozenSinceLast)
+        if s.recentEntryDays == nil, streak.days > 0 {
             let offset = streak.recordedToday ? 0 : 1
             for i in 0..<min(streak.days, 7) {
                 if let d = cal.date(byAdding: .day, value: -(i + offset), to: today) {
@@ -397,6 +403,8 @@ enum AkiCopy {
             let state: WeekDay.State
             if recorded.contains(key) {
                 state = .done
+            } else if frozen.contains(key) {
+                state = .frozen
             } else if d == today {
                 state = .today
             } else {

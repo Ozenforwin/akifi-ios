@@ -48,6 +48,8 @@ struct AkifiApp: App {
                     await appViewModel.dataStore.reloadIfStale(
                         newestNotificationAt: await ForegroundRefresh.newestDeliveredNotification()
                     )
+                    // «День без трат» marks from another device.
+                    await NoSpendDaysStore.shared.refresh(userId: appViewModel.dataStore.profile?.id)
                 }
             case .background:
                 // Debounced widget snapshot and background cache writes must

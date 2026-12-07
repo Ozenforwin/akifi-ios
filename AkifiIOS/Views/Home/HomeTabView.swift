@@ -161,6 +161,7 @@ struct HomeTabView: View {
             .background(Color(.systemGroupedBackground))
             .refreshable {
                 await dataStore.loadAll()
+                await NoSpendDaysStore.shared.refresh(userId: dataStore.profile?.id)
                 await dataStore.accountMembership.refresh(viewerId: dataStore.profile?.id, force: true)
                 // «Доступно сегодня» comes from the server's budget numbers;
                 // an explicit pull asks for them again (Y2).

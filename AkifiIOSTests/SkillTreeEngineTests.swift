@@ -7,7 +7,7 @@ final class SkillTreeEngineTests: XCTestCase {
         SkillTreeEngine.Input(
             transactions: [], accounts: [], categories: [],
             budgets: [], subscriptions: [], goals: [],
-            currentStreak: 0, hasExportedReport: false
+            bestStreak: 0, hasExportedReport: false
         )
     }
 
@@ -43,7 +43,7 @@ final class SkillTreeEngineTests: XCTestCase {
             transactions: [tx()], accounts: input.accounts,
             categories: input.categories, budgets: input.budgets,
             subscriptions: input.subscriptions, goals: input.goals,
-            currentStreak: 0, hasExportedReport: false
+            bestStreak: 0, hasExportedReport: false
         )
         XCTAssertTrue(SkillTreeEngine.unlockedNodes(input).contains(.firstTransaction))
     }
@@ -56,7 +56,7 @@ final class SkillTreeEngineTests: XCTestCase {
         let input = SkillTreeEngine.Input(
             transactions: [], accounts: [], categories: [],
             budgets: [budget], subscriptions: [], goals: [],
-            currentStreak: 0, hasExportedReport: false
+            bestStreak: 0, hasExportedReport: false
         )
         XCTAssertFalse(SkillTreeEngine.unlockedNodes(input).contains(.firstBudget))
 
@@ -64,7 +64,7 @@ final class SkillTreeEngineTests: XCTestCase {
         let input2 = SkillTreeEngine.Input(
             transactions: [tx()], accounts: [account()], categories: [],
             budgets: [budget], subscriptions: [], goals: [],
-            currentStreak: 0, hasExportedReport: false
+            bestStreak: 0, hasExportedReport: false
         )
         let unlocked = SkillTreeEngine.unlockedNodes(input2)
         XCTAssertTrue(unlocked.contains(.firstTransaction))
@@ -77,7 +77,7 @@ final class SkillTreeEngineTests: XCTestCase {
         let input = SkillTreeEngine.Input(
             transactions: txs, accounts: [], categories: [],
             budgets: [], subscriptions: [], goals: [],
-            currentStreak: 100, hasExportedReport: false
+            bestStreak: 100, hasExportedReport: false
         )
         let unlocked = SkillTreeEngine.unlockedNodes(input)
         XCTAssertTrue(unlocked.contains(.streak7))
@@ -89,14 +89,14 @@ final class SkillTreeEngineTests: XCTestCase {
         let input = SkillTreeEngine.Input(
             transactions: [tx()], accounts: [account()], categories: [category()],
             budgets: [], subscriptions: [], goals: [],
-            currentStreak: 0, hasExportedReport: false
+            bestStreak: 0, hasExportedReport: false
         )
         XCTAssertFalse(SkillTreeEngine.unlockedNodes(input).contains(.expertReporter))
 
         let input2 = SkillTreeEngine.Input(
             transactions: [tx()], accounts: [account()], categories: [category()],
             budgets: [], subscriptions: [], goals: [],
-            currentStreak: 0, hasExportedReport: true
+            bestStreak: 0, hasExportedReport: true
         )
         XCTAssertTrue(SkillTreeEngine.unlockedNodes(input2).contains(.expertReporter))
     }

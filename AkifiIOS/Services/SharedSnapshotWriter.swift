@@ -49,36 +49,20 @@ enum SharedSnapshotWriter {
     /// Internal (not private) so tests can check what the widget gets.
     /// `now` and `hiddenBalanceIds` are seams for tests; production reads
     /// the clock and the Home card's eye toggles.
-    /// The newest day with an entry (never after `today`), the run of
-    /// consecutive days ending there, and the entry days among the last 14.
-    nonisolated static func streakDays(
-        _ transactions: [Transaction], today: String,
+    /// The days of `days` among the 14 ending `today`, ascending — the
+    /// week row of the large widget.
+    nonisolated static func recentDays(
+        _ days: Set<String>, today: String,
         calendar: Calendar = SharedSnapshot.dayCalendar
-    ) -> (run: Int, lastDay: String?, recent: [String]) {
-        let days = Set(transactions.map { String($0.date.prefix(10)) }.filter { $0 <= today })
-        guard let last = days.max() else { return (0, nil, []) }
-        func date(_ key: String) -> Date? {
-            let p = key.split(separator: "-").compactMap { Int($0) }
-            guard p.count == 3 else { return nil }
-            return calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
-        }
-        var run = 0
-        if var cursor = date(last) {
-            while days.contains(SharedSnapshot.dayKey(for: cursor, calendar: calendar)) {
-                run += 1
-                guard let previous = calendar.date(byAdding: .day, value: -1, to: cursor) else { break }
-                cursor = previous
-            }
-        }
+    ) -> [String] {
+        guard let end = SharedSnapshot.date(fromDayKey: today, calendar: calendar) else { return [] }
         var recent: [String] = []
-        if let end = date(today) {
-            for offset in 0..<14 {
-                guard let day = calendar.date(byAdding: .day, value: -offset, to: end) else { continue }
-                let key = SharedSnapshot.dayKey(for: day, calendar: calendar)
-                if days.contains(key) { recent.append(key) }
-            }
+        for offset in 0..<14 {
+            guard let day = calendar.date(byAdding: .day, value: -offset, to: end) else { continue }
+            let key = SharedSnapshot.dayKey(for: day, calendar: calendar)
+            if days.contains(key) { recent.append(key) }
         }
-        return (max(run, 1), last, recent.sorted())
+        return recent.sorted()
     }
 
     static func buildSnapshot(
@@ -176,10 +160,11 @@ enum SharedSnapshotWriter {
         let dailyLimitLeftover = norm.leftover
         let dailyLimitPeriodEnd = norm.info.periodEnd
 
-        // ── Streak ──
-        let streak = StreakTracker.currentStreak(from: dataStore.transactions)
-        let nextMilestone = StreakTracker.milestones.first(where: { $0 > streak })
-            ?? (StreakTracker.milestones.last ?? 365)
+        // ── Streak ── (`StreakTracker`: own entries + «без трат», freezes)
+        let streakHistory = StreakTracker.history(dataStore: dataStore, now: now)
+        let streakNow = AkiStreak.resolve(streakHistory, on: now)
+        let streak = streakNow.days
+        let nextMilestone = streakNow.nextMilestone
 
         var snapshot = SharedSnapshot(
             schemaVersion: SharedSnapshot.currentSchemaVersion,
@@ -200,14 +185,19 @@ enum SharedSnapshotWriter {
             todayNet: todayNet,
             netWorth: nil  // reserved for future widget
         )
-        // The streak by day (1.6.1): the newest day with an entry and the
-        // run ending there — the widgets derive «alive / burns tonight /
-        // broke yesterday» from them on any later date.
-        let streakDays = Self.streakDays(dataStore.transactions, today: todayStr)
-        snapshot.streakRun = streakDays.run
-        snapshot.streakLastDay = streakDays.lastDay
-        snapshot.bestStreak = max(StreakTracker.maxStreakReached(), streakDays.run)
-        snapshot.recentEntryDays = streakDays.recent
+        // The streak by day (1.6.1, freezes 1.6.5): the run as it stood on
+        // its last counted day — the widgets derive «alive / frozen / ends
+        // tonight / paused» from it on any later date.
+        snapshot.streakRun = streakHistory.run
+        snapshot.streakLastDay = streakHistory.lastDay
+        snapshot.bestStreak = StreakTracker.best(streakHistory)
+        snapshot.streakFreezes = streakHistory.freezes
+        let counted = StreakTracker.countedDays(
+            transactions: dataStore.transactions, userId: dataStore.profile?.id,
+            noSpendDays: NoSpendDaysStore.shared.days
+        )
+        snapshot.recentEntryDays = Self.recentDays(counted, today: todayStr)
+        snapshot.recentFrozenDays = Self.recentDays(Set(streakHistory.frozenDays), today: todayStr)
 
         // Y11: the widget zeroes "today" and re-spreads the allowance when
         // it renders on a later day than this one.
@@ -362,7 +352,9 @@ enum SharedSnapshotWriter {
             || old.hidesLockScreenAmounts != new.hidesLockScreenAmounts {
             kinds.insert(AkifiWidgetKind.dailyLimit)
         }
-        if old.currentStreak != new.currentStreak || old.nextMilestone != new.nextMilestone {
+        if old.currentStreak != new.currentStreak || old.nextMilestone != new.nextMilestone
+            || old.streakRun != new.streakRun || old.streakLastDay != new.streakLastDay
+            || old.streakFreezes != new.streakFreezes {
             kinds.insert(AkifiWidgetKind.streak)
         }
         if currencyChanged || old.todayIncome != new.todayIncome || old.todayExpense != new.todayExpense
@@ -388,6 +380,7 @@ enum SharedSnapshotWriter {
         if !kinds.isDisjoint(with: AkifiWidgetKind.aki)
             || old.streakRun != new.streakRun || old.streakLastDay != new.streakLastDay
             || old.bestStreak != new.bestStreak || old.recentEntryDays != new.recentEntryDays
+            || old.streakFreezes != new.streakFreezes || old.recentFrozenDays != new.recentFrozenDays
             || hidden(old.accounts) != hidden(new.accounts) || old.repeatItems != new.repeatItems {
             kinds.formUnion(AkifiWidgetKind.aki)
         }
