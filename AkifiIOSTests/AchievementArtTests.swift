@@ -263,4 +263,11 @@ final class AchievementArtTests: XCTestCase {
         XCTAssertNil(welcome.numeral)
         XCTAssertEqual(welcome.symbol, "hand.wave.fill")
     }
+
+    @MainActor
+    func testEveryTierIsNamedUnderTheShapes() {
+        let names = [AchievementTier.bronze, .silver, .gold, .diamond].map(AchievementTierLadder.name(of:))
+        XCTAssertEqual(Set(names).count, 4, "four different words")
+        XCTAssertFalse(names.contains { $0.isEmpty || $0.hasPrefix("achievements.tier") }, "no raw keys")
+    }
 }

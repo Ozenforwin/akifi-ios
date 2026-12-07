@@ -402,7 +402,29 @@ struct AchievementTierLadder: View {
 
     private static let tiers: [AchievementTier] = [.bronze, .silver, .gold, .diamond]
 
+    /// «Бронза» … «Бриллиант» under the shapes — the shapes alone don't say
+    /// which tier is which.
+    static func name(of tier: AchievementTier) -> String {
+        switch tier {
+        case .bronze: String(localized: "achievements.tier.bronze")
+        case .silver: String(localized: "achievements.tier.silver")
+        case .gold: String(localized: "achievements.tier.gold")
+        case .diamond: String(localized: "achievements.tier.diamond")
+        }
+    }
+
     var body: some View {
+        VStack(spacing: 4) {
+            shapes
+            Text(Self.name(of: tier))
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.name(of: tier))
+    }
+
+    private var shapes: some View {
         HStack(spacing: mark * 0.6) {
             ForEach(Self.tiers, id: \.self) { item in
                 let silhouette = AchievementArt.silhouette(for: item)
