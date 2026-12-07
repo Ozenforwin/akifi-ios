@@ -270,4 +270,22 @@ final class AchievementArtTests: XCTestCase {
         XCTAssertEqual(Set(names).count, 4, "four different words")
         XCTAssertFalse(names.contains { $0.isEmpty || $0.hasPrefix("achievements.tier") }, "no raw keys")
     }
+
+    /// iOS 27 drew the bronze and gold faces — circles smaller than the
+    /// badge — as frame-sized rounded squares spilling out of the rim. The
+    /// circles are arcs now; they stay centred and inside the rim.
+    func testRoundFacesSitInsideTheRim() throws {
+        let rect = CGRect(x: 0, y: 0, width: 80, height: 80)
+        for silhouette in [AchievementArt.Silhouette.medal, .rosette] {
+            let face = BadgeGeometry.path(silhouette, part: .face, inset: 0, in: rect).boundingRect
+            let radius = 80 * BadgeGeometry.faceRadius(silhouette)
+            XCTAssertEqual(face.midX, 40, accuracy: 0.01)
+            XCTAssertEqual(face.midY, 40, accuracy: 0.01)
+            XCTAssertEqual(face.width, radius * 2, accuracy: 0.01)
+            XCTAssertEqual(face.height, radius * 2, accuracy: 0.01)
+        }
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let source = try String(contentsOf: root.appendingPathComponent("AkifiIOS/Views/Achievements/AchievementBadgeArt.swift"), encoding: .utf8)
+        XCTAssertFalse(source.contains("Path(ellipseIn:"), "an ellipse Shape renders wrong on iOS 27 — build circles from arcs")
+    }
 }

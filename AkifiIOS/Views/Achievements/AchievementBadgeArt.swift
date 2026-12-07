@@ -385,8 +385,15 @@ enum BadgeGeometry {
         return path
     }
 
-    private static func circle(_ center: CGPoint, _ radius: CGFloat) -> Path {
-        Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+    /// A circle built from an arc, never an ellipse path: iOS 27 draws a
+    /// gradient-filled ellipse Shape smaller than its frame as a rounded
+    /// square the size of the frame, shifted to the ellipse's origin — the
+    /// bronze and gold faces spilled out of their rims (2026-12-07).
+    static func circle(_ center: CGPoint, _ radius: CGFloat) -> Path {
+        var path = Path()
+        path.addArc(center: center, radius: max(radius, 0), startAngle: .zero, endAngle: .degrees(360), clockwise: false)
+        path.closeSubpath()
+        return path
     }
 }
 
