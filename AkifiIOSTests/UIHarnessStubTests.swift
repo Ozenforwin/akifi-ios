@@ -66,12 +66,12 @@ final class UIHarnessStubTests: XCTestCase {
 
     func test_stub_honoursOffsetAndLimit() throws {
         let second = try get("/rest/v1/achievements?offset=2&limit=3")
-        XCTAssertEqual(try rows(second).map { $0["id"] as? String }, ["ach-3", "ach-4", "ach-5"])
-        XCTAssertEqual(second.headers["Content-Range"], "2-4/9")
+        XCTAssertEqual(try rows(second).map { $0["id"] as? String }, ["ach-streak_7", "ach-streak_30", "ach-streak_90"])
+        XCTAssertEqual(second.headers["Content-Range"], "2-4/21")
 
-        let pastEnd = try get("/rest/v1/achievements?offset=9&limit=1000")
+        let pastEnd = try get("/rest/v1/achievements?offset=21&limit=1000")
         XCTAssertEqual(try rows(pastEnd).count, 0)
-        XCTAssertEqual(pastEnd.headers["Content-Range"], "*/9")
+        XCTAssertEqual(pastEnd.headers["Content-Range"], "*/21")
     }
 
     func test_stub_appliesEqFilters() throws {
@@ -113,9 +113,18 @@ final class UIHarnessStubTests: XCTestCase {
         XCTAssertEqual(challenges.map(\.type), [.noCafe, .weeklyAmount, .categoryLimit])
         XCTAssertEqual(challenges[1].targetAmount, 20_000_00)
 
-        XCTAssertEqual(UIHarnessFixtures.decode(Achievement.self, table: "achievements").count, 9)
+        // The badge wall: real catalogue rows, every tier, earned and not,
+        // counting progress, a hidden secret.
+        let achievements = UIHarnessFixtures.decode(Achievement.self, table: "achievements")
+        XCTAssertEqual(achievements.count, 21)
+        XCTAssertEqual(Set(achievements.map(\.tier.rawValue)), ["bronze", "silver", "gold", "diamond"])
+        XCTAssertTrue(achievements.allSatisfy { AchievementArt.symbolsByKey[$0.key] != nil }, "keys from the real catalogue")
         let progress = UIHarnessFixtures.decode(UserAchievement.self, table: "user_achievements")
-        XCTAssertEqual(progress.filter { $0.unlockedAt != nil }.count, 4)
+        let unlocked = Set(progress.filter { $0.unlockedAt != nil }.map(\.achievementId))
+        XCTAssertEqual(unlocked.count, 13)
+        XCTAssertTrue(progress.contains { $0.unlockedAt == nil && $0.progress > 0 })
+        XCTAssertTrue(achievements.contains { $0.isSecret && !unlocked.contains($0.id) })
+        XCTAssertTrue(achievements.contains { $0.isSecret && unlocked.contains($0.id) })
 
         let categories = UIHarnessFixtures.decode(AkifiIOS.Category.self, table: "categories")
         XCTAssertEqual(categories.count, 7)
