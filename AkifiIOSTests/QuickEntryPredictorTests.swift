@@ -395,6 +395,27 @@ final class QuickEntryRecurringTests: XCTestCase {
         XCTAssertEqual(matched.first?.currencyCode, "LKR")
     }
 
+    // MARK: Repeat by the typed words
+
+    /// «Алименты» → the entry with its amount (Vladimir, 2026-12-08:
+    /// «напишу алименты — категорию предложит, а сумму нет»). The start of
+    /// the word is enough; other words bring nothing.
+    func testTypedWordsOfferTheEntryWithItsAmount() {
+        let context = QE.context(categories: [QE.cafe, QE.groceries, QE.taxi, QE.kids], transactions: QE.monthlyAlimonyHistory())
+        let matched = QuickEntryPredictor.repeatCandidates(
+            context: context, type: .expense, limit: 6, now: QE.now, words: QuickEntryText.matchKeys("Алименты")
+        )
+        XCTAssertEqual(matched.map(\.description), ["Алименты"])
+        XCTAssertEqual(matched.first?.amount, 15000)
+        XCTAssertEqual(matched.first?.categoryId, "cat-kids")
+
+        let start = QuickEntryPredictor.repeatCandidates(context: context, type: .expense, now: QE.now, words: QuickEntryText.matchKeys("алим"))
+        XCTAssertEqual(start.first?.amount, 15000)
+        XCTAssertTrue(QuickEntryPredictor.repeatCandidates(context: context, type: .expense, now: QE.now, words: QuickEntryText.matchKeys("абонемент")).isEmpty)
+        XCTAssertTrue(QuickEntryPredictor.repeatCandidates(context: context, type: .income, now: QE.now, words: QuickEntryText.matchKeys("Алименты")).isEmpty,
+                      "an expense is never offered as income")
+    }
+
     func testAnAmountNeverEnteredOffersNothing() {
         let context = QE.context(categories: [QE.cafe, QE.groceries, QE.taxi, QE.kids], transactions: QE.monthlyAlimonyHistory())
         XCTAssertTrue(QuickEntryPredictor.repeatCandidates(context: context, type: .expense, now: QE.now, amount: 777).isEmpty)

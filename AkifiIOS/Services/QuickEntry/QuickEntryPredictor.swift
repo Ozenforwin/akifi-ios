@@ -412,17 +412,26 @@ enum QuickEntryPredictor {
     /// `amountRepeatHalfLifeDays`; the user's one-offs follow, newest first.
     /// Vladimir, 2026-11-28: «ввожу 15000 — он не подсказывает, что это
     /// повторить алименты».
+    ///
+    /// `words` (the field holds words and no amount — «Алименты»): only
+    /// patterns whose description or merchant has every typed word (match
+    /// keys; a typed word may be the start of one — «алим»), ranked like
+    /// the amount's: the amount comes with the tap. Vladimir, 2026-12-08:
+    /// «напишу алименты — категорию предложит, а сумму нет».
     static func repeatCandidates(
         context: QuickEntryContext,
         type: TransactionType? = nil,
         limit: Int = 6,
         now: Date = Date(),
         amount: Decimal? = nil,
-        currencyCode: String? = nil
+        currencyCode: String? = nil,
+        words: [String]? = nil
     ) -> [QuickEntryRepeatItem] {
         guard limit > 0 else { return [] }
         let typedCurrency = amount == nil ? nil : currencyCode?.uppercased()
-        let halfLife = amount == nil ? repeatHalfLifeDays : amountRepeatHalfLifeDays
+        let words = words.flatMap { $0.isEmpty ? nil : $0 }
+        let picked = amount != nil || words != nil
+        let halfLife = picked ? amountRepeatHalfLifeDays : repeatHalfLifeDays
 
         struct Pattern {
             var rows: [QuickEntryHistoryItem] = []   // newest first
@@ -456,6 +465,7 @@ enum QuickEntryPredictor {
             guard !item.text.isEmpty || item.categoryId != nil else { continue }
             if let amount, item.entryAmount != amount { continue }
             if let typedCurrency, currency != typedCurrency { continue }
+            if let words, !hasEvery(words, in: item.keys) { continue }
             let key = [item.type.rawValue, accountId, item.categoryId ?? "-", "\(item.entryAmount)", currency]
                 .joined(separator: "|")
             if patterns[key] == nil {
@@ -483,7 +493,7 @@ enum QuickEntryPredictor {
             // The typed currency settles it; otherwise one the account
             // still uses (a trip's 15 000 rupees aren't offered at home).
             let currencyFits = typedCurrency != nil || isInPlay(currency, on: accountId)
-            if amount != nil {
+            if picked {
                 guard currencyFits else { continue }
                 if pattern.rows.count >= repeatMinUses {
                     habits.append((key, pattern.score))
@@ -525,6 +535,12 @@ enum QuickEntryPredictor {
                 useCount: pattern.rows.count
             )
         }
+    }
+
+    /// Every typed word is in the row's words: equal, or the start of one
+    /// (`QuickEntryText.similarity` ≥ 0.9 — «алим» / «алименты»).
+    static func hasEvery(_ typed: [String], in keys: [String]) -> Bool {
+        typed.allSatisfy { word in keys.contains { QuickEntryText.similarity(word, $0) >= 0.9 } }
     }
 
     /// The description a pattern repeats with: the one its described rows

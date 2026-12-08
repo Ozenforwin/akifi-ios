@@ -1479,6 +1479,11 @@ struct TransactionFormView: View {
                     )
                     try await appViewModel.dataStore.updateTransaction(id: tx.id, input)
                 }
+                // An Apple Pay payment moved to another account: its card
+                // books there next time (`CardAccountMemory.corrected`).
+                if selectedAccountId != tx.accountId || sourceChanged {
+                    CardAccountMemory.corrected(transactionId: tx.id, accountId: selectedAccountId, paymentSourceId: resolvedNewSource)
+                }
             } else {
                 // Resolve payment source — only record it when target is shared AND source != target.
                 let resolvedPaymentSource = resolvedPaymentSource()

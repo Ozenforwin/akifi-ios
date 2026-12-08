@@ -223,6 +223,36 @@ enum CardAccountMemory {
         return sourceId
     }
 
+    /// Operations filed from the inbox and their card, newest last — so a
+    /// later move of one to another account teaches the card too.
+    static let filedKey = "applePay.filedTransactions"
+    static let filedLimit = 300
+
+    /// A payment of `card` was filed as `transactionId`.
+    static func noteFiled(transactionId: String, card: String?, defaults: UserDefaults = .standard) {
+        guard let card = PendingPayment.clean(card)?.lowercased() else { return }
+        let id = transactionId.lowercased()
+        var filed = (defaults.array(forKey: filedKey) as? [[String]] ?? []).filter { $0.first != id }
+        filed.append([id, card])
+        defaults.set(Array(filed.suffix(filedLimit)), forKey: filedKey)
+    }
+
+    /// The card an inbox-filed operation was paid with; nil for any other.
+    static func filedCard(transactionId: String, defaults: UserDefaults = .standard) -> String? {
+        let id = transactionId.lowercased()
+        return (defaults.array(forKey: filedKey) as? [[String]])?.last { $0.first == id }?.last
+    }
+
+    /// The user moved an operation to another account (or «Оплачено с»)
+    /// after filing it — the account was wrong and was fixed in the
+    /// operation, while the card kept booking to the wrong one (device
+    /// feedback 2026-12-08). If it came from the inbox, its card books there
+    /// from now on.
+    static func corrected(transactionId: String, accountId: String?, paymentSourceId: String?, defaults: UserDefaults = .standard) {
+        guard let card = filedCard(transactionId: transactionId, defaults: defaults) else { return }
+        remember(card: card, accountId: accountId, paymentSourceId: paymentSourceId, defaults: defaults)
+    }
+
     static func accountId(for card: String?, context: QuickEntryContext, defaults: UserDefaults = .standard) -> String? {
         guard let card = PendingPayment.clean(card) else { return nil }
         let map = defaults.dictionary(forKey: key) as? [String: String] ?? [:]
@@ -246,6 +276,22 @@ enum PendingPaymentPlanner {
         case merchantKind
         /// Nothing fits: the user picks one.
         case none
+        /// The user picked it in the inbox.
+        case chosen
+    }
+
+    /// What the user changed in the inbox row before filing it: a category
+    /// (a pick only fills the row — «Записать» files it; it used to file at
+    /// once, on whatever account was guessed — device feedback 2026-12-08)
+    /// and the account.
+    struct Choice: Equatable, Sendable {
+        var categoryId: String?
+        var accountId: String?
+
+        init(categoryId: String? = nil, accountId: String? = nil) {
+            self.categoryId = categoryId
+            self.accountId = accountId
+        }
     }
 
     struct Plan {
@@ -266,10 +312,21 @@ enum PendingPaymentPlanner {
         for payment: PendingPayment,
         context: QuickEntryContext,
         sharedAccountIds: Set<String> = [],
+        choice: Choice = Choice(),
         defaults: UserDefaults = .standard,
         now: Date = Date()
     ) -> Plan {
-        var plan = categorized(payment, context: context, defaults: defaults, now: now)
+        // An account picked in the row, while it still exists.
+        let accountId = choice.accountId.flatMap { context.account($0)?.id }
+        var plan: Plan
+        if let picked = choice.categoryId, context.displayCategory(picked) != nil {
+            plan = Plan(
+                draft: draft(for: payment, context: context, category: .category(picked), accountId: accountId, defaults: defaults, now: now),
+                categoryOrigin: .chosen
+            )
+        } else {
+            plan = categorized(payment, context: context, accountId: accountId, defaults: defaults, now: now)
+        }
         if plan.draft.type == .expense {
             plan.paymentSourceId = CardAccountMemory.paymentSourceId(
                 for: payment.card, accountId: plan.draft.accountId, context: context,
@@ -279,14 +336,14 @@ enum PendingPaymentPlanner {
         return plan
     }
 
-    private static func categorized(_ payment: PendingPayment, context: QuickEntryContext, defaults: UserDefaults, now: Date) -> Plan {
-        let automatic = draft(for: payment, context: context, category: .automatic, defaults: defaults, now: now)
+    private static func categorized(_ payment: PendingPayment, context: QuickEntryContext, accountId: String?, defaults: UserDefaults, now: Date) -> Plan {
+        let automatic = draft(for: payment, context: context, category: .automatic, accountId: accountId, defaults: defaults, now: now)
         if automatic.categoryId != nil { return Plan(draft: automatic, categoryOrigin: .records) }
         guard let guessed = MerchantCategoryGuess.categoryId(merchant: payment.merchant, categories: context.displayCategories(for: .expense)) else {
             return Plan(draft: automatic, categoryOrigin: .none)
         }
         return Plan(
-            draft: draft(for: payment, context: context, category: .category(guessed), defaults: defaults, now: now),
+            draft: draft(for: payment, context: context, category: .category(guessed), accountId: accountId, defaults: defaults, now: now),
             categoryOrigin: .merchantKind
         )
     }
@@ -298,13 +355,16 @@ enum PendingPaymentPlanner {
     /// The same payment filed under the category the user picked in the
     /// inbox («Выбрать категорию»).
     static func draft(for payment: PendingPayment, categoryId: String, context: QuickEntryContext, defaults: UserDefaults = .standard, now: Date = Date()) -> QuickEntryDraft {
-        draft(for: payment, context: context, category: .category(categoryId), defaults: defaults, now: now)
+        draft(for: payment, context: context, category: .category(categoryId), accountId: nil, defaults: defaults, now: now)
     }
 
+    /// `accountId` — picked in the row; nil = the card's account
+    /// (`CardAccountMemory`) or the usual default.
     private static func draft(
         for payment: PendingPayment,
         context: QuickEntryContext,
         category: QuickEntryOverrides.CategoryChoice,
+        accountId: String?,
         defaults: UserDefaults,
         now: Date
     ) -> QuickEntryDraft {
@@ -318,7 +378,7 @@ enum PendingPaymentPlanner {
                 amount: payment.amount,
                 currencyCode: currency,
                 currencyDefault: currency.map { .code($0) } ?? .account,
-                accountId: CardAccountMemory.accountId(for: payment.card, context: context, defaults: defaults),
+                accountId: accountId ?? CardAccountMemory.accountId(for: payment.card, context: context, defaults: defaults),
                 category: category,
                 date: payment.date,
                 description: merchant
@@ -329,15 +389,16 @@ enum PendingPaymentPlanner {
     }
 
     /// The full form, prefilled the same way («Изменить»), «Оплачено с»
-    /// included.
+    /// and what was already picked in the row included.
     static func formPrefill(
         for payment: PendingPayment,
         context: QuickEntryContext,
         sharedAccountIds: Set<String> = [],
+        choice: Choice = Choice(),
         defaults: UserDefaults = .standard,
         now: Date = Date()
     ) -> TransactionFormPrefill {
-        let plan = plan(for: payment, context: context, sharedAccountIds: sharedAccountIds, defaults: defaults, now: now)
+        let plan = plan(for: payment, context: context, sharedAccountIds: sharedAccountIds, choice: choice, defaults: defaults, now: now)
         let draft = plan.draft
         let accountCurrency = context.account(draft.accountId)?.currency.uppercased() ?? context.fallbackCurrency
         let entry = draft.currencyCode.uppercased()

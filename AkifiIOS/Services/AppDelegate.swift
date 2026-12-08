@@ -63,7 +63,9 @@ final class NotificationDelegate: NSObject, MessagingDelegate, UNUserNotificatio
         if notification.request.trigger is UNPushNotificationTrigger {
             Task { @MainActor in PushArrivals.shared.arrived() }
         }
-        completionHandler([.banner, .badge, .sound])
+        // No number on the icon while the app is open: the bell's dot
+        // says it (`AppIconBadge`).
+        completionHandler([.banner, .sound])
     }
 
     // Handle push tap — deep link to relevant screen

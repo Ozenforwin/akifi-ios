@@ -124,6 +124,30 @@ final class QuickEntrySheetTests: XCTestCase {
         XCTAssertEqual(model.appliedRepeatId, alimony.id)
     }
 
+    /// Vladimir, 2026-12-08: «напишу алименты — категорию предложит, а
+    /// сумму нет». The words bring the entries described that way, with
+    /// their amount, one tap away.
+    func testTypingWordsOffersTheEntriesDescribedThatWayWithTheirAmount() throws {
+        let model = makeModel(context: QE.context(categories: [QE.cafe, QE.groceries, QE.taxi, QE.kids],
+                                                  transactions: QE.monthlyAlimonyHistory()))
+        model.text = "Алименты"
+        XCTAssertNil(model.draft.amount)
+        XCTAssertFalse(model.canSave)
+        XCTAssertTrue(model.showsRepeatStrip)
+        let alimony = try XCTUnwrap(model.repeatCandidates.first)
+        XCTAssertEqual(alimony.amount, 15000)
+        XCTAssertEqual(alimony.categoryId, "cat-kids")
+
+        model.applyRepeat(alimony)
+        XCTAssertEqual(model.draft.amount, 15000)
+        XCTAssertEqual(model.draft.description, "Алименты")
+        XCTAssertTrue(model.canSave)
+        XCTAssertTrue(model.repeatCandidates.contains { $0.id == alimony.id }, "the applied item stays, selected")
+
+        model.text = "абонемент"
+        XCTAssertFalse(model.showsRepeatStrip, "words never entered bring nothing")
+    }
+
     func testAnAmountWithWordsOrNeverEnteredHidesTheStrip() {
         let model = makeModel(context: QE.context(categories: [QE.cafe, QE.groceries, QE.taxi, QE.kids],
                                                   transactions: QE.monthlyAlimonyHistory()))

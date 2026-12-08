@@ -12,6 +12,7 @@ import Foundation
 /// |---|---|
 /// | `empty` | expense mode, nothing typed (the «Повторить» strip shows) |
 /// | `typed` | «кофе 300» typed (Кафе preselected from the history) |
+/// | `words` | «такси» typed, no amount — «Повторить» offers the taxi rides with their amounts |
 /// | `voice` | voice mode with a scripted recognizer: «такси 450» heard, still listening |
 /// | `repeat` | the first «Повторить» item applied |
 /// | `toast` | «кофе 300» saved (offline queue) — the «Записано · Отменить» toast |
@@ -108,6 +109,7 @@ enum UIHarnessQuickEntry {
         switch state {
         case "empty", "repeat": QuickEntryRequest(mode: .expense, source: .link)
         case "typed", "toast": QuickEntryRequest(mode: .expense, source: .link, text: "кофе 300")
+        case "words": QuickEntryRequest(mode: .expense, source: .link, text: "такси")
         case "voice": QuickEntryRequest(mode: .voice, source: .link)
         default: nil
         }

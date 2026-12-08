@@ -154,11 +154,12 @@ final class QuickEntrySheetModel {
     @ObservationIgnored private var hasPrefilledOverrides = false
     @ObservationIgnored private var isSettingTextProgrammatically = false
     @ObservationIgnored private var repeatCache: [TransactionType: [QuickEntryRepeatItem]] = [:]
-    /// Repeats picked by a typed amount, per «type|amount|currency».
+    /// Repeats picked by a typed amount («type|amount|currency») or by typed
+    /// words («type|words|…»).
     @ObservationIgnored private var amountRepeatCache: [String: [QuickEntryRepeatItem]] = [:]
-    /// The amount-picked list last shown: it stays while one of its items
-    /// is applied (the phrase then has words, the general list may not
-    /// hold that item).
+    /// The amount- or words-picked list last shown: it stays while one of
+    /// its items is applied (the phrase changes then, the general list may
+    /// not hold that item).
     @ObservationIgnored private var lastAmountRepeats: [QuickEntryRepeatItem] = []
     /// Field text when the current dictation started; nil when not dictating.
     @ObservationIgnored private var textBeforeVoice: String?
@@ -239,11 +240,18 @@ final class QuickEntrySheetModel {
     /// ones), to repeat with one tap. With just an amount in the field
     /// («15000»), the entries made with exactly that amount — however rare
     /// (Vladimir, 2026-11-28: «ввожу 15000 — он не подсказывает, что это
-    /// повторить алименты»).
+    /// повторить алименты»). With just words («Алименты»), the entries
+    /// described that way, with their amount (2026-12-08: «напишу
+    /// алименты — категорию предложит, а сумму нет»).
     var repeatCandidates: [QuickEntryRepeatItem] {
         let type = draft.type
         if appliedRepeatId == nil, let typed = typedAmount {
             let items = amountRepeats(type: type, amount: typed.amount, currency: typed.currency)
+            lastAmountRepeats = items
+            return items
+        }
+        if appliedRepeatId == nil, let words = typedWords {
+            let items = wordRepeats(type: type, words: words)
             lastAmountRepeats = items
             return items
         }
@@ -257,12 +265,14 @@ final class QuickEntrySheetModel {
     }
 
     /// The strip shows on an untouched field, on a field holding just an
-    /// amount that was entered before, and while a repeat is applied.
+    /// amount or just words that were entered before, and while a repeat is
+    /// applied.
     var showsRepeatStrip: Bool {
         guard !repeatCandidates.isEmpty else { return false }
         return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             || appliedRepeatId != nil
             || typedAmount != nil
+            || typedWords != nil
     }
 
     /// The field holds an amount and nothing that describes the entry
@@ -274,6 +284,25 @@ final class QuickEntrySheetModel {
               parse.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               parse.categoryHints.isEmpty, parse.account == nil else { return nil }
         return (amount, parse.currencyCode)
+    }
+
+    /// The field holds words and no amount («Алименты», «кофе вчера»):
+    /// their match keys.
+    private var typedWords: [String]? {
+        let parse = draft.parse
+        guard parse.amount == nil else { return nil }
+        let keys = QuickEntryText.matchKeys(parse.description)
+        return keys.isEmpty ? nil : keys
+    }
+
+    private func wordRepeats(type: TransactionType, words: [String]) -> [QuickEntryRepeatItem] {
+        let key = "\(type.rawValue)|words|\(words.joined(separator: " "))"
+        if let cached = amountRepeatCache[key] { return cached }
+        let items = QuickEntryPredictor.repeatCandidates(
+            context: context, type: type, limit: Self.repeatLimit, now: now(), words: words
+        )
+        amountRepeatCache[key] = items
+        return items
     }
 
     private func generalRepeats(type: TransactionType) -> [QuickEntryRepeatItem] {

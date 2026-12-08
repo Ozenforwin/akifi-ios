@@ -49,3 +49,17 @@ final class PushArrivals {
 
     func arrived() { count += 1 }
 }
+
+/// The number on the app icon. The server puts «1» on it with every push
+/// (`notify.ts`); nothing took it off, so it stayed on the icon with the
+/// feed long read (device feedback 2026-12-08). Inside the app the bell's
+/// dot says what is new — opening the app clears the icon.
+enum AppIconBadge {
+    static func clear() {
+        UNUserNotificationCenter.current().setBadgeCount(0) { error in
+            if let error {
+                AppLogger.notifications.info("Badge reset failed: \(error.localizedDescription)")
+            }
+        }
+    }
+}

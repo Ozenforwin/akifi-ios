@@ -35,6 +35,8 @@ struct AkifiApp: App {
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
             case .active:
+                // The bell's dot carries what is new; the icon's number goes.
+                AppIconBadge.clear()
                 // App returned to foreground — refresh auth token proactively
                 // so subsequent requests don't hit 401 with a stale access
                 // token; then drain writes queued while the session was stale
@@ -50,6 +52,8 @@ struct AkifiApp: App {
                     )
                     // «День без трат» marks from another device.
                     await NoSpendDaysStore.shared.refresh(userId: appViewModel.dataStore.profile?.id)
+                    // The pushes that came meanwhile — the bell's dot.
+                    await NotificationFeedStore.shared.refresh()
                 }
             case .background:
                 // Debounced widget snapshot and background cache writes must
@@ -70,6 +74,7 @@ struct AkifiApp: App {
                 Task {
                     guard appViewModel.authManager.isAuthenticated else { return }
                     await appViewModel.dataStore.loadAll()
+                    await NotificationFeedStore.shared.refresh()
                 }
             }
             // A new language rebuilds every screen: strings are read when a

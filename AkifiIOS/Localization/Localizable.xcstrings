@@ -6197,19 +6197,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Akifi picked the category and account from your entries and the merchant's name. Tap Edit to change them first."
+            "value" : "Akifi picked the category and account from your entries and the merchant's name. Change them right here before you tap Record."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Akifi eligió la categoría y la cuenta según tus registros y el nombre del comercio. Toca Editar para cambiarlas antes."
+            "value" : "Akifi eligió la categoría y la cuenta según tus registros y el nombre del comercio. Cámbialas aquí mismo antes de tocar Registrar."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Категорию и счёт Akifi подставил по вашим записям и названию продавца. «Изменить» — чтобы поправить перед записью."
+            "value" : "Категорию и счёт Akifi подставил по вашим записям и названию продавца. Их можно поменять прямо здесь, до «Записать»."
           }
         }
       }
@@ -56646,19 +56646,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New merchant? Choose a category and Akifi will remember it for next time. Tap Edit to change anything first."
+            "value" : "New merchant? Choose a category, check the account and tap Record. Akifi will remember both for next time."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Comercio nuevo? Elige una categoría y Akifi la recordará para la próxima vez. Toca Editar para cambiar algo antes."
+            "value" : "¿Comercio nuevo? Elige una categoría, revisa la cuenta y toca Registrar. Akifi recordará ambas para la próxima vez."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Новый продавец — выберите категорию, и Akifi запомнит её для следующих оплат. «Изменить» — чтобы поправить перед записью."
+            "value" : "Новый продавец — выберите категорию, проверьте счёт и нажмите «Записать». Akifi запомнит и то и другое для следующих оплат."
           }
         }
       }
