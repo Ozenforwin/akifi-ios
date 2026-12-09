@@ -394,7 +394,8 @@ extension CreateExpenseWithAutoTransferParams {
     /// Always emit ALL 14 keys; only the 14-arg overload (13 + `p_id`,
     /// migration 2026111712…) has those names so routing is unambiguous.
     init(input: CreateTransactionInput) throws {
-        guard let accountId = input.account_id else {
+        let accountId = input.account_id
+        guard !accountId.isEmpty else {
             throw NSError(
                 domain: "TransactionRepository", code: -1,
                 userInfo: [NSLocalizedDescriptionKey: "account_id is required for expense with auto-transfer"]
@@ -430,7 +431,10 @@ struct CreateTransactionInput: Codable, Sendable {
     /// Nil → key dropped from the payload → server generates the id.
     let id: String?
     let user_id: String
-    let account_id: String?
+    /// Never nil: a row without an account is in no balance (the user sees
+    /// more money than they have — prod, 2026-12-09). The server refuses one
+    /// too (`trg_transactions_account_required`).
+    let account_id: String
     /// ADR-001: amount in the account's own currency (main units, not kopecks).
     /// Legacy field, kept equal to `amount_native` on every new write.
     let amount: Decimal
@@ -467,7 +471,7 @@ struct CreateTransactionInput: Codable, Sendable {
     init(
         id: String? = nil,
         user_id: String,
-        account_id: String?,
+        account_id: String,
         amount: Decimal,
         amount_native: Decimal? = nil,
         currency: String?,
@@ -521,7 +525,7 @@ struct CreateTransactionInput: Codable, Sendable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encodeIfPresent(id, forKey: .id)
         try c.encode(user_id, forKey: .user_id)
-        try c.encodeIfPresent(account_id, forKey: .account_id)
+        try c.encode(account_id, forKey: .account_id)
         try c.encode(amount, forKey: .amount)
         try c.encode(amount_native, forKey: .amount_native)
         try c.encodeIfPresent(currency, forKey: .currency)
@@ -546,7 +550,10 @@ struct CreateTransactionInput: Codable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decodeIfPresent(String.self, forKey: .id)
         user_id = try c.decode(String.self, forKey: .user_id)
-        account_id = try c.decodeIfPresent(String.self, forKey: .account_id)
+        // A create queued by a build before 1.6.5 may have none: decode it
+        // empty rather than fail the whole queue file — the server refuses
+        // the row and the queue dead-letters it.
+        account_id = try c.decodeIfPresent(String.self, forKey: .account_id) ?? ""
         amount = try c.decode(Decimal.self, forKey: .amount)
         amount_native = try c.decodeIfPresent(Decimal.self, forKey: .amount_native) ?? amount
         currency = try c.decodeIfPresent(String.self, forKey: .currency)

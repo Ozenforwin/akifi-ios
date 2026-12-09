@@ -340,7 +340,14 @@ final class ReceiptScanViewModel {
         isSaving = true
         defer { isSaving = false }
 
-        let account = dataStore.accounts.first { $0.id == selectedAccountId }
+        // Every operation belongs to an account (a row without one is in no
+        // balance). Nil only for a user who has no account yet.
+        guard let accountId = selectedAccountId else {
+            saveError = String(localized: "tx.account.createFirst")
+            HapticManager.error()
+            return false
+        }
+        let account = dataStore.accounts.first { $0.id == accountId }
         let accountCode = (account?.currencyCode ?? currencyManager.dataCurrency).code
         let rates = await currencyManager.ratesForWrite([draft.currency.code, accountCode])
         let operations: [ReceiptPlannedOperation]
@@ -370,7 +377,7 @@ final class ReceiptScanViewModel {
             for operation in operations {
                 let input = CreateTransactionInput(
                     user_id: userId,
-                    account_id: selectedAccountId,
+                    account_id: accountId,
                     amount: operation.nativeAmount,
                     amount_native: operation.nativeAmount,
                     currency: accountCode,

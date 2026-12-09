@@ -32,6 +32,9 @@ enum UIHarnessSweepScreen: String, CaseIterable {
     // The one-screen operation form (2026-11-30): typed in another
     // currency, and an existing row opened for editing (keypad folded).
     case transactionFormFilled, transactionFormEdit, transactionFormIncome
+    // An account is required (2026-12-09): a user without accounts gets
+    // «Создать счёт»; a legacy row saved «без счёта» waits for a pick.
+    case transactionFormNoAccounts, transactionFormLegacyNoAccount
     // The amount typing itself, one key at a time (video checks of the
     // rolling digits).
     case amountTyping
@@ -173,6 +176,20 @@ struct UIHarnessSweepScreenView: View {
                     categories: app.dataStore.displayCategories,
                     accounts: app.dataStore.accounts,
                     editingTransaction: app.dataStore.transactions.first(where: { $0.type == .expense && !$0.isTransfer })
+                ) {}
+            }
+        case .transactionFormNoAccounts:
+            tabs.sheet(isPresented: $sheetShown) {
+                TransactionFormView(categories: app.dataStore.displayCategories, accounts: []) {}
+            }
+        case .transactionFormLegacyNoAccount:
+            tabs.sheet(isPresented: $sheetShown) {
+                TransactionFormView(
+                    categories: app.dataStore.displayCategories,
+                    accounts: app.dataStore.accounts,
+                    editingTransaction: app.dataStore.transactions
+                        .first(where: { $0.type == .expense && !$0.isTransfer })
+                        .map { var tx = $0; tx.accountId = nil; return tx }
                 ) {}
             }
         case .transferForm:

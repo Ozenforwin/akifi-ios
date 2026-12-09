@@ -428,7 +428,7 @@ struct BankImportView: View {
             // is set — those are legs that an auto-transfer wrote to the
             // user's personal account, and re-importing them from the bank
             // PDF would double-count the expense on the settlement side.
-            let targetAccountId = selectedAccountId ?? dataStore.accounts.first(where: { $0.isPrimary })?.id
+            let targetAccountId = importAccountId
             autoTransferDupIndices = computeAutoTransferDupIndices(
                 txs: txs,
                 targetAccountId: targetAccountId
@@ -489,6 +489,12 @@ struct BankImportView: View {
         return matched
     }
 
+    /// The account the rows go to: the picked one, else the primary, else
+    /// the first — nil only for a user without accounts.
+    private var importAccountId: String? {
+        FormAccountDefaults.accountId(requested: selectedAccountId, accounts: dataStore.accounts.moneyAccounts)
+    }
+
     private func importSelected(_ result: ParseResult) async {
         isImporting = true
         error = nil
@@ -511,7 +517,13 @@ struct BankImportView: View {
             // currency (the bank can't send a RUB statement for a USD card),
             // so `amount == amount_native` and `currency = account.currency`.
             // No `foreign_*` because there's no user-entry-currency mismatch.
-            let targetAccountId = selectedAccountId ?? dataStore.accounts.first(where: { $0.isPrimary })?.id
+            // «Автоопределение» without a primary account used to import
+            // the whole statement «без счёта» — in no balance.
+            guard let targetAccountId = importAccountId else {
+                self.error = String(localized: "tx.account.createFirst")
+                isImporting = false
+                return
+            }
             let targetAccountCurrency = dataStore.accounts
                 .first(where: { $0.id == targetAccountId })?
                 .currency
