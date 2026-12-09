@@ -99,18 +99,18 @@
 "aki.limit.foot" = "%1$@ de %2$@";
 "aki.streak.label" = "Racha";
 "aki.streak.milestone.label" = "Nuevo hito";
-"aki.streak.milestone.cap" = "sin fallar ni un día";
+"aki.streak.milestone.cap" = "día tras día";
 "aki.streak.milestone.next" = "siguiente — %lld";
 "aki.streak.milestone.inRow" = "días seguidos";
 "aki.streak.milestone.nextLong" = "Siguiente hito — %lld";
 "aki.streak.risk.label" = "Racha · %@";
-"aki.streak.risk.cap" = "hasta medianoche — anota al menos un gasto";
-"aki.streak.risk.foot" = "sin registros";
+"aki.streak.risk.cap" = "anota un gasto o marca un día sin gastos";
+"aki.streak.risk.foot" = "sin protectores";
 "aki.streak.broken.cap" = "eran %@. ¿empezamos de nuevo?";
 "aki.streak.zero.cap" = "anota un gasto y empieza la racha";
 "aki.streak.best" = "récord %@";
-"aki.streak.cap" = "seguidos anotando gastos";
-"aki.streak.cap.pending" = "seguidos. anota hoy también";
+"aki.streak.cap" = "seguidos llevando la cuenta";
+"aki.streak.cap.pending" = "seguidos. cuenta hoy también";
 "aki.streak.toMilestone" = "%@ para el hito";
 "aki.streak.inRow" = "%@ seguidos";
 "aki.balance.label" = "Saldo";
@@ -127,7 +127,7 @@
 "aki.empty.cap" = "y me despierto";
 "aki.empty.foot" = "sin datos";
 "aki.head.party" = "Hito: ¡%@ seguidos!";
-"aki.head.nudge" = "Hoy sin registros. La racha de %@ se pierde a las 23:59";
+"aki.head.nudge" = "Hoy aún no hay registros. Cuenta el día y tu racha de %@ sigue";
 "aki.head.sad" = "La racha se rompió. ¿Empezamos de nuevo?";
 "aki.head.spent" = "Gastado hoy: %@";
 "aki.head.nothing" = "Hoy aún sin registros";
@@ -136,7 +136,7 @@
 "aki.head.worried" = "Quedan %@. ¿Hoy sin café?";
 "aki.head.calm" = "Aún puedes gastar %@ hoy";
 "aki.meta.streak" = "racha %@";
-"aki.inline.nudge" = "La racha se pierde a las 23:59";
+"aki.inline.nudge" = "Cuenta el día de hoy";
 "aki.inline.broke" = "Límite superado en %@";
 "aki.inline.calm" = "Quedan %@ para hoy";
 "aki.quick.expense" = "Gasto";
@@ -190,3 +190,8 @@
 "aki.ny.daysShort" = "días";
 "widget.newYear.displayName" = "Año Nuevo";
 "widget.newYear.description" = "Los días que faltan, con Aki y su gorro navideño";
+
+/* Streak 1.6.5: freezes, no-spend days */
+"aki.streak.paused.cap" = "en pausa · recupérala en Akifi";
+"aki.streak.cap.frozen" = "un protector salvó tu racha";
+"aki.streak.freezes" = "❄️ %lld · %@ para el hito";

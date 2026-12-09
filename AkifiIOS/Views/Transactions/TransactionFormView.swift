@@ -24,7 +24,11 @@ struct TransactionFormView: View {
     @Environment(AppViewModel.self) private var appViewModel
 
     let categories: [Category]
-    let accounts: [Account]
+    /// The money accounts the caller passed — empty for a user with none yet.
+    private let passedAccounts: [Account]
+    /// What the form offers: the passed list, or — when it was empty — the
+    /// account just made with «Создать счёт».
+    var accounts: [Account] { passedAccounts.isEmpty ? createdAccounts : passedAccounts }
     let editingTransaction: Transaction?
     let onSave: () async -> Void
     /// Extra work when «Отменить» in the saved toast takes the new row back
@@ -46,6 +50,10 @@ struct TransactionFormView: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var showCategoryPicker = false
+    /// «Создать счёт» — a user without accounts can't save until there is one.
+    @State private var showCreateAccount = false
+    /// The store's money accounts once «Создать счёт» saved one.
+    @State private var createdAccounts: [Account] = []
     /// The keypad: open for a new operation, folded while editing a saved
     /// one (a category or date is what usually changes there); a tap on the
     /// amount opens or folds it.
@@ -147,7 +155,7 @@ struct TransactionFormView: View {
     init(categories: [Category], accounts: [Account], editingTransaction: Transaction? = nil, defaultType: TransactionType? = nil, defaultCategoryId: String? = nil, defaultAccountId: String? = nil, onSave: @escaping () async -> Void) {
         self.categories = categories
         // Money accounts only, whatever the caller passed (contract §A7).
-        self.accounts = accounts.moneyAccounts
+        self.passedAccounts = accounts.moneyAccounts
         self.editingTransaction = editingTransaction
         self.onSave = onSave
         _showCalculator = State(initialValue: editingTransaction == nil)
@@ -509,8 +517,19 @@ struct TransactionFormView: View {
                     FormGap(max: 20)
                     amountBlock
                     FormGap(max: 32)
-                    if !accounts.isEmpty {
+                    if accounts.isEmpty {
+                        createAccountCard
+                        FormGap(max: 24)
+                    } else {
                         accountCards
+                        if selectedAccountId == nil {
+                            // A legacy row saved «без счёта»: Save waits
+                            // for a pick.
+                            Text(String(localized: "tx.account.required"))
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(Color.accent)
+                                .padding(.top, 8)
+                        }
                         FormGap(max: 24)
                     }
                     VStack(spacing: 10) {
@@ -637,6 +656,15 @@ struct TransactionFormView: View {
         .sheet(isPresented: $showDatePicker) {
             FormDatePickerSheet(date: $date)
         }
+        .sheet(isPresented: $showCreateAccount) {
+            AccountFormView {
+                let store = appViewModel.dataStore
+                await store.loadAll()
+                createdAccounts = store.accounts.moneyAccounts
+                selectedAccountId = FormAccountDefaults.accountId(requested: nil, accounts: createdAccounts)
+                loadBalances()
+            }
+        }
     }
 
     private func loadBalances() {
@@ -663,6 +691,38 @@ struct TransactionFormView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(isEditing ? String(localized: "common.editing") : String(localized: "transaction.newTransaction"))
+    }
+
+    /// No account yet: an operation needs one, so the form offers to make
+    /// it here, in place of the carousel.
+    private var createAccountCard: some View {
+        Button {
+            noteFocused = false
+            showCreateAccount = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "plus.circle.fill")
+                    .font(.title2)
+                    .foregroundStyle(Color.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(String(localized: "tx.account.create"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(String(localized: "tx.account.createFirst"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemGroupedBackground)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .accessibilityIdentifier("tx.form.createAccount")
     }
 
     private var lockedBanner: some View {
@@ -955,7 +1015,7 @@ struct TransactionFormView: View {
         }
         .buttonStyle(.akifiPrimary)
         .controlSize(.large)
-        .disabled(calculatorState.getResult() == nil || isLoading || isLockedToPayer)
+        .disabled(calculatorState.getResult() == nil || isLoading || isLockedToPayer || selectedAccountId == nil)
     }
 
     // MARK: - Currency
@@ -1287,6 +1347,12 @@ struct TransactionFormView: View {
             errorMessage = String(localized: "tx.error.onlyPayerCanEdit")
             return
         }
+        // Every operation belongs to an account: a row without one is in no
+        // balance (prod, 2026-12-09: 309 585 ₽ on screen, 65 683 ₽ in fact).
+        guard let accountId = selectedAccountId else {
+            errorMessage = String(localized: accounts.isEmpty ? "tx.account.createFirst" : "tx.account.required")
+            return
+        }
 
         let dateStr = TransactionFormDates.string(from: date)
 
@@ -1390,6 +1456,7 @@ struct TransactionFormView: View {
                 if isMainExpense && (sourceChanged || movedAutoTransfer) {
                     try await reassignExpenseSource(
                         tx: tx,
+                        accountId: accountId,
                         amountInAccountCurrency: amountInAccountCurrency,
                         foreignAmount: foreignAmount,
                         foreignCurrencyCode: foreignCurrencyCode,
@@ -1479,6 +1546,11 @@ struct TransactionFormView: View {
                     )
                     try await appViewModel.dataStore.updateTransaction(id: tx.id, input)
                 }
+                // An Apple Pay payment moved to another account: its card
+                // books there next time (`CardAccountMemory.corrected`).
+                if selectedAccountId != tx.accountId || sourceChanged {
+                    CardAccountMemory.corrected(transactionId: tx.id, accountId: selectedAccountId, paymentSourceId: resolvedNewSource)
+                }
             } else {
                 // Resolve payment source — only record it when target is shared AND source != target.
                 let resolvedPaymentSource = resolvedPaymentSource()
@@ -1495,7 +1567,7 @@ struct TransactionFormView: View {
                 )
                 let input = CreateTransactionInput(
                     user_id: userId,
-                    account_id: selectedAccountId,
+                    account_id: accountId,
                     amount: amountInAccountCurrency,
                     amount_native: amountInAccountCurrency,
                     currency: txCurrencyLabel,
@@ -1612,6 +1684,7 @@ struct TransactionFormView: View {
     /// description / merchant are preserved from the form state.
     private func reassignExpenseSource(
         tx: Transaction,
+        accountId: String,
         amountInAccountCurrency: Decimal,
         foreignAmount: Decimal?,
         foreignCurrencyCode: String?,
@@ -1649,7 +1722,7 @@ struct TransactionFormView: View {
         //    and `newSource != accountId`, or to a plain INSERT otherwise.
         let input = CreateTransactionInput(
             user_id: userId,
-            account_id: selectedAccountId,
+            account_id: accountId,
             amount: amountInAccountCurrency,
             amount_native: amountInAccountCurrency,
             currency: currencyLabel,
@@ -1790,6 +1863,9 @@ enum FormErrorMessage {
         case "23514" where context.localizedCaseInsensitiveContains("currency"):
             // guard_account_owner_currency: the account already has rows.
             return String(localized: "account.currency.locked.hint")
+        case "23502" where context.localizedCaseInsensitiveContains("account_required"):
+            // guard_transaction_account_required (20261209120000).
+            return String(localized: "tx.account.required")
         default:
             return error.localizedDescription
         }

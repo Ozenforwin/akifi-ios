@@ -99,18 +99,18 @@
 "aki.limit.foot" = "%1$@ of %2$@";
 "aki.streak.label" = "Streak";
 "aki.streak.milestone.label" = "New milestone";
-"aki.streak.milestone.cap" = "without missing a day";
+"aki.streak.milestone.cap" = "day after day";
 "aki.streak.milestone.next" = "next — %lld";
 "aki.streak.milestone.inRow" = "days in a row!";
 "aki.streak.milestone.nextLong" = "Next milestone — %lld";
 "aki.streak.risk.label" = "Streak · %@";
-"aki.streak.risk.cap" = "until midnight — log at least one expense";
-"aki.streak.risk.foot" = "no entries";
+"aki.streak.risk.cap" = "log an expense or mark a no-spend day";
+"aki.streak.risk.foot" = "no freezes left";
 "aki.streak.broken.cap" = "it was %@. start again?";
 "aki.streak.zero.cap" = "log an expense to start a streak";
 "aki.streak.best" = "best %@";
-"aki.streak.cap" = "in a row of logging";
-"aki.streak.cap.pending" = "in a row. log today too";
+"aki.streak.cap" = "in a row of keeping track";
+"aki.streak.cap.pending" = "in a row. count today too";
 "aki.streak.toMilestone" = "%@ to milestone";
 "aki.streak.inRow" = "%@ in a row";
 "aki.balance.label" = "Balance";
@@ -127,7 +127,7 @@
 "aki.empty.cap" = "and I'll wake up";
 "aki.empty.foot" = "no data";
 "aki.head.party" = "Milestone: %@ in a row!";
-"aki.head.nudge" = "No entries today. Your %@ streak ends at 23:59";
+"aki.head.nudge" = "No entries today yet. Count the day and your %@ streak goes on";
 "aki.head.sad" = "The streak broke. Start again?";
 "aki.head.spent" = "Spent today: %@";
 "aki.head.nothing" = "No entries today yet";
@@ -136,7 +136,7 @@
 "aki.head.worried" = "%@ left. Skip the coffee today?";
 "aki.head.calm" = "%@ still to spend today";
 "aki.meta.streak" = "streak %@";
-"aki.inline.nudge" = "Streak ends at 23:59";
+"aki.inline.nudge" = "Count today";
 "aki.inline.broke" = "Over the limit by %@";
 "aki.inline.calm" = "%@ left for today";
 "aki.quick.expense" = "Expense";
@@ -190,3 +190,8 @@
 "aki.ny.daysShort" = "days";
 "widget.newYear.displayName" = "New Year";
 "widget.newYear.description" = "Days until the holiday — with Aki in a Santa hat";
+
+/* Streak 1.6.5: freezes, no-spend days */
+"aki.streak.paused.cap" = "on pause · bring it back in Akifi";
+"aki.streak.cap.frozen" = "a freeze kept your streak";
+"aki.streak.freezes" = "❄️ %lld · %@ to milestone";

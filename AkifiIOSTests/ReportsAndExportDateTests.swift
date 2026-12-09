@@ -105,6 +105,9 @@ final class ReportsAndExportDateTests: XCTestCase {
         let now = at("2026-11-17T00:30:00")
         let txs = [tx("2026-11-17"), tx("2026-11-16"), tx("2026-11-15"), tx("2026-11-13")]
         XCTAssertEqual(StreakTracker.currentStreak(from: txs, now: now), 3)
-        XCTAssertEqual(StreakTracker.currentStreak(from: [tx("2026-11-16")], now: now), 0)
+        // 1.6.5: yesterday's run stays alive until tonight's midnight…
+        XCTAssertEqual(StreakTracker.currentStreak(from: [tx("2026-11-16")], now: now), 1)
+        // …and a run that already ended reads 0.
+        XCTAssertEqual(StreakTracker.currentStreak(from: [tx("2026-11-14")], now: now), 0)
     }
 }

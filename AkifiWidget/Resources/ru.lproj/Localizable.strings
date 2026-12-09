@@ -97,20 +97,20 @@
 "aki.limit.cap.untouched" = "ни одной траты — красота";
 "aki.limit.cap.calm" = "можно ещё потратить";
 "aki.limit.foot" = "%1$@ из %2$@";
-"aki.streak.label" = "Стрик";
+"aki.streak.label" = "Серия";
 "aki.streak.milestone.label" = "Новая веха";
-"aki.streak.milestone.cap" = "без единого пропуска";
+"aki.streak.milestone.cap" = "день за днём";
 "aki.streak.milestone.next" = "дальше — %lld";
 "aki.streak.milestone.inRow" = "дней подряд!";
 "aki.streak.milestone.nextLong" = "Следующая веха — %lld";
-"aki.streak.risk.label" = "Стрик · %@";
-"aki.streak.risk.cap" = "до полуночи — запиши хоть одну трату";
-"aki.streak.risk.foot" = "записей нет";
+"aki.streak.risk.label" = "Серия · %@";
+"aki.streak.risk.cap" = "запиши трату или отметь день без трат";
+"aki.streak.risk.foot" = "заморозок нет";
 "aki.streak.broken.cap" = "было %@. начнём заново?";
-"aki.streak.zero.cap" = "запиши трату — начнём стрик";
+"aki.streak.zero.cap" = "запиши трату — начнём серию";
 "aki.streak.best" = "рекорд %@";
-"aki.streak.cap" = "подряд записываешь траты";
-"aki.streak.cap.pending" = "подряд. запиши и сегодня";
+"aki.streak.cap" = "подряд ведёшь учёт";
+"aki.streak.cap.pending" = "подряд. отметь и сегодня";
 "aki.streak.toMilestone" = "до вехи %@";
 "aki.streak.inRow" = "%@ подряд";
 "aki.balance.label" = "Баланс";
@@ -127,7 +127,7 @@
 "aki.empty.cap" = "и я проснусь";
 "aki.empty.foot" = "нет данных";
 "aki.head.party" = "Веха: %@ подряд!";
-"aki.head.nudge" = "Сегодня ни одной записи. Стрик %@ сгорит в 23:59";
+"aki.head.nudge" = "Сегодня ещё нет записей. Отметь день — и серия %@ продолжится";
 "aki.head.sad" = "Стрик прервался. Начнём заново?";
 "aki.head.spent" = "Сегодня потрачено %@";
 "aki.head.nothing" = "Сегодня пока без записей";
@@ -135,8 +135,8 @@
 "aki.head.sleepy" = "День закрыт в лимите. Спокойной ночи";
 "aki.head.worried" = "Осталось %@. Может, сегодня без кофе?";
 "aki.head.calm" = "Можно ещё %@ сегодня";
-"aki.meta.streak" = "стрик %@";
-"aki.inline.nudge" = "Стрик сгорит в 23:59";
+"aki.meta.streak" = "серия %@";
+"aki.inline.nudge" = "Отметь сегодняшний день";
 "aki.inline.broke" = "Сверх лимита на %@";
 "aki.inline.calm" = "Можно ещё %@ на сегодня";
 "aki.quick.expense" = "Расход";
@@ -190,3 +190,8 @@
 "aki.ny.daysShort" = "дн.";
 "widget.newYear.displayName" = "Новый год";
 "widget.newYear.description" = "Сколько дней до праздника — и Аки в новогодней шапке";
+
+/* Streak 1.6.5: freezes, no-spend days */
+"aki.streak.paused.cap" = "серия на паузе · верни её в Akifi";
+"aki.streak.cap.frozen" = "заморозка сохранила серию";
+"aki.streak.freezes" = "❄️ %lld · до вехи %@";

@@ -8,13 +8,7 @@ struct CelebrationOverlay: View {
     var body: some View {
         switch celebration {
         case .achievement(let achievement):
-            LevelUpView(
-                achievementName: achievement.localizedName,
-                points: achievement.points,
-                icon: achievement.icon,
-                tier: achievement.tier.rawValue,
-                onDismiss: onDismiss
-            )
+            LevelUpView(achievement: achievement, onDismiss: onDismiss)
         case .goalReached(_, let name, let icon):
             LevelUpView(
                 achievementName: name,
@@ -38,12 +32,17 @@ struct LevelUpView: View {
     let tier: String
     /// The caption over the name — «Достижение получено» by default.
     let headline: String
+    /// The achievement's badge (`AchievementBadgeArt`); nil draws the
+    /// emoji medal (a reached savings goal).
+    let art: AchievementArt?
     let onDismiss: () -> Void
 
     @State private var showCard = false
     @State private var showParticles = false
     @State private var iconScale: CGFloat = 0.1
     @State private var pointsDisplayed = 0
+    /// −1 → 1: one shine across the badge once it has landed.
+    @State private var shinePhase: CGFloat = -1
     /// `onDismiss` runs once — the old uncancelled 5 s timer fired it a
     /// second time after a tap, closing the NEXT celebration.
     @State private var isDismissing = false
@@ -59,6 +58,7 @@ struct LevelUpView: View {
         icon: String,
         tier: String = "bronze",
         headline: String = String(localized: "achievement.unlocked"),
+        art: AchievementArt? = nil,
         onDismiss: @escaping () -> Void
     ) {
         self.achievementName = achievementName
@@ -66,7 +66,20 @@ struct LevelUpView: View {
         self.icon = icon
         self.tier = tier
         self.headline = headline
+        self.art = art
         self.onDismiss = onDismiss
+    }
+
+    /// An unlocked achievement, with its badge.
+    init(achievement: Achievement, onDismiss: @escaping () -> Void) {
+        self.init(
+            achievementName: achievement.localizedName,
+            points: achievement.points,
+            icon: achievement.icon,
+            tier: achievement.tier.rawValue,
+            art: AchievementArt(achievement),
+            onDismiss: onDismiss
+        )
     }
 
     /// Tier colour of the medal — meaning (bronze … diamond), flat.
@@ -96,19 +109,29 @@ struct LevelUpView: View {
             // shadow (design doc §3, celebration overlays).
             if showCard {
                 VStack(spacing: 0) {
-                    ZStack {
-                        Circle()
-                            .fill(tierColor)
-                        Text(icon)
-                            .font(.largeTitle)
+                    Group {
+                        if let art {
+                            AchievementBadgeArt(
+                                art: art,
+                                size: medalSize * 1.2,
+                                shinePhase: reduceMotion ? nil : shinePhase
+                            )
+                        } else {
+                            ZStack {
+                                Circle()
+                                    .fill(tierColor)
+                                Text(icon)
+                                    .font(.largeTitle)
+                            }
+                            .frame(width: medalSize, height: medalSize)
+                        }
                     }
-                    .frame(width: medalSize, height: medalSize)
                     .scaleEffect(iconScale)
                     .accessibilityHidden(true)
 
                     Text(headline)
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(tierColor)
+                        .foregroundStyle(Color.readableText(tierColor))
                         .textCase(.uppercase)
                         .tracking(2)
                         .padding(.top, 16)
@@ -126,7 +149,7 @@ struct LevelUpView: View {
                                 .foregroundStyle(tierColor)
                             Text("+\(pointsDisplayed)")
                                 .font(.title3.weight(.bold).monospacedDigit())
-                                .foregroundStyle(tierColor)
+                                .foregroundStyle(Color.readableText(tierColor))
                         }
                         .padding(.top, 12)
                         .accessibilityElement(children: .ignore)
@@ -165,6 +188,7 @@ struct LevelUpView: View {
             } else {
                 withAnimation(.spring(duration: 0.6, bounce: 0.3)) { showCard = true }
                 withAnimation(.spring(duration: 0.8, bounce: 0.4).delay(0.2)) { iconScale = 1.0 }
+                withAnimation(.easeInOut(duration: 1.0).delay(0.8)) { shinePhase = 1 }
             }
             withAnimation(.spring(duration: 0.5).delay(0.1)) { showParticles = true }
         }

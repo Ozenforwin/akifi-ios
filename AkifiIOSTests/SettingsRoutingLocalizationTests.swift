@@ -58,6 +58,14 @@ final class AppScreenRoutingTests: XCTestCase {
         XCTAssertEqual(AppScreen.savings.screenName, "Savings")
         XCTAssertEqual(Set(AppScreen.allCases.map(\.id)).count, AppScreen.allCases.count)
     }
+
+    /// «Смотреть достижения» on the milestone widget opened Home
+    /// (2026-12-09): its link must lead to the achievements screen.
+    func test_milestoneWidgetButton_opensAchievements() {
+        let url = URL(string: AkiCopy.achievementsLink)!
+        XCTAssertEqual(DeepLink.parse(url), .screen(.achievements))
+        XCTAssertEqual(AppScreen.achievements.screenName, "Achievements")
+    }
 }
 
 // MARK: - Notification settings

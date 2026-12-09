@@ -48,7 +48,7 @@ final class AkiWidgetTests: XCTestCase {
 
         let later = streak(run: 12, last: 20, on: 25)
         XCTAssertEqual(later.days, 0)
-        XCTAssertEqual(later.brokenRun, 0, "sad only the day after it broke")
+        XCTAssertEqual(later.brokenRun, 0, "too long ago to return")
 
         XCTAssertEqual(streak(run: 0, last: nil, on: 20).days, 0)
     }
@@ -68,11 +68,13 @@ final class AkiWidgetTests: XCTestCase {
             QE.tx(day, "x", amount: 100, category: nil, raw: "\(day)T10:00:00")
         }
         let rows = ["2026-11-20", "2026-11-19", "2026-11-18", "2026-11-15", "2026-11-25"].map(tx)
-        let result = SharedSnapshotWriter.streakDays(rows, today: "2026-11-21", calendar: cal)
+        let days = StreakTracker.countedDays(transactions: rows, userId: nil)
+        let result = StreakHistory.compute(days: days, today: "2026-11-21", calendar: cal)
         XCTAssertEqual(result.lastDay, "2026-11-20", "a row dated after today doesn't count")
         XCTAssertEqual(result.run, 3)
-        XCTAssertEqual(result.recent, ["2026-11-15", "2026-11-18", "2026-11-19", "2026-11-20"])
-        XCTAssertNil(SharedSnapshotWriter.streakDays([], today: "2026-11-21", calendar: cal).lastDay)
+        XCTAssertEqual(SharedSnapshotWriter.recentDays(days, today: "2026-11-21", calendar: cal),
+                       ["2026-11-15", "2026-11-18", "2026-11-19", "2026-11-20"])
+        XCTAssertNil(StreakHistory.compute(days: [], today: "2026-11-21", calendar: cal).lastDay)
     }
 
     // MARK: Mood — «первое совпадение сверху вниз»
@@ -97,7 +99,8 @@ final class AkiWidgetTests: XCTestCase {
         XCTAssertEqual(R.mood(for: day(spent: 840_00), on: .limit), .worried)
         XCTAssertEqual(R.mood(for: day(spent: 839_00), on: .limit), .calm)
         // 7. broke yesterday.
-        XCTAssertEqual(R.mood(for: day(streak: streak(run: 12, last: 18, on: 20)), on: .streak), .sad)
+        // 1.6.5: a run that just ended is a pause to return, not a sad Аки.
+        XCTAssertEqual(R.mood(for: day(streak: streak(run: 12, last: 18, on: 20)), on: .streak), .calm)
         // 8. night.
         XCTAssertEqual(R.mood(for: day(hour: 3), on: .limit), .sleepy)
         XCTAssertEqual(R.mood(for: day(hour: 6), on: .limit), .calm)

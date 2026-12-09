@@ -18,7 +18,9 @@ enum SkillTreeEngine {
         let budgets: [Budget]
         let subscriptions: [SubscriptionTracker]
         let goals: [SavingsGoal]
-        let currentStreak: Int
+        /// The longest run reached (1.6.5): a node earned stays earned when
+        /// the run later pauses — it used to lock again.
+        let bestStreak: Int
         /// Flag set when the user has exported at least one PDF report.
         let hasExportedReport: Bool
     }
@@ -61,11 +63,11 @@ enum SkillTreeEngine {
             // At least one user-defined (non-default) category is used.
             return !input.categories.isEmpty
         case .streak7:
-            return input.currentStreak >= 7
+            return input.bestStreak >= 7
         case .streak30:
-            return input.currentStreak >= 30
+            return input.bestStreak >= 30
         case .streak100:
-            return input.currentStreak >= 100
+            return input.bestStreak >= 100
         case .twoAccounts:
             return input.accounts.count >= 2
         case .threeCategories:

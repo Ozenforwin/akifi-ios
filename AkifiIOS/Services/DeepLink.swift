@@ -23,6 +23,7 @@ enum DeepLink: Equatable {
     case authCallback(URL)
     /// akifi://settings/widgets — «Настроить» on a widget without a daily
     /// norm: Settings → «Виджеты» over the current tab.
+    /// akifi://achievements — «Смотреть достижения» on the milestone widget.
     case screen(AppScreen)
 
     /// Shortest code the accept RPCs take (the displayed 16-hex prefix).
@@ -39,6 +40,7 @@ enum DeepLink: Equatable {
             case "transactions": return .tab(.transactions)
             case "analytics": return .tab(.analytics)
             case .some(AccountWidgetLinks.accountHost): return accountLink(url)
+            case "achievements": return .screen(.achievements)
             case "auth-callback": return .authCallback(url)
             case "settings":
                 return url.pathComponents.contains("widgets") ? .screen(.widgetSettings) : nil

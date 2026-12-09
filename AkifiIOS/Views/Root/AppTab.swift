@@ -103,6 +103,9 @@ enum AppScreen: String, Identifiable, CaseIterable, Sendable {
     case savings
     /// Settings → «Виджеты»: a widget's «Настроить» (akifi://settings/widgets).
     case widgetSettings
+    /// «Смотреть достижения» on the streak milestone widget
+    /// (akifi://achievements).
+    case achievements
 
     var id: String { rawValue }
 
@@ -120,6 +123,7 @@ enum AppScreen: String, Identifiable, CaseIterable, Sendable {
         case .journal: "Journal"
         case .savings: "Savings"
         case .widgetSettings: "WidgetSettings"
+        case .achievements: "Achievements"
         }
     }
 }

@@ -58,11 +58,23 @@ final class NotificationDelegate: NSObject, MessagingDelegate, UNUserNotificatio
 
     // Show push when app is in foreground
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.banner, .badge, .sound])
+        // A push comes after the server wrote (a large expense, a charge):
+        // show what it announces, not only the banner.
+        if notification.request.trigger is UNPushNotificationTrigger {
+            Task { @MainActor in PushArrivals.shared.arrived() }
+        }
+        // No number on the icon while the app is open: the bell's dot
+        // says it (`AppIconBadge`).
+        completionHandler([.banner, .sound])
     }
 
     // Handle push tap — deep link to relevant screen
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+        // The tapped push leaves Notification Center, so the return-to-app
+        // check can't see it: reload for it here.
+        if response.notification.request.trigger is UNPushNotificationTrigger {
+            Task { @MainActor in PushArrivals.shared.arrived() }
+        }
         let userInfo = response.notification.request.content.userInfo
         if let tab = userInfo["tab"] as? String {
             // Kept until the signed-in UI takes it (also on a cold start).

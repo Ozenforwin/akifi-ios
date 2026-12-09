@@ -58,8 +58,13 @@ final class TabBarPlacement {
 /// so it reads the bar's own subviews, without private names: the
 /// expanded bar is a visible subview at least half the bar's width; the
 /// minimised one is only narrow ones (same on iOS 26.5 and 27.2). A bar
-/// that looks like neither (iOS 18's classic bar, another layout) reports
-/// «not minimised» — the «+» stays where it always was.
+/// that looks like neither reports «not minimised» — the «+» stays where
+/// it always was.
+///
+/// Before iOS 26 the bar never minimises, and nothing is read: the classic
+/// bar is a full-width background plus one narrow button per tab — wide and
+/// narrow at once, the shape of the iOS 26 morph — so it was read as
+/// «minimising» and the «+» sat on the «Бюджеты» tab (iOS 18.6, 2026-12-09).
 struct TabBarMinimizeObserver: UIViewRepresentable {
     let onChange: @MainActor (TabBarMinimizeState) -> Void
 
@@ -89,9 +94,10 @@ struct TabBarMinimizeObserver: UIViewRepresentable {
     static func state(
         barWidth: CGFloat,
         subviews: [(frame: CGRect, visible: Bool)],
-        stable: TabBarMinimizeState = TabBarMinimizeState()
+        stable: TabBarMinimizeState = TabBarMinimizeState(),
+        rendering: AkifiGlassRendering = .current
     ) -> TabBarMinimizeState {
-        guard barWidth > 0 else { return TabBarMinimizeState() }
+        guard rendering == .liquidGlass, barWidth > 0 else { return TabBarMinimizeState() }
         let visible = subviews.filter(\.visible)
         let wide = visible.contains { $0.frame.width >= barWidth / 2 }
         // The round button: the narrowest visible one (a wider temporary
@@ -144,7 +150,8 @@ struct TabBarMinimizeObserver: UIViewRepresentable {
         }
 
         private func attach() {
-            guard timer == nil else { return }
+            // No minimising bar to follow before iOS 26 (see the type's doc).
+            guard timer == nil, AkifiGlassRendering.current == .liquidGlass else { return }
             let timer = Timer(timeInterval: Self.interval, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.tick() }
             }

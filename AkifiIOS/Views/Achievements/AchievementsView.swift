@@ -7,11 +7,21 @@ struct AchievementsView: View {
     /// were frozen at the last value a retired client wrote.
     @State private var localValues: [AchievementEvaluator.Metric: Double] = [:]
     @State private var selected: Achievement?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// Filter chips: words (they were emoji only — 🚀 🔥 📊 …).
     private let categories: [AchievementCategory?] = [nil] + AchievementCategory.allCases
 
     private var dataStore: DataStore { appViewModel.dataStore }
+
+    /// Three badges a row; two at accessibility text sizes, where three
+    /// names don't fit.
+    private var gridColumns: [GridItem] {
+        Array(
+            repeating: GridItem(.flexible(), spacing: 8, alignment: .top),
+            count: dynamicTypeSize.isAccessibilitySize ? 2 : 3
+        )
+    }
 
     var body: some View {
         let isSkeleton = !viewModel.hasLoaded
@@ -50,14 +60,14 @@ struct AchievementsView: View {
 
                 // Achievement grid — each badge opens what it takes.
                 if isSkeleton {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                    LazyVGrid(columns: gridColumns, spacing: 18) {
                         ForEach(AchievementsViewModel.skeletonBadges) { badge in
                             AchievementBadgeView(achievement: badge, isUnlocked: false, progress: 0)
                         }
                     }
                     .akifiSkeleton(true)
                 } else {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                    LazyVGrid(columns: gridColumns, spacing: 18) {
                         ForEach(viewModel.filteredAchievements) { achievement in
                             Button {
                                 selected = achievement
@@ -121,7 +131,8 @@ struct AchievementsView: View {
             transactions: dataStore.transactions,
             accounts: dataStore.accounts,
             budgets: dataStore.budgets,
-            goals: goals
+            goals: goals,
+            noSpendDays: NoSpendDaysStore.shared.days
         ))
     }
 
@@ -227,59 +238,86 @@ struct AchievementsView: View {
 
 // MARK: - Badge detail
 
-/// What a badge is for: the condition (`localizedDescription`), progress
-/// while locked, the date once unlocked. A locked badge used to explain
-/// nothing.
+/// What a badge is for: the badge large (it tilts into place and a shine
+/// crosses it — once, and again on a tap; still under Reduce Motion), its
+/// rank among the four tier shapes, the condition (`localizedDescription`),
+/// progress while locked, the date once unlocked.
 struct AchievementDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let achievement: Achievement
     let isUnlocked: Bool
     let progress: Double
     let unlockedAt: String?
 
-    @ScaledMetric(relativeTo: .largeTitle) private var medalSize: CGFloat = 88
+    @ScaledMetric(relativeTo: .largeTitle) private var badgeSize: CGFloat = 148
+    /// Each change plays the entrance once more.
+    @State private var plays = 0
+
+    /// The entrance, as keyframes: tilted and a little small, then it
+    /// springs flat while a shine crosses it.
+    private struct Entrance {
+        var tilt: Double = 0
+        var scale: CGFloat = 1
+        var shine: CGFloat = -1
+    }
 
     private var isHiddenSecret: Bool { achievement.isSecret && !isUnlocked }
-
-    private var tierColor: Color {
-        switch achievement.tier {
-        case .bronze: Color(hex: "#D97706")
-        case .silver: Color(hex: "#9CA3AF")
-        case .gold: Color(hex: "#FBBF24")
-        case .diamond: Color(hex: "#22D3EE")
-        }
-    }
+    private var art: AchievementArt { AchievementArt(achievement) }
 
     private var unlockedDate: String? {
         guard let unlockedAt, let date = AppDateFormatters.parseTimestamp(unlockedAt) else { return nil }
         return AppDateFormatters.displayDate.string(from: date)
     }
 
+    /// «3/7» beside the bar — only for a series; a one-off has the percent.
+    private var countLabel: String? {
+        guard (achievement.conditionValue ?? 0) > 1 else { return nil }
+        return AchievementArt.progressLabel(
+            progress: progress,
+            conditionType: achievement.conditionType,
+            conditionValue: achievement.conditionValue
+        )
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
-                    ZStack {
-                        Circle()
-                            .fill(isUnlocked ? tierColor.opacity(0.15) : Color(.tertiarySystemFill))
-                        if isUnlocked {
-                            Circle().strokeBorder(tierColor, lineWidth: 2)
-                            Text(achievement.icon)
-                                .font(.largeTitle)
-                        } else {
-                            Image(systemName: achievement.isSecret ? "questionmark" : "lock.fill")
-                                .font(.title)
-                                .foregroundStyle(.secondary)
+                    KeyframeAnimator(initialValue: Entrance(), trigger: plays) { entrance in
+                        AchievementBadgeArt(
+                            art: art,
+                            look: isUnlocked ? .unlocked : (isHiddenSecret ? .hiddenSecret : .locked),
+                            size: min(badgeSize, 200),
+                            shinePhase: isUnlocked ? entrance.shine : nil
+                        )
+                        .rotation3DEffect(.degrees(entrance.tilt), axis: (x: 0.15, y: 1, z: 0), perspective: 0.55)
+                        .scaleEffect(entrance.scale)
+                    } keyframes: { _ in
+                        KeyframeTrack(\.tilt) {
+                            LinearKeyframe(-26, duration: 0.001)
+                            SpringKeyframe(0, duration: 1.1, spring: Spring(response: 0.75, dampingRatio: 0.58))
+                        }
+                        KeyframeTrack(\.scale) {
+                            LinearKeyframe(0.9, duration: 0.001)
+                            SpringKeyframe(1, duration: 0.9, spring: Spring(response: 0.6, dampingRatio: 0.7))
+                        }
+                        KeyframeTrack(\.shine) {
+                            LinearKeyframe(-1, duration: 0.3)
+                            CubicKeyframe(1, duration: 0.95)
                         }
                     }
-                    .frame(width: medalSize, height: medalSize)
-                    .accessibilityHidden(true)
+                    .contentShape(Rectangle())
+                    .onTapGesture { present() }
 
-                    Text(isHiddenSecret ? "???" : achievement.localizedName)
+                    AchievementTierLadder(tier: achievement.tier, isUnlocked: isUnlocked)
+                        .padding(.bottom, 2)
+
+                    Text(verbatim: isHiddenSecret ? "???" : achievement.localizedName)
                         .font(.title3.weight(.semibold))
                         .multilineTextAlignment(.center)
 
-                    Text(isHiddenSecret
+                    Text(verbatim: isHiddenSecret
                          ? String(localized: "achievements.detail.secret")
                          : (achievement.localizedDescription ?? ""))
                         .font(.body)
@@ -294,18 +332,31 @@ struct AchievementDetailSheet: View {
                         }
                     } else if !isHiddenSecret {
                         VStack(spacing: 6) {
-                            ProgressView(value: progress)
-                                .tint(tierColor)
-                            Text(String(localized: "achievements.detail.progress \(Int((progress * 100).rounded(.down)))"))
-                                .font(.footnote.monospacedDigit())
-                                .foregroundStyle(.secondary)
+                            AchievementProgressBar(value: progress, tint: art.body.mid.color)
+                                .frame(height: 6)
+                            HStack {
+                                if let countLabel {
+                                    Text(verbatim: countLabel)
+                                        .fontWeight(.semibold)
+                                }
+                                Spacer(minLength: 8)
+                                Text(String(localized: "achievements.detail.progress \(AchievementArt.percent(progress))"))
+                            }
+                            .font(.footnote.monospacedDigit())
+                            .foregroundStyle(.secondary)
                         }
+                        .frame(maxWidth: 300)
                         .accessibilityElement(children: .combine)
                     }
 
-                    Text(String(localized: "achievements.detail.points \(achievement.points)"))
-                        .font(.subheadline.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(tierColor)
+                    Label {
+                        Text(String(localized: "achievements.detail.points \(achievement.points)"))
+                            .foregroundStyle(.secondary)
+                    } icon: {
+                        Image(systemName: "star.fill")
+                            .foregroundStyle(Color.tierGold)
+                    }
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 24)
@@ -318,5 +369,13 @@ struct AchievementDetailSheet: View {
                 }
             }
         }
+        .onAppear { present() }
+    }
+
+    /// The badge tilts in and settles; an earned one gets a shine. Nothing
+    /// moves under Reduce Motion.
+    private func present() {
+        guard !reduceMotion else { return }
+        plays += 1
     }
 }

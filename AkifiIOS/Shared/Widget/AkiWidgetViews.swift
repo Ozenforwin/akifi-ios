@@ -580,6 +580,12 @@ struct AkiTodayLargeView: View {
                             Image(systemName: "checkmark")
                                 .akiFont(10, .black, design: .default)
                                 .foregroundStyle(full ? .white : Color(.systemBackground))
+                        case .frozen:
+                            // A freeze held the run that day (1.6.5).
+                            Circle().fill(full ? Color(akiHex: "#7CC4F2") : Color.primary.opacity(0.5))
+                            Image(systemName: "snowflake")
+                                .akiFont(10, .black, design: .default)
+                                .foregroundStyle(full ? .white : Color(.systemBackground))
                         case .today:
                             Circle().strokeBorder(orange, style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
                         case .missed, .future:
@@ -644,7 +650,7 @@ struct AkiTodayLargeView: View {
             .background(panel, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
 
-        Link(destination: URL(string: "akifi://home")!) {
+        Link(destination: URL(string: AkiCopy.achievementsLink)!) {
             Text(String(localized: "aki.achievements", defaultValue: "Смотреть достижения"))
                 .akiFont(14, .heavy)
                 .foregroundStyle(renderingMode == .fullColor ? .white : Color(.systemBackground))

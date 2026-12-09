@@ -17,9 +17,11 @@ enum AkiMood: String, CaseIterable, Sendable {
     case worried
     /// Limit broken: the crossbar fell, the coin flies away.
     case broke
-    /// The streak broke yesterday.
+    /// Unused since 1.6.5 (a missed day is a pause, not a loss); kept so
+    /// stored values and the art keep decoding.
     case sad
-    /// After 19:00 with nothing recorded: the streak burns at midnight.
+    /// After 19:00 with nothing recorded and no freeze left: the run ends
+    /// at midnight unless today counts.
     case nudge
     /// A streak of 3+ days with an entry today.
     case fire
@@ -31,20 +33,29 @@ enum AkiMood: String, CaseIterable, Sendable {
     case peek
 }
 
-/// The streak as it reads on a given day, derived from the last day with
-/// an entry and the run that ended there — so it stays right after
-/// midnight without the app (`SharedSnapshot.streakRun` / `streakLastDay`).
+/// The streak as it reads on a given day, derived from the run as it stood
+/// on its last counted day (`StreakHistory`) — so it stays right after
+/// midnight without the app (`SharedSnapshot.streakRun` / `streakLastDay` /
+/// `streakFreezes`). The rules are `StreakRules`.
 struct AkiStreak: Equatable, Sendable {
-    /// Days in a row, counting a run that can still be continued today.
+    /// Counted days in the run, alive now (a run still waiting for today
+    /// included).
     let days: Int
-    /// There is an entry today.
+    /// Today counts already (an entry or a «без трат» mark).
     let recordedToday: Bool
-    /// No entry today yet, but yesterday had one: `days` burn at midnight.
+    /// Nothing today yet and no freeze left: `days` end at midnight.
     let atRisk: Bool
-    /// The run that broke yesterday (the day before had an entry,
-    /// yesterday did not) — «было 12 дней»; 0 otherwise.
+    /// A run that ended at most `StreakRules.returnableDays` ago — it comes
+    /// back when `returnable` get an entry or a mark; 0 otherwise.
     let brokenRun: Int
     let best: Int
+    /// Freezes banked now.
+    var freezes: Int = 0
+    /// Days since the last counted one a freeze covered (yesterday …),
+    /// oldest first — «заморозка сохранила вчера».
+    var frozenSinceLast: [String] = []
+    /// The missed days that return `brokenRun`, oldest first.
+    var returnable: [String] = []
 
     static let milestones = [7, 14, 30, 60, 100, 180, 365]
 
@@ -52,6 +63,9 @@ struct AkiStreak: Equatable, Sendable {
     var milestoneToday: Int? {
         recordedToday && Self.milestones.contains(days) ? days : nil
     }
+
+    /// Alive, but today doesn't count yet.
+    var waitingForToday: Bool { days > 0 && !recordedToday }
 
     /// The next milestone above `days` (the last one once all are passed).
     var nextMilestone: Int {
@@ -71,27 +85,50 @@ struct AkiStreak: Equatable, Sendable {
     }
 
     static func resolve(
-        run: Int, lastDay: String?, best: Int, on date: Date,
+        _ history: StreakHistory, on date: Date,
         calendar: Calendar = SharedSnapshot.dayCalendar
     ) -> AkiStreak {
-        guard run > 0, let lastDay else {
-            return AkiStreak(days: 0, recordedToday: false, atRisk: false, brokenRun: 0, best: max(best, 0))
+        resolve(run: history.run, lastDay: history.lastDay, best: history.best,
+                freezes: history.freezes, on: date, calendar: calendar)
+    }
+
+    static func resolve(
+        run: Int, lastDay: String?, best: Int, freezes: Int = 0, on date: Date,
+        calendar: Calendar = SharedSnapshot.dayCalendar
+    ) -> AkiStreak {
+        let best = max(best, run, 0)
+        guard run > 0, let lastDay,
+              let last = SharedSnapshot.date(fromDayKey: lastDay, calendar: calendar) else {
+            return AkiStreak(days: 0, recordedToday: false, atRisk: false, brokenRun: 0, best: best)
         }
         let today = calendar.startOfDay(for: date)
+        let gap = calendar.dateComponents([.day], from: calendar.startOfDay(for: last), to: today).day ?? 0
+        let banked = max(freezes, 0)
+        if gap <= 0 {
+            return AkiStreak(days: run, recordedToday: true, atRisk: false, brokenRun: 0, best: best, freezes: banked)
+        }
         func key(_ offset: Int) -> String {
-            SharedSnapshot.dayKey(for: calendar.date(byAdding: .day, value: -offset, to: today) ?? today, calendar: calendar)
+            SharedSnapshot.dayKey(lastDay, plus: offset, calendar: calendar) ?? lastDay
         }
-        let best = max(best, run)
-        if lastDay == key(0) {
-            return AkiStreak(days: run, recordedToday: true, atRisk: false, brokenRun: 0, best: best)
+        // Whole days between the last counted one and today.
+        let missed = gap - 1
+        if missed <= banked {
+            let left = banked - missed
+            return AkiStreak(
+                days: run, recordedToday: false, atRisk: left == 0, brokenRun: 0, best: best,
+                freezes: left, frozenSinceLast: missed > 0 ? (1...missed).map(key) : []
+            )
         }
-        if lastDay == key(1) {
-            return AkiStreak(days: run, recordedToday: false, atRisk: true, brokenRun: 0, best: best)
+        // The freezes covered the first missed days; the rest ended the run.
+        let uncovered = missed - banked
+        guard uncovered <= StreakRules.returnableDays else {
+            return AkiStreak(days: 0, recordedToday: false, atRisk: false, brokenRun: 0, best: best)
         }
-        if lastDay == key(2) {
-            return AkiStreak(days: 0, recordedToday: false, atRisk: false, brokenRun: run, best: best)
-        }
-        return AkiStreak(days: 0, recordedToday: false, atRisk: false, brokenRun: 0, best: best)
+        return AkiStreak(
+            days: 0, recordedToday: false, atRisk: false, brokenRun: run, best: best,
+            frozenSinceLast: banked > 0 ? (1...banked).map(key) : [],
+            returnable: ((banked + 1)...missed).map(key)
+        )
     }
 }
 
@@ -145,6 +182,7 @@ struct AkiDay: Equatable, Sendable {
             run: snapshot.streakRun ?? snapshot.currentStreak,
             lastDay: snapshot.streakLastDay ?? (snapshot.currentStreak > 0 ? snapshot.effectiveDayKey : nil),
             best: snapshot.bestStreak ?? 0,
+            freezes: snapshot.streakFreezes ?? 0,
             on: now, calendar: calendar
         )
         switch snapshot.normState {
@@ -203,8 +241,8 @@ enum AkiMoodResolver {
         if surface == .balance, day.balanceHidden { return .peek }
         // 3. A milestone reached today.
         if day.streak.milestoneToday != nil { return .party }
-        // 4. Evening with nothing recorded — only when there is a streak to
-        //    lose (the design's «стрик сгорит в полночь»).
+        // 4. Evening with nothing recorded — only when the run would really
+        //    end (no freeze left to cover today).
         if day.isEvening, day.streak.atRisk { return .nudge }
         // The norm's budget is used up for the period: worried, not the
         // red «broke» of one day over — it stays so for days.
@@ -214,8 +252,8 @@ enum AkiMoodResolver {
             if day.utilization >= 100 { return .broke }
             if day.utilization >= worriedFrom { return .worried }
         }
-        // 7. The streak broke yesterday.
-        if day.streak.brokenRun > 0 { return .sad }
+        // 7. (1.6.5) A run that just ended is a pause that can be returned,
+        //    not a loss: no sad Аки.
         // 8. Night.
         if day.isNight { return .sleepy }
         // 10 (streak widget). A streak that is alive burns.

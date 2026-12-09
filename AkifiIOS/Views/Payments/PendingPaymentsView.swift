@@ -3,8 +3,9 @@ import AppIntents
 
 /// «Новые оплаты» — Apple Pay payments the Shortcuts automation handed
 /// over, waiting to be filed (`PendingPaymentsStore`). Each comes prepared:
-/// category and account guessed from the merchant, the amount, the card;
-/// «Записать» books it as is, «Изменить» opens the full form.
+/// category and account guessed from the merchant, the amount, the card.
+/// Both can be changed in the row; «Записать» books it, «Изменить» opens
+/// the full form. Nothing is filed without «Записать».
 struct PendingPaymentsView: View {
     @Environment(AppViewModel.self) private var appViewModel
     @Environment(\.dismiss) private var dismiss
@@ -13,6 +14,8 @@ struct PendingPaymentsView: View {
     var showsClose = false
 
     @State private var editing: PendingPayment?
+    /// Category / account picked in a row, until it is filed.
+    @State private var choices: [UUID: PendingPaymentPlanner.Choice] = [:]
     @State private var saving: Set<UUID> = []
     @State private var errorMessage: String?
 
@@ -22,7 +25,7 @@ struct PendingPaymentsView: View {
         let context = QuickEntryContext(dataStore: appViewModel.dataStore, currencyManager: appViewModel.currencyManager)
         let items = store.items
         let shared = sharedAccountIds(context)
-        let plans = Dictionary(items.map { ($0.id, PendingPaymentPlanner.plan(for: $0, context: context, sharedAccountIds: shared)) },
+        let plans = Dictionary(items.map { ($0.id, plan(for: $0, context: context, shared: shared)) },
                                uniquingKeysWith: { first, _ in first })
         let needsCategory = plans.values.contains { $0.categoryOrigin == .none }
         List {
@@ -44,7 +47,7 @@ struct PendingPaymentsView: View {
             } else {
                 Section {
                     ForEach(items) { payment in
-                        row(payment, plan: plans[payment.id] ?? PendingPaymentPlanner.plan(for: payment, context: context, sharedAccountIds: shared), context: context)
+                        row(payment, plan: plans[payment.id] ?? plan(for: payment, context: context, shared: shared), context: context)
                             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                 Button(role: .destructive) {
                                     HapticManager.medium()
@@ -117,9 +120,10 @@ struct PendingPaymentsView: View {
             TransactionFormView(
                 categories: appViewModel.dataStore.displayCategories,
                 accounts: appViewModel.dataStore.accounts,
-                prefill: PendingPaymentPlanner.formPrefill(for: payment, context: context, sharedAccountIds: sharedAccountIds(context))
+                prefill: PendingPaymentPlanner.formPrefill(for: payment, context: context, sharedAccountIds: sharedAccountIds(context), choice: choices[payment.id] ?? .init())
             ) {
                 store.remove(payment.id)
+                choices[payment.id] = nil
                 await appViewModel.dataStore.loadAll()
             }
             // «Отменить» in the saved toast puts the payment back.
@@ -156,11 +160,6 @@ struct PendingPaymentsView: View {
                         payment.merchant ?? String(localized: "payments.noMerchant"),
                         amount: CurrencyManager.signed(amountText(payment, account: account), prefix: "-")
                     )
-                    Text(detailLine(category: category, account: account, source: context.account(plan.paymentSourceId)))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        // «… · из IBT BANK» may need a second line.
-                        .lineLimit(isLarge ? 4 : 2)
                     Text([AppDateFormatters.dayMonth.string(from: payment.date) + ", " + AppDateFormatters.shortTime.string(from: payment.date), payment.card]
                         .compactMap { $0 }.joined(separator: " · "))
                         .font(.caption)
@@ -170,10 +169,15 @@ struct PendingPaymentsView: View {
             }
             .accessibilityElement(children: .combine)
 
+            // Category and account, each changeable before «Записать».
+            choiceChips(payment, draft: draft, category: category, account: account,
+                        source: context.account(plan.paymentSourceId), context: context, isSaving: isSaving)
+
             buttons {
                 if category == nil, draft.isReadyToSave {
-                    // A new merchant: one tap picks the category and files.
-                    categoryMenu(payment, draft: draft, paymentSourceId: plan.paymentSourceId, context: context, isSaving: isSaving)
+                    // A new merchant: the category first — a pick fills
+                    // the row, «Записать» then files it.
+                    categoryMenu(payment, draft: draft, context: context, isSaving: isSaving)
                 } else {
                     Button {
                         Task { await record(payment, draft: draft, paymentSourceId: plan.paymentSourceId) }
@@ -256,16 +260,61 @@ struct PendingPaymentsView: View {
         }
     }
 
-    /// «Продукты · Семейный · из IBT BANK»; «Без категории» in the warning
-    /// colour.
-    private func detailLine(category: Category?, account: Account?, source: Account?) -> AttributedString {
-        var line = AttributedString(category?.name ?? String(localized: "payments.noCategory"))
-        if category == nil { line.foregroundColor = Color.warning }
-        if let name = account?.name { line += AttributedString(" · " + name) }
-        if let source {
-            line += AttributedString(" · " + String(format: String(localized: "tx.row.from"), source.name))
+    /// The row's category and account as two menus («🍔 Ресторан ▾»,
+    /// «💵 Семейный ▾»), and «из IBT BANK» under them when the card pays
+    /// from another account. «Без категории» in the warning colour.
+    @ViewBuilder
+    private func choiceChips(_ payment: PendingPayment, draft: QuickEntryDraft, category: Category?, account: Account?, source: Account?, context: QuickEntryContext, isSaving: Bool) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        VStack(alignment: .leading, spacing: 6) {
+            layout {
+                Menu {
+                    categoryMenuContent(payment, draft: draft, context: context)
+                } label: {
+                    if let category {
+                        QuickEntryChipLabel(icon: category.icon, title: category.name, isSelected: false, showsChevron: true)
+                    } else {
+                        QuickEntryChipLabel(systemImage: "questionmark", title: String(localized: "payments.noCategory"), isSelected: false, showsChevron: true, isWarning: true)
+                    }
+                }
+                .accessibilityLabel(String(localized: "payments.pickCategory") + ", " + (category?.name ?? String(localized: "payments.noCategory")))
+
+                Menu {
+                    Picker(String(localized: "common.account"), selection: Binding(
+                        get: { draft.accountId ?? "" },
+                        set: { id in
+                            HapticManager.selection()
+                            choices[payment.id, default: .init()].accountId = id
+                        }
+                    )) {
+                        ForEach(context.accounts) { item in
+                            Text(verbatim: "\(item.icon) \(item.name)").tag(item.id)
+                        }
+                    }
+                } label: {
+                    if let account {
+                        QuickEntryChipLabel(icon: account.icon, title: account.name, isSelected: false, showsChevron: true)
+                    } else {
+                        QuickEntryChipLabel(systemImage: "creditcard", title: String(localized: "quickEntry.error.noAccount"), isSelected: false, showsChevron: true, isWarning: true)
+                    }
+                }
+                .disabled(context.accounts.isEmpty)
+                .accessibilityLabel(String(format: String(localized: "quickEntry.sheet.account.a11y"), account?.name ?? String(localized: "quickEntry.error.noAccount")))
+            }
+            .disabled(isSaving)
+            // A menu in a List row: only its own tap opens it.
+            .buttonStyle(.borderless)
+
+            if let source {
+                Text(String(format: String(localized: "tx.row.from"), source.name))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
-        return line
+    }
+
+    private func plan(for payment: PendingPayment, context: QuickEntryContext, shared: Set<String>) -> PendingPaymentPlanner.Plan {
+        PendingPaymentPlanner.plan(for: payment, context: context, sharedAccountIds: shared, choice: choices[payment.id] ?? .init())
     }
 
     /// Accounts shared with someone — where «Оплачено с» applies.
@@ -276,25 +325,12 @@ struct PendingPaymentsView: View {
         }.map(\.id))
     }
 
-    /// «Выбрать категорию»: the categories this payment most likely goes
-    /// to, then all of them; a pick files the payment right away.
-    private func categoryMenu(_ payment: PendingPayment, draft: QuickEntryDraft, paymentSourceId: String?, context: QuickEntryContext, isSaving: Bool) -> some View {
-        let all = context.displayCategories(for: .expense)
-        let byId = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let likely = draft.suggestions.compactMap { byId[$0.categoryId] }
-        return Menu {
-            if all.count <= Self.inlineCategoryLimit {
-                // Few categories: all of them, the likely ones first.
-                let rest = all.filter { cat in !likely.contains { $0.id == cat.id } }
-                ForEach(likely + rest) { categoryButton($0, payment: payment, paymentSourceId: paymentSourceId, context: context) }
-            } else {
-                Section(String(localized: "payments.pickCategory.frequent")) {
-                    ForEach(likely.isEmpty ? Array(all.prefix(5)) : likely) { categoryButton($0, payment: payment, paymentSourceId: paymentSourceId, context: context) }
-                }
-                Menu(String(localized: "payments.pickCategory.all")) {
-                    ForEach(all) { categoryButton($0, payment: payment, paymentSourceId: paymentSourceId, context: context) }
-                }
-            }
+    /// «Категория» in place of «Записать» while the payment has none: the
+    /// categories it most likely goes to, then all of them. A pick fills the
+    /// row; «Записать» files it.
+    private func categoryMenu(_ payment: PendingPayment, draft: QuickEntryDraft, context: QuickEntryContext, isSaving: Bool) -> some View {
+        Menu {
+            categoryMenuContent(payment, draft: draft, context: context)
         } label: {
             Group {
                 if isSaving {
@@ -316,10 +352,31 @@ struct PendingPaymentsView: View {
         .disabled(isSaving)
     }
 
-    private func categoryButton(_ category: Category, payment: PendingPayment, paymentSourceId: String?, context: QuickEntryContext) -> some View {
+    /// The likely categories first, then all of them («Часто» and «Все
+    /// категории» when there are many).
+    @ViewBuilder
+    private func categoryMenuContent(_ payment: PendingPayment, draft: QuickEntryDraft, context: QuickEntryContext) -> some View {
+        let all = context.displayCategories(for: .expense)
+        let byId = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let likely = draft.suggestions.compactMap { byId[$0.categoryId] }
+        if all.count <= Self.inlineCategoryLimit {
+            // Few categories: all of them, the likely ones first.
+            let rest = all.filter { cat in !likely.contains { $0.id == cat.id } }
+            ForEach(likely + rest) { categoryButton($0, payment: payment) }
+        } else {
+            Section(String(localized: "payments.pickCategory.frequent")) {
+                ForEach(likely.isEmpty ? Array(all.prefix(5)) : likely) { categoryButton($0, payment: payment) }
+            }
+            Menu(String(localized: "payments.pickCategory.all")) {
+                ForEach(all) { categoryButton($0, payment: payment) }
+            }
+        }
+    }
+
+    private func categoryButton(_ category: Category, payment: PendingPayment) -> some View {
         Button {
-            let draft = PendingPaymentPlanner.draft(for: payment, categoryId: category.id, context: context)
-            Task { await record(payment, draft: draft, paymentSourceId: paymentSourceId) }
+            HapticManager.selection()
+            withAnimation { choices[payment.id, default: .init()].categoryId = category.id }
         } label: {
             Text(verbatim: "\(category.icon) \(category.name)")
         }
@@ -398,8 +455,12 @@ struct PendingPaymentsView: View {
         do {
             let submitter = QuickEntrySubmitter(dataStore: appViewModel.dataStore, currencyManager: appViewModel.currencyManager)
             let created = try await submitter.submit(draft, paymentSourceId: paymentSourceId)
+            // Whatever the card was filed to this time is where it books
+            // next time; a later move of the operation teaches it too.
             CardAccountMemory.remember(card: payment.card, accountId: draft.accountId, paymentSourceId: paymentSourceId)
+            CardAccountMemory.noteFiled(transactionId: created.id, card: payment.card)
             withAnimation { store.remove(payment.id) }
+            choices[payment.id] = nil
             errorMessage = nil
             return created
         } catch {

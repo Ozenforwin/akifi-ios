@@ -97,6 +97,10 @@ final class AppViewModel {
         // Siri / Shortcuts write through this instance's data store, never
         // a second one (see QuickEntryHost).
         QuickEntryHost.shared.attach(self)
+        // A «день без трат» mark moves the streak the widgets show.
+        NoSpendDaysStore.shared.onChange = { [weak store = self.dataStore] in
+            store?.widgetInputsChanged()
+        }
     }
 
     // MARK: - Incoming URLs
@@ -344,6 +348,7 @@ final class AppViewModel {
         backgroundRefresh = nil
         dataStore.resetForSignOut(preserveQueue: preserveQueue)
         BudgetMetricsStore.shared.reset()
+        NoSpendDaysStore.shared.reset()
         NotificationManager.recordServerPushRegistration(userId: nil)
         journalViewModel.reset()
         debts.reset()

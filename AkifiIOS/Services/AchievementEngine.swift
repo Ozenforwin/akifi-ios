@@ -77,6 +77,8 @@ enum AchievementEvaluator {
         var budgets: [Budget]
         var goals: [SavingsGoal]
         var now: Date = Date()
+        /// «День без трат» marks — they count in the streak (1.6.5).
+        var noSpendDays: Set<String> = []
     }
 
     /// What an achievement measures. Achievements outside this list (AI,
@@ -140,7 +142,13 @@ enum AchievementEvaluator {
 
         return [
             .operations: Double(operations),
-            .streakDays: Double(StreakTracker.currentStreak(from: own, now: input.now)),
+            // The longest run reached, not the one alive now: a streak
+            // achievement is earned once and a later pause doesn't undo
+            // the days it took (1.6.5).
+            .streakDays: Double(StreakHistory.compute(
+                days: StreakTracker.countedDays(transactions: own, userId: nil, noSpendDays: input.noSpendDays),
+                today: SharedSnapshot.dayKey(for: input.now)
+            ).best),
             .ownAccounts: Double(input.accounts.filter { $0.userId.lowercased() == me && $0.isMoneyAccount }.count),
             .activeBudgets: Double(input.budgets.filter { $0.userId.lowercased() == me && $0.isActive }.count),
             .goals: Double(goals.count),

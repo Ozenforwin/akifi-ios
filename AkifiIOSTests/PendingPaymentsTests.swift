@@ -237,6 +237,73 @@ final class PendingPaymentsTests: XCTestCase {
         XCTAssertEqual(draft.description, "Nguyen Van A")
         XCTAssertTrue(draft.isReadyToSave)
     }
+
+    // MARK: Picked in the row (device feedback 2026-12-08)
+
+    /// «Lighthouse», a new merchant: the category picked in the row fills
+    /// it — nothing is filed until «Записать» — and the account picked
+    /// there wins over the card's guess, «Оплачено с» following it.
+    func testWhatTheRowPicksIsWhatGetsFiled() {
+        let shared: Set<String> = ["acc-card"]
+        let payment = PendingPayment(amount: 220_000, currencyCode: "VND", merchant: "Lighthouse", card: "Visa Platinum",
+                                     date: QE.now, rawAmount: "220 000 ₫")
+        CardAccountMemory.remember(card: "Visa Platinum", accountId: "acc-card", paymentSourceId: "acc-sber", defaults: defaults)
+        let guessed = PendingPaymentPlanner.plan(for: payment, context: context, sharedAccountIds: shared, defaults: defaults, now: QE.now)
+        XCTAssertEqual(guessed.categoryOrigin, .none)
+        XCTAssertEqual(guessed.draft.accountId, "acc-card")
+        XCTAssertEqual(guessed.paymentSourceId, "acc-sber")
+
+        let picked = PendingPaymentPlanner.plan(
+            for: payment, context: context, sharedAccountIds: shared,
+            choice: .init(categoryId: "cat-cafe", accountId: "acc-cash"), defaults: defaults, now: QE.now
+        )
+        XCTAssertEqual(picked.categoryOrigin, .chosen)
+        XCTAssertEqual(picked.draft.categoryId, "cat-cafe")
+        XCTAssertEqual(picked.draft.accountId, "acc-cash")
+        XCTAssertNil(picked.paymentSourceId, "the source was remembered for the card's other account")
+        XCTAssertEqual(picked.draft.amount, 220_000)
+        XCTAssertEqual(picked.draft.currencyCode, "VND")
+        XCTAssertTrue(picked.draft.isReadyToSave)
+
+        // Only the account picked: the category is still guessed.
+        let accountOnly = PendingPaymentPlanner.plan(for: payment, context: context, choice: .init(accountId: "acc-cash"), defaults: defaults, now: QE.now)
+        XCTAssertEqual(accountOnly.draft.accountId, "acc-cash")
+        XCTAssertNil(accountOnly.draft.categoryId)
+
+        // «Изменить» opens with the picks.
+        let prefill = PendingPaymentPlanner.formPrefill(for: payment, context: context, choice: .init(categoryId: "cat-cafe", accountId: "acc-cash"), defaults: defaults, now: QE.now)
+        XCTAssertEqual(prefill.categoryId, "cat-cafe")
+        XCTAssertEqual(prefill.accountId, "acc-cash")
+
+        // A picked account or category that is gone falls back to the guess.
+        let gone = PendingPaymentPlanner.plan(for: payment, context: context, choice: .init(categoryId: "cat-gone", accountId: "acc-gone"), defaults: defaults, now: QE.now)
+        XCTAssertEqual(gone.draft.accountId, "acc-card")
+        XCTAssertEqual(gone.categoryOrigin, .none)
+    }
+
+    /// The account was wrong and was fixed in the operation afterwards:
+    /// the card books to the fixed one from then on (it kept the wrong one).
+    func testMovingAFiledPaymentTeachesItsCard() {
+        let payment = PendingPayment(amount: 220_000, currencyCode: "VND", merchant: "Lighthouse", card: "Visa Platinum",
+                                     date: QE.now, rawAmount: "220 000 ₫")
+        CardAccountMemory.remember(card: "Visa Platinum", accountId: "acc-card", defaults: defaults)
+        CardAccountMemory.noteFiled(transactionId: "TX-1", card: "Visa Platinum", defaults: defaults)
+        XCTAssertEqual(CardAccountMemory.filedCard(transactionId: "tx-1", defaults: defaults), "visa platinum")
+
+        CardAccountMemory.corrected(transactionId: "tx-1", accountId: "acc-cash", paymentSourceId: nil, defaults: defaults)
+        XCTAssertEqual(PendingPaymentPlanner.plan(for: payment, context: context, defaults: defaults, now: QE.now).draft.accountId, "acc-cash")
+
+        // An operation that never came from the inbox teaches nothing.
+        CardAccountMemory.corrected(transactionId: "tx-other", accountId: "acc-sber", paymentSourceId: nil, defaults: defaults)
+        XCTAssertEqual(CardAccountMemory.accountId(for: "Visa Platinum", context: context, defaults: defaults), "acc-cash")
+
+        // The list stays small.
+        for index in 0..<(CardAccountMemory.filedLimit + 5) {
+            CardAccountMemory.noteFiled(transactionId: "t\(index)", card: "Visa", defaults: defaults)
+        }
+        XCTAssertEqual((defaults.array(forKey: CardAccountMemory.filedKey) as? [[String]])?.count, CardAccountMemory.filedLimit)
+        XCTAssertNil(CardAccountMemory.filedCard(transactionId: "tx-1", defaults: defaults), "the oldest went first")
+    }
 }
 
 /// The Apple Pay setup steps follow the system: iOS 27 has no
