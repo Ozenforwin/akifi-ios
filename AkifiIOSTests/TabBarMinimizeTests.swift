@@ -10,12 +10,12 @@ final class TabBarMinimizeTests: XCTestCase {
     private let round = CGRect(x: 28, y: 798, width: 48, height: 48)
 
     func testExpandedBarIsNotMinimized() {
-        let state = TabBarMinimizeObserver.state(barWidth: 402, subviews: [(wide, true), (round, false)])
+        let state = TabBarMinimizeObserver.state(barWidth: 402, subviews: [(wide, true), (round, false)], rendering: .liquidGlass)
         XCTAssertEqual(state, TabBarMinimizeState())
     }
 
     func testMinimizedBarReportsItsButton() {
-        let state = TabBarMinimizeObserver.state(barWidth: 402, subviews: [(wide, false), (round, true)])
+        let state = TabBarMinimizeObserver.state(barWidth: 402, subviews: [(wide, false), (round, true)], rendering: .liquidGlass)
         XCTAssertTrue(state.isMinimized)
         XCTAssertEqual(state.buttonMidY, 822)
     }
@@ -25,21 +25,38 @@ final class TabBarMinimizeTests: XCTestCase {
     func testDuringTheMorphThePlusFollowsTheDirection() {
         let morph = CGRect(x: 21, y: 791, width: 100, height: 54)
         let both: [(frame: CGRect, visible: Bool)] = [(round, true), (wide, true), (morph, true)]
-        let shrinking = TabBarMinimizeObserver.state(barWidth: 402, subviews: both, stable: TabBarMinimizeState())
+        let shrinking = TabBarMinimizeObserver.state(barWidth: 402, subviews: both, stable: TabBarMinimizeState(), rendering: .liquidGlass)
         XCTAssertTrue(shrinking.isMinimized)
         XCTAssertEqual(shrinking.buttonMidY, 822, "the round button, not the morph view")
         let growing = TabBarMinimizeObserver.state(barWidth: 402, subviews: both,
-                                                   stable: TabBarMinimizeState(isMinimized: true, buttonMidY: 822))
+                                                   stable: TabBarMinimizeState(isMinimized: true, buttonMidY: 822), rendering: .liquidGlass)
         XCTAssertFalse(growing.isMinimized)
         XCTAssertFalse(TabBarMinimizeObserver.isStable(barWidth: 402, subviews: both))
         XCTAssertTrue(TabBarMinimizeObserver.isStable(barWidth: 402, subviews: [(round, true), (wide, false)]))
     }
 
+    /// iOS 18.6, iPhone 11 (414 pt): the classic bar's full-width
+    /// background and its four narrow tab buttons read as the iOS 26 morph,
+    /// and the «+» dropped onto «Бюджеты» (2026-12-09). Before iOS 26 the
+    /// bar never minimises.
+    func testClassicBarNeverMinimizes() {
+        let background = CGRect(x: 0, y: 813, width: 414, height: 83)
+        let tabs: [(frame: CGRect, visible: Bool)] = (0..<4).map { i in
+            (CGRect(x: 2 + CGFloat(i) * 103.5, y: 814, width: 99, height: 48), true)
+        }
+        let state = TabBarMinimizeObserver.state(barWidth: 414, subviews: [(background, true)] + tabs,
+                                                 rendering: .material)
+        XCTAssertEqual(state, TabBarMinimizeState())
+        // The same shape on iOS 26 is the morph — still read as one there.
+        XCTAssertTrue(TabBarMinimizeObserver.state(barWidth: 414, subviews: [(background, true)] + tabs,
+                                                   rendering: .liquidGlass).isMinimized)
+    }
+
     func testUnknownLayoutsKeepThePlusWhereItWas() {
         // iOS 18's classic bar: no subviews of this kind, or all wide.
-        XCTAssertFalse(TabBarMinimizeObserver.state(barWidth: 402, subviews: []).isMinimized)
-        XCTAssertFalse(TabBarMinimizeObserver.state(barWidth: 402, subviews: [(wide, false), (round, false)]).isMinimized)
-        XCTAssertFalse(TabBarMinimizeObserver.state(barWidth: 0, subviews: [(round, true)]).isMinimized)
+        XCTAssertFalse(TabBarMinimizeObserver.state(barWidth: 402, subviews: [], rendering: .liquidGlass).isMinimized)
+        XCTAssertFalse(TabBarMinimizeObserver.state(barWidth: 402, subviews: [(wide, false), (round, false)], rendering: .liquidGlass).isMinimized)
+        XCTAssertFalse(TabBarMinimizeObserver.state(barWidth: 0, subviews: [(round, true)], rendering: .liquidGlass).isMinimized)
     }
 
     func testPlusCentresOnTheMinimizedButton() {
