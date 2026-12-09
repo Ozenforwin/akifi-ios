@@ -175,6 +175,7 @@ extension AppScreen {
         case .journal: JournalView()
         case .savings: SavingsGoalListView()
         case .widgetSettings: WidgetSettingsView()
+        case .achievements: AchievementsView()
         }
     }
 }

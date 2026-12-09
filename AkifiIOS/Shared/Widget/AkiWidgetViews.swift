@@ -650,7 +650,7 @@ struct AkiTodayLargeView: View {
             .background(panel, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
 
-        Link(destination: URL(string: "akifi://home")!) {
+        Link(destination: URL(string: AkiCopy.achievementsLink)!) {
             Text(String(localized: "aki.achievements", defaultValue: "Смотреть достижения"))
                 .akiFont(14, .heavy)
                 .foregroundStyle(renderingMode == .fullColor ? .white : Color(.systemBackground))

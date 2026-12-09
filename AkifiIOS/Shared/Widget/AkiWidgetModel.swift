@@ -70,6 +70,9 @@ enum AkiCopy {
 
     /// Settings → «Виджеты» (where «Настроить» leads).
     static let settingsLink = "akifi://settings/widgets"
+    /// «Смотреть достижения» on the milestone widget: the achievements
+    /// screen over the current tab (`AppScreen.achievements`).
+    static let achievementsLink = "akifi://achievements"
 
     /// «перерасход 338 480 ₫»; empty when spent exactly to the limit.
     static func overspend(_ exhausted: AkiDay.Exhausted, _ s: SharedSnapshot) -> String {
