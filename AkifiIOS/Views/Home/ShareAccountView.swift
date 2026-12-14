@@ -53,6 +53,11 @@ struct ShareAccountView: View {
     }
 
     var body: some View {
+        FinanceServerGate(feature: .sharedAccount) { screen }
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         NavigationStack {
             List {
                 Section(String(localized: "share.members")) {
@@ -204,7 +209,7 @@ struct ShareAccountView: View {
         defer { hasLoadedMembers = true }
         do {
             members = try await SupabasePaging.all("account_members") { count in
-                supabase
+                SupabaseManager.shared.finances
                     .from("account_members")
                     .select(count: count)
                     .eq("account_id", value: account.id)
@@ -380,7 +385,7 @@ struct ShareAccountView: View {
                 // Persist as a 0..100 value; the calculator normalizes it.
                 // RLS filters an UPDATE it refuses down to zero rows — no
                 // error — so the returned rows are checked (V10).
-                let updated: [UpdatedRow] = try await supabase
+                let updated: [UpdatedRow] = try await SupabaseManager.shared.finances
                     .from("account_members")
                     .update(UpdatePayload(split_weight: pct))
                     .eq("id", value: m.id)

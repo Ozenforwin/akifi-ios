@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PortfolioChartView: View {
     @Environment(AppViewModel.self) private var appViewModel
+    @Environment(\.iconSet) private var iconSet
 
     /// IDs of accounts the user has chosen to exclude from the portfolio
     /// rollup. Stored as a comma-joined string in UserDefaults — `Set` /
@@ -141,12 +142,12 @@ struct PortfolioChartView: View {
                     } label: {
                         let included = !excludedIds.contains(acc.id)
                         if included {
-                            Label("\(acc.icon) \(acc.name)", systemImage: "checkmark")
+                            Label(iconSet.title(acc.icon, acc.name), systemImage: "checkmark")
                         } else {
                             // SwiftUI Menu hides the icon slot when there's
                             // no systemImage — using "circle" keeps the row
                             // visually aligned with checked siblings.
-                            Label("\(acc.icon) \(acc.name)", systemImage: "circle")
+                            Label(iconSet.title(acc.icon, acc.name), systemImage: "circle")
                         }
                     }
                 }
@@ -214,8 +215,7 @@ struct PortfolioChartView: View {
                 .fill(Color(hex: item.account.color))
                 .frame(width: 8, height: 8)
 
-            Text(item.account.icon)
-                .font(.title3)
+            EntityIcon(item.account.icon, hex: item.account.color, .title3)
                 .accessibilityHidden(true)
 
             Text(item.account.name)

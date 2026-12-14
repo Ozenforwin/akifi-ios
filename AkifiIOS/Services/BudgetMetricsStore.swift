@@ -399,6 +399,8 @@ final class BudgetMetricsStore {
     func refreshIfNeeded(dataStore: DataStore, force: Bool = false) {
         guard autoRefreshEnabled else { return }
         self.dataStore = dataStore
+        // Finances on this iPhone: the numbers computed here are the numbers.
+        guard !FinanceStorage.shared.isOnDevice else { return }
         // No session → every PostgREST call would go out as anon (Y2).
         guard sessionPresent(), dataStore.profile?.id != nil,
               !dataStore.budgets.isEmpty,

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TransactionsTabView: View {
     @Environment(AppViewModel.self) private var appViewModel
+    @Environment(\.iconSet) private var iconSet
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var viewModel = TransactionsViewModel()
     @State private var editingTransaction: Transaction?
@@ -409,10 +410,10 @@ struct TransactionsTabView: View {
             guard let category = dataStore.displayCategories.first(where: { $0.id == id }) ?? dataStore.categories.first(where: { $0.id == id }) else {
                 return String(localized: "common.category")
             }
-            return "\(category.icon) \(category.name)"
+            return iconSet.title(category.icon, category.name)
         case .account(let id):
             guard let account = dataStore.account(withId: id) else { return String(localized: "common.account") }
-            return "\(account.icon) \(account.name)"
+            return iconSet.title(account.icon, account.name)
         }
     }
 
@@ -594,6 +595,7 @@ struct TransactionFilterSheet: View {
                         ForEach(categories) { cat in
                             TransactionFilterChip(
                                 icon: cat.icon,
+                                iconHex: cat.color,
                                 label: cat.name,
                                 isSelected: filters.categoryIds.contains(cat.id)
                             ) {
@@ -620,6 +622,7 @@ struct TransactionFilterSheet: View {
                         ForEach(accounts) { account in
                             TransactionFilterChip(
                                 icon: account.icon,
+                                iconHex: account.color,
                                 label: account.name,
                                 isSelected: filters.accountIds.contains(account.id)
                             ) {
@@ -714,6 +717,7 @@ struct TransactionFilterChipsRow: View {
 /// prominent while selected.
 private struct TransactionFilterChip: View {
     var icon: String?
+    var iconHex: String?
     let label: String
     let isSelected: Bool
     let action: () -> Void
@@ -722,7 +726,7 @@ private struct TransactionFilterChip: View {
         let button = Button(action: action) {
             HStack(spacing: 4) {
                 if let icon {
-                    Text(icon)
+                    EntityIcon(icon, hex: isSelected ? nil : iconHex, .subheadline)
                 }
                 Text(label)
             }

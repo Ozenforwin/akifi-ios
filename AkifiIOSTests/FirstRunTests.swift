@@ -132,11 +132,21 @@ final class FirstRunTests: XCTestCase {
     // MARK: - Onboarding
 
     func test_onboardingSteps_threeStepsAfterTheGreeting_noNotifications() {
-        XCTAssertEqual(OnboardingStep.allCases, [.greeting, .currency, .account, .firstExpense])
+        XCTAssertEqual(OnboardingStep.allCases, [.greeting, .currency, .storage, .account, .firstExpense])
         XCTAssertNil(OnboardingStep.greeting.previous)
         XCTAssertFalse(OnboardingStep.greeting.showsBack)
-        XCTAssertEqual(OnboardingStep.account.previous, .currency)
+        XCTAssertEqual(OnboardingStep.account.previous, .storage)
         XCTAssertNil(OnboardingStep.firstExpense.next)
+    }
+
+    /// «Где хранить финансы» is Beta (2026-12-14): without it the currency
+    /// step leads straight to the account and back.
+    func test_onboardingSteps_withoutStorage_skipItBothWays() {
+        let steps = OnboardingStep.steps(offersStorage: false)
+        XCTAssertEqual(steps, [.greeting, .currency, .account, .firstExpense])
+        XCTAssertEqual(OnboardingStep.currency.next(in: steps), .account)
+        XCTAssertEqual(OnboardingStep.account.previous(in: steps), .currency)
+        XCTAssertEqual(OnboardingStep.steps(offersStorage: true), OnboardingStep.allCases)
     }
 
     func test_accountDraft_needsAName_balanceMayBeEmpty() {

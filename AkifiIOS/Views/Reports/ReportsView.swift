@@ -3,6 +3,7 @@ import Charts
 
 struct ReportsView: View {
     @Environment(AppViewModel.self) private var appViewModel
+    @Environment(\.iconSet) private var iconSet
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var vm = ReportsViewModel()
     /// The operation a row opened in the edit form.
@@ -266,7 +267,8 @@ struct ReportsView: View {
                     toggleDonutFilter(nil)
                 } label: {
                     HStack(spacing: 6) {
-                        Text(verbatim: "\(item.category.icon) \(item.category.name)")
+                        EntityIcon(item.category.icon, hex: item.category.color, .subheadline)
+                        Text(verbatim: item.category.name)
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(1)
                         Image(systemName: "xmark.circle.fill")
@@ -535,7 +537,7 @@ struct ReportsView: View {
             return String(localized: "budget.allAccounts")
         }
         if let sole = vm.soleIncludedAccount(from: dataStore.accounts) {
-            return "\(sole.icon) \(sole.name)"
+            return iconSet.title(sole.icon, sole.name)
         }
         let included = dataStore.accounts.filter { vm.includesAccount($0.id) }.count
         return String(localized: "report.filter.accounts.\(included)")
@@ -554,7 +556,9 @@ struct ReportsView: View {
             .map { name, cats in
                 ReportFilterSheet.Row(
                     id: name,
-                    title: "\(cats.first?.icon ?? "") \(name)",
+                    title: name,
+                    icon: cats.first?.icon,
+                    iconHex: cats.first?.color,
                     memberIds: cats.map(\.id)
                 )
             }
@@ -572,7 +576,9 @@ struct ReportsView: View {
         dataStore.accounts.map { acc in
             ReportFilterSheet.Row(
                 id: acc.id,
-                title: "\(acc.icon) \(acc.name)",
+                title: acc.name,
+                icon: acc.icon,
+                iconHex: acc.color,
                 subtitle: acc.currency.uppercased(),
                 memberIds: [acc.id]
             )
@@ -784,11 +790,7 @@ struct ReportsView: View {
                     toggleDonutFilter(item.category.name)
                 } label: {
                     HStack(spacing: 12) {
-                        Text(item.category.icon)
-                            .font(.callout)
-                            .frame(width: rowIconSize, height: rowIconSize)
-                            .background(Color(hex: item.category.color).opacity(0.15), in: Circle())
-                            .accessibilityHidden(true)
+                        EntityIconTile(item.category.icon, ink: .colored(item.category.color), side: rowIconSize, font: .callout)
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text(item.category.name)
@@ -941,8 +943,7 @@ private struct ReportDonutChart: View {
     private var centerLabel: some View {
         VStack(spacing: 2) {
             if let selected {
-                Text(selected.icon)
-                    .font(.title3)
+                EntityIcon(selected.icon, hex: selected.colorHex, .title3)
                 Text(String(format: "%.0f%%", selected.percentage))
                     .font(.title3.weight(.semibold))
                     .monospacedDigit()
@@ -1020,10 +1021,7 @@ private struct ReportDonutChart: View {
         return ForEach(Array(vis.enumerated()), id: \.element.id) { index, item in
             let angle = angles[index]
             VStack(spacing: 2) {
-                Text(item.icon)
-                    .font(.callout)
-                    .frame(width: 28, height: 28)
-                    .background(Color(hex: item.colorHex).opacity(0.15), in: Circle())
+                EntityIconTile(item.icon, ink: .colored(item.colorHex), side: 28, font: .callout)
                 Text(String(format: "%.0f%%", item.percentage))
                     .font(.caption2.weight(.semibold))
                     .monospacedDigit()
@@ -1088,8 +1086,7 @@ private struct ReportCategoryDetailSheet: View {
 
     private var summaryRow: some View {
         HStack(spacing: 12) {
-            Text(item.category.icon)
-                .font(.title2)
+            EntityIcon(item.category.icon, hex: item.category.color, .title2)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.category.name)

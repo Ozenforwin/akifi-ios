@@ -136,6 +136,9 @@ final class NotificationManager {
         userId: String? = nil,
         defaults: UserDefaults = .standard
     ) -> Bool {
+        // The server knows no subscription of a person who keeps their
+        // finances on this iPhone (ADR-004).
+        guard !FinanceStorage.shared.isOnDevice else { return false }
         guard let registered = defaults.string(forKey: serverPushUserIdKey) else { return false }
         return userId == nil || registered == userId
     }

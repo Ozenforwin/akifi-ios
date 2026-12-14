@@ -2,7 +2,7 @@ import Foundation
 import Supabase
 
 final class TransactionRepository: Sendable {
-    private let supabase = SupabaseManager.shared.client
+    private var supabase: PostgrestClient { SupabaseManager.shared.finances }
 
     /// Every visible transaction — the COMPLETE set, always.
     ///

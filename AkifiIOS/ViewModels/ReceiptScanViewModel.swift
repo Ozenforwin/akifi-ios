@@ -153,7 +153,8 @@ final class ReceiptScanViewModel {
         let server = Task { try await backend.analyze(jpeg: jpeg) }
         serverTask = server
         // The request is on its way; its row is ticked after Vision's.
-        pacer.record(.sent, at: elapsed)
+        // With the finances on this iPhone there is no request.
+        if FinanceStorage.shared.isOnDevice { pacer.skip(.sent, at: elapsed) } else { pacer.record(.sent, at: elapsed) }
 
         enum Event: Sendable {
             case vision([ReceiptTextLine])
@@ -231,15 +232,16 @@ final class ReceiptScanViewModel {
     }
 
     private func handleFailure(_ error: Error, context: Context) {
-        details.serverFailed = true
-        serverError = error.localizedDescription
+        let staysOnDevice = error is FinanceStorageError
+        details.serverFailed = !staysOnDevice
+        serverError = staysOnDevice ? nil : error.localizedDescription
         let total = details.total
         let currency = total?.currencyCode.flatMap { Currency(code: $0) } ?? context.fallbackCurrency
         draft = .onDevice(total: total, currency: currency)
         selectedAccountId = context.defaultAccountId
         date = Date()
         let now = elapsed
-        pacer.record(.parsed, at: now)
+        if staysOnDevice { pacer.skip(.parsed, at: now) } else { pacer.record(.parsed, at: now) }
         pacer.skip(.categories, at: now)
         pacer.record(.done, at: now)
     }

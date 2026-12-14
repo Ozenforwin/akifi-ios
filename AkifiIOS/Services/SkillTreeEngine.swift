@@ -14,7 +14,6 @@ enum SkillTreeEngine {
     struct Input: Sendable {
         let transactions: [Transaction]
         let accounts: [Account]
-        let categories: [Category]
         let budgets: [Budget]
         let subscriptions: [SubscriptionTracker]
         let goals: [SavingsGoal]
@@ -49,6 +48,10 @@ enum SkillTreeEngine {
 
     // MARK: - Rules
 
+    private static func usedCategories(_ input: Input) -> Set<String> {
+        Set(input.transactions.compactMap(\.categoryId))
+    }
+
     private static func evaluateRule(_ id: SkillNodeID, input: Input) -> Bool {
         switch id {
         case .firstTransaction:
@@ -60,8 +63,8 @@ enum SkillTreeEngine {
         case .firstGoal:
             return input.goals.contains { $0.status == .active || $0.status == .completed }
         case .firstCategory:
-            // At least one user-defined (non-default) category is used.
-            return !input.categories.isEmpty
+            // Used, not merely there: everyone starts with a set of them.
+            return !usedCategories(input).isEmpty
         case .streak7:
             return input.bestStreak >= 7
         case .streak30:
@@ -71,7 +74,7 @@ enum SkillTreeEngine {
         case .twoAccounts:
             return input.accounts.count >= 2
         case .threeCategories:
-            return input.categories.count >= 3
+            return usedCategories(input).count >= 3
         case .firstSubscription:
             return !input.subscriptions.isEmpty
         case .firstRecurringIncome:

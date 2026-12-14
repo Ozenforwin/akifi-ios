@@ -53,10 +53,7 @@ struct CategoryListRow: View {
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 12) {
-                Text(category.icon)
-                    .font(.title3)
-                    .frame(width: 36, height: 36)
-                    .background(Color(hex: category.color).opacity(isSelected ? 0.25 : 0.12), in: Circle())
+                EntityIconTile(category.icon, ink: .colored(category.color, wash: isSelected ? 0.25 : 0.12), side: 36)
                 Text(category.name)
                     .foregroundStyle(.primary)
                 Spacer(minLength: 8)
@@ -139,15 +136,11 @@ struct CategoryPickerView: View {
                             dismiss()
                         } label: {
                             VStack(spacing: 6) {
-                                Text(category.icon)
-                                    .font(.title)
-                                    .frame(width: tileSize, height: tileSize)
-                                    .background(
-                                        selectedCategoryId == category.id
-                                            ? Color(hex: category.color).opacity(0.25)
-                                            : Color(hex: category.color).opacity(0.1)
-                                    )
-                                    .clipShape(Circle())
+                                EntityIconTile(
+                                    category.icon,
+                                    ink: .colored(category.color, wash: selectedCategoryId == category.id ? 0.25 : 0.1),
+                                    side: tileSize, font: .title
+                                )
                                     .overlay {
                                         if selectedCategoryId == category.id {
                                             Circle().stroke(Color(hex: category.color), lineWidth: 2)
@@ -258,10 +251,10 @@ private struct CategoryWheelPage: View {
                     onSelect(category.id)
                 } label: {
                     VStack(spacing: 2) {
-                        Text(category.icon)
-                            .font(.system(size: 28))
-                            .frame(width: 62, height: 62)
-                            .background(Color(hex: category.color).opacity(isSelected ? 0.3 : 0.14), in: Circle())
+                        EntityIconTile(
+                            category.icon, ink: .colored(category.color, wash: isSelected ? 0.3 : 0.14),
+                            side: 62, font: .system(size: 28)
+                        )
                             .overlay {
                                 if isSelected {
                                     Circle().stroke(Color(hex: category.color), lineWidth: 2)

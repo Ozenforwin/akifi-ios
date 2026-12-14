@@ -59,6 +59,13 @@ final class JournalPhotoUploader {
         let photoId = UUID().uuidString.lowercased()
         let path = "\(userId)/\(noteId)/\(photoId).jpg"
 
+        // Finances on this iPhone: the photo stays here with the note.
+        if let local = LocalFinanceFiles.current {
+            try local.write(jpegData, to: "\(bucket)/\(path)")
+            onProgress(1.0)
+            return LocalFinanceFiles.address("\(bucket)/\(path)")
+        }
+
         _ = try await SupabaseManager.shared.client.storage
             .from(bucket)
             .upload(
@@ -80,6 +87,10 @@ final class JournalPhotoUploader {
     /// Remove a photo from storage given its public URL.
     /// Best-effort — silently ignores failures (e.g. path mismatch).
     static func delete(publicURL: String) async {
+        if let path = LocalFinanceFiles.path(of: publicURL) {
+            LocalFinanceFiles.current?.remove(path)
+            return
+        }
         guard let path = storagePath(from: publicURL) else { return }
         _ = try? await SupabaseManager.shared.client.storage
             .from(bucket)

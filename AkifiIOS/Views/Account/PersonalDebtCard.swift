@@ -168,7 +168,7 @@ struct RepayPersonalDebtSheet: View {
                 Section {
                     Picker(String(localized: "debts.account.from"), selection: $fromAccountId) {
                         ForEach(sources) { acc in
-                            Text("\(acc.icon) \(acc.name)").tag(acc.id as String?)
+                            EntityLabel(acc).tag(acc.id as String?)
                         }
                     }
                     .pickerStyle(.menu)

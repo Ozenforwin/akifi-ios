@@ -68,7 +68,7 @@ struct DepositContributeSheet: View {
                     Picker(String(localized: "deposit.form.source"), selection: $sourceAccountId) {
                         Text(String(localized: "deposit.form.pickSource")).tag(String?.none)
                         ForEach(personalSourceAccounts) { acc in
-                            Text("\(acc.icon) \(acc.name) (\(acc.currency.uppercased()))")
+                            EntityLabel(acc.icon, "\(acc.name) (\(acc.currency.uppercased()))", hex: acc.color)
                                 .tag(Optional(acc.id))
                         }
                     }

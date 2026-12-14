@@ -222,7 +222,7 @@ struct WidgetSettingsView: View {
                         settings.accountIds = ids
                     } label: {
                         HStack(spacing: 12) {
-                            Text(account.icon)
+                            EntityIcon(account.icon, hex: account.color)
                                 .accessibilityHidden(true)
                             Text(account.name)
                                 .foregroundStyle(Color.primary)

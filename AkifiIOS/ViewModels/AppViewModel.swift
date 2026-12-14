@@ -317,8 +317,10 @@ final class AppViewModel {
     /// Deletes the account server-side, then signs out and wipes local
     /// state. Throws (and changes nothing locally) when the deletion failed.
     func deleteAccount() async throws {
+        let userId = authManager.currentUser?.id.uuidString
         try await authManager.withExplicitSignOut {
             try await authManager.deleteAccount()
+            if let userId { FinanceStorage.shared.forget(userId: userId) }
             hasCompletedOnboarding = false
             resetForSignOut()
             await authManager.signOut()

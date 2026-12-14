@@ -6,6 +6,7 @@ import SwiftUI
 /// time the user creates an expense on that target.
 struct PaymentDefaultsView: View {
     @Environment(AppViewModel.self) private var appViewModel
+    @Environment(\.iconSet) private var iconSet
     @State private var viewModel = PaymentDefaultsViewModel()
 
     private var dataStore: DataStore { appViewModel.dataStore }
@@ -54,7 +55,7 @@ struct PaymentDefaultsView: View {
                 }
             } else {
                 ForEach(sharedAccounts) { target in
-                    Section(header: Text("\(target.icon) \(target.name)")) {
+                    Section(header: Text(iconSet.title(target.icon, target.name))) {
                         let sources = personalSources(for: target)
                         if sources.isEmpty {
                             Text(String(localized: "tx.paymentSource.hint.currencyMismatch"))
@@ -72,7 +73,7 @@ struct PaymentDefaultsView: View {
                             ) {
                                 Text(String(localized: "tx.paymentSource.none")).tag(nil as String?)
                                 ForEach(sources) { src in
-                                    Text("\(src.icon) \(src.name)").tag(src.id as String?)
+                                    EntityLabel(src).tag(src.id as String?)
                                 }
                             }
                             // The stored choice isn't known yet: not «Без

@@ -6,7 +6,7 @@ import SwiftUI
 ///
 /// Onboarding: `-AkifiUIHarnessSweep <screen>` with one of
 /// `onboarding` (Аки's greeting), `onboardingWaiting` (the gate waiting for
-/// the first load), `onboardingCurrency`, `onboardingAccount` (the form,
+/// the first load), `onboardingCurrency`, `onboardingStorage`, `onboardingAccount` (the form,
 /// typed), `onboardingAccountTyping` (keyboard up on the balance),
 /// `onboardingAccountCreated`, `onboardingExpense` (empty line),
 /// `onboardingExpenseTyping` (keyboard up), `onboardingExpenseTyped`
@@ -73,6 +73,8 @@ enum UIHarnessFirstRun {
         switch screen {
         case .onboardingCurrency:
             return OnboardingHarnessSetup(step: .currency)
+        case .onboardingStorage:
+            return OnboardingHarnessSetup(step: .storage)
         case .onboardingAccount:
             return OnboardingHarnessSetup(step: .account, draft: typed)
         case .onboardingAccountTyping:

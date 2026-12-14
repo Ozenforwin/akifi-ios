@@ -369,7 +369,8 @@ struct BudgetDetailView: View {
                         progress: Double(m.utilization) / 100,
                         today: BudgetInsights.elapsedFraction(m),
                         color: color,
-                        icon: categoryIcon(budget)
+                        icon: categoryIcon(budget),
+                        iconHex: budget.categoryIds?.lazy.compactMap { categoryIndex[$0]?.color }.first ?? "#3B82F6"
                     )
                     .frame(width: min(ringSize, 110), height: min(ringSize, 110))
                     .animation(reduceMotion ? nil : .spring(response: 0.5, dampingFraction: 0.8), value: m.utilization)
@@ -695,6 +696,7 @@ struct BudgetDetailView: View {
             ForEach(shown) { slice in
                 ShareRow(
                     icon: slice.icon,
+                    iconHex: slice.color,
                     title: slice.name ?? String(localized: "category.uncategorized"),
                     value: money(slice.spent),
                     share: slice.share,
@@ -924,6 +926,7 @@ private struct BudgetRing: View {
     let today: Double
     let color: Color
     let icon: String
+    let iconHex: String
 
     var body: some View {
         GeometryReader { geo in
@@ -943,8 +946,7 @@ private struct BudgetRing: View {
                         .offset(y: -(side - line) / 2)
                         .rotationEffect(.degrees(today * 360))
                 }
-                Text(icon)
-                    .font(.title2)
+                EntityIcon(icon, hex: iconHex, .title2)
             }
             .frame(width: side, height: side)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -993,6 +995,7 @@ private struct FactRow: View {
 private struct ShareRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let icon: String?
+    var iconHex: String?
     let title: String
     let value: String
     let share: Double
@@ -1006,7 +1009,7 @@ private struct ShareRow: View {
             layout {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     if let icon, !icon.isEmpty {
-                        Text(icon)
+                        EntityIcon(icon, hex: iconHex, .subheadline)
                             .accessibilityHidden(true)
                     }
                     Text(title)

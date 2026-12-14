@@ -43,6 +43,8 @@ struct AccountCarouselView: View {
     var onEditAccount: ((Account) -> Void)?
     var onShareAccount: ((Account) -> Void)?
     var onSetPrimary: ((Account) -> Void)?
+    /// «Изменить порядок» in the card's menu; nil hides it.
+    var onReorder: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hiddenBalances: Set<String> = HiddenBalancesStore.get()
@@ -79,8 +81,10 @@ struct AccountCarouselView: View {
         VStack(spacing: 4) {
             ZStack(alignment: .top) {
                 // Neighbours one stride to either side, dragged together
-                // with the active card.
-                if pageCount > 1 {
+                // with the active card. Not before the width is known: they
+                // would lie on top of it while the carousel fades in (back
+                // from moving the accounts).
+                if pageCount > 1 && cardWidth > 0 {
                     pageView(nextPage)
                         .carouselMotion(position: progress + 1, reduceMotion: reduceMotion)
                         .offset(x: dragOffset + pageStride)
@@ -229,6 +233,7 @@ struct AccountCarouselView: View {
             onEditAccount: onEditAccount,
             onShareAccount: onShareAccount,
             onSetPrimary: onSetPrimary,
+            onReorder: onReorder,
             tapGuard: tapGuard
         )
         // One view per ACCOUNT, not per slot: after a swipe the slot shows
@@ -314,6 +319,7 @@ struct HomeAccountCard: View {
     var onEditAccount: ((Account) -> Void)?
     var onShareAccount: ((Account) -> Void)?
     var onSetPrimary: ((Account) -> Void)?
+    var onReorder: (() -> Void)?
     /// Behind the front card of the deck: only the top strip shows.
     var peeking = false
     /// The carousel's / deck's swipes: the end of one is not a tap.
@@ -334,6 +340,7 @@ struct HomeAccountCard: View {
             onTogglePrimary: { if tapAllowed { onSetPrimary?(account) } },
             onShare: { if tapAllowed { onShareAccount?(account) } },
             onEdit: { if tapAllowed { onEditAccount?(account) } },
+            onReorder: onReorder.map { reorder in { if tapAllowed { reorder() } } },
             peeking: peeking,
             availableToday: peeking ? nil : availableToday
         )
@@ -402,6 +409,9 @@ struct AccountCardView: View {
     var onTogglePrimary: (() -> Void)?
     var onShare: (() -> Void)?
     var onEdit: (() -> Void)?
+    /// «Изменить порядок» — the menu's way into the mode holding the card
+    /// opens (VoiceOver, and whoever never tries holding).
+    var onReorder: (() -> Void)?
     /// Behind the deck's front card (`AccountDeckView`): the content gives
     /// way to one line — icon, name, balance — that fits the visible strip.
     /// The same view throughout, so a card coming forward keeps its colour
@@ -501,8 +511,9 @@ struct AccountCardView: View {
     /// The one line a card behind the deck's front card shows.
     private var peekStrip: some View {
         HStack(spacing: 8) {
-            Text(account.icon)
-                .font(.subheadline)
+            // On a coloured or covered card the outline takes the card's ink.
+            EntityIcon(account.icon, hex: palette.usesOwnInk ? nil : account.color, .subheadline)
+                .foregroundStyle(palette.primary)
             Text(account.name)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(palette.primary)
@@ -542,13 +553,7 @@ struct AccountCardView: View {
     }
 
     private var iconTile: some View {
-        Text(account.icon)
-            .font(.title3)
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
-            .frame(width: tileSize, height: tileSize)
-            .background(palette.iconTileFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .accessibilityHidden(true)
+        EntityIconTile(account.icon, ink: palette.iconInk(hex: account.color), side: tileSize, radius: 10)
     }
 
     private var nameBlock: some View {
@@ -616,6 +621,14 @@ struct AccountCardView: View {
                 onShare?()
             } label: {
                 Label(String(localized: "common.share"), systemImage: "square.and.arrow.up")
+            }
+
+            if let onReorder {
+                Button {
+                    onReorder()
+                } label: {
+                    Label(String(localized: "account.reorder"), systemImage: "arrow.up.arrow.down")
+                }
             }
 
             Divider()

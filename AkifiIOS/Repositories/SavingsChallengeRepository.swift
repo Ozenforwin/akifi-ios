@@ -2,7 +2,7 @@ import Foundation
 import Supabase
 
 final class SavingsChallengeRepository: Sendable {
-    private let supabase = SupabaseManager.shared.client
+    private var supabase: PostgrestClient { SupabaseManager.shared.finances }
 
     func fetchAll(status: ChallengeStatus? = nil) async throws -> [SavingsChallenge] {
         try await SupabasePaging.all("savings_challenges") { count in

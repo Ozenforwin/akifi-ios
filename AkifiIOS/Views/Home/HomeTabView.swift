@@ -83,6 +83,10 @@ struct HomeTabView: View {
     /// this whole body — cards, rows, top bar — at that very frame.
     @State private var pinnedAccount = HomePinnedAccountState()
 
+    /// Holding an account card: the cards become a list to rearrange.
+    @State private var reorder = AccountReorderModel()
+    @State private var cardHitMap = AccountCardHitMap()
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -92,48 +96,52 @@ struct HomeTabView: View {
 
                     // 1. Account Carousel
                     accountSection
+                        .zIndex(1)
 
-                    // 1b. Shortcuts: the shared account's overview, «Долги»,
-                    //     new Apple Pay payments — pills, not cards.
-                    if !isNewUser {
-                        HomeQuickActions(sharedAccount: selectedAccount.flatMap { isSharedAccount($0) ? $0 : nil })
-                    }
-
-                    // 2. Streak
-                    StreakBadgeView()
-
-                    // 3. AI Insights
-                    InsightCardsView()
-                        .spotlight(.insightCards)
-
-                    // 4. Savings
-                    HomeSavingsSnapshotView()
-
-                    // NOTE: Net Worth shortcut moved to Settings with a BETA
-                    // badge — data quality is still rough (sums look
-                    // duplicative when user has no assets/liabilities) and
-                    // it doesn't deserve prime Home real estate yet.
-
-                    // 4c. Deposits shortcut — aggregate principal+accrued
-                    //     and nearest maturity countdown. Hidden until
-                    //     the user has at least one deposit.
-                    if !isNewUser && dataStore.accounts.contains(where: { $0.accountType == .deposit }) {
-                        NavigationLink(destination: DepositListView()) {
-                            DepositsShortcutCard()
+                    VStack(spacing: 12) {
+                        // 1b. Shortcuts: the shared account's overview, «Долги»,
+                        //     new Apple Pay payments — pills, not cards.
+                        if !isNewUser {
+                            HomeQuickActions(sharedAccount: selectedAccount.flatMap { isSharedAccount($0) ? $0 : nil })
                         }
-                        .buttonStyle(.plain)
+
+                        // 2. Streak
+                        StreakBadgeView()
+
+                        // 3. AI Insights
+                        InsightCardsView()
+                            .spotlight(.insightCards)
+
+                        // 4. Savings
+                        HomeSavingsSnapshotView()
+
+                        // NOTE: Net Worth shortcut moved to Settings with a BETA
+                        // badge — data quality is still rough (sums look
+                        // duplicative when user has no assets/liabilities) and
+                        // it doesn't deserve prime Home real estate yet.
+
+                        // 4c. Deposits shortcut — aggregate principal+accrued
+                        //     and nearest maturity countdown. Hidden until
+                        //     the user has at least one deposit.
+                        if !isNewUser && dataStore.accounts.contains(where: { $0.accountType == .deposit }) {
+                            NavigationLink(destination: DepositListView()) {
+                                DepositsShortcutCard()
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        // 6. Summary Cards
+                        summarySection
+
+                        // NOTE: "Отчёты" (Reports, PDF export) and "Челленджи"
+                        // (Savings Challenges) have been moved to Settings with a
+                        // BETA badge — functionality is still rough around the
+                        // edges and doesn't deserve premium Home real estate yet.
+
+                        // 7. Recent Transactions
+                        transactionsSection
                     }
-
-                    // 6. Summary Cards
-                    summarySection
-
-                    // NOTE: "Отчёты" (Reports, PDF export) and "Челленджи"
-                    // (Savings Challenges) have been moved to Settings with a
-                    // BETA badge — functionality is still rough around the
-                    // edges and doesn't deserve premium Home real estate yet.
-
-                    // 7. Recent Transactions
-                    transactionsSection
+                    .homeBehindReorder(reorder.isEditing) { doneReordering() }
                 }
                 .padding(.horizontal)
                 .padding(.top, 4)
@@ -156,7 +164,7 @@ struct HomeTabView: View {
                 withAkifiMotion(.reveal, reduceMotion: reduceMotion) { pinnedAccount.isPinned = pinned }
             }
             .overlay(alignment: .top) {
-                HomePinnedAccountOverlay(state: pinnedAccount, account: isNewUser ? nil : selectedAccount)
+                HomePinnedAccountOverlay(state: pinnedAccount, account: isNewUser || reorder.isEditing ? nil : selectedAccount)
             }
             .background(Color(.systemGroupedBackground))
             .refreshable {
@@ -171,6 +179,8 @@ struct HomeTabView: View {
                 await dataStore.accountMembership.refresh(viewerId: dataStore.profile?.id)
             }
             .onChange(of: scenePhase) { _, phase in
+                // Left in the middle of it: keep what was arranged.
+                if phase == .background { finishReorder() }
                 // A partner accepting an invite changes membership without
                 // touching our account list — re-check on return to the app.
                 guard phase == .active else { return }
@@ -183,7 +193,8 @@ struct HomeTabView: View {
             .toolbar {
                 HomeTabToolbar(
                     onProfile: { showProfile = true },
-                    onNotifications: { showNotifications = true }
+                    onNotifications: { showNotifications = true },
+                    onDone: endReorder
                 )
             }
             .navigationDestination(isPresented: $showProfile) {
@@ -252,6 +263,10 @@ struct HomeTabView: View {
                     await dataStore.loadAll()
                 }
             }
+            .onDisappear { finishReorder() }
+            .onChange(of: reorder.isEditing) { _, editing in
+                currentAccountContext.isArrangingAccounts = editing
+            }
             // Mirror the carousel's selected account into the shared
             // FAB context so the new-transaction sheet can pre-fill the
             // Account picker. Re-syncs when the carousel scrolls or when
@@ -308,20 +323,22 @@ struct HomeTabView: View {
         onAddAccount: @escaping () -> Void,
         onEditAccount: @escaping (Account) -> Void,
         onShareAccount: @escaping (Account) -> Void,
-        onSetPrimary: @escaping (Account) -> Void
+        onSetPrimary: @escaping (Account) -> Void,
+        onReorder: (() -> Void)? = nil
     ) -> some View {
         switch cardsStyle {
         case .carousel:
             AccountCarouselView(
                 accounts: accounts, selectedIndex: selectedIndex, balanceFor: balanceFor,
                 onAddAccount: onAddAccount, onEditAccount: onEditAccount,
-                onShareAccount: onShareAccount, onSetPrimary: onSetPrimary
+                onShareAccount: onShareAccount, onSetPrimary: onSetPrimary, onReorder: onReorder
             )
         case .deck:
             AccountDeckView(
                 accounts: accounts, selectedIndex: selectedIndex, balanceFor: balanceFor,
                 onAddAccount: onAddAccount, onEditAccount: onEditAccount,
-                onShareAccount: onShareAccount, onSetPrimary: onSetPrimary
+                onShareAccount: onShareAccount, onSetPrimary: onSetPrimary, onReorder: onReorder,
+                hitMap: cardHitMap
             )
         }
     }
@@ -350,28 +367,82 @@ struct HomeTabView: View {
             // account will be (as at the end of the carousel and the deck).
             AddAccountCard { showAddAccount = true }
         case .accounts:
-            accountCards(
+            AccountReorderContainer(
+                model: reorder,
                 accounts: dataStore.accounts,
-                selectedIndex: $viewModel.selectedAccountIndex,
-                balanceFor: dataStore.balance,
-                onAddAccount: { showAddAccount = true },
-                onEditAccount: { account in editingAccount = account },
-                onShareAccount: { account in sharingAccount = account },
-                onSetPrimary: { account in
-                    guard !account.isPrimary else { return }
-                    Task {
-                        do {
-                            try await Self.accountRepo.setPrimary(id: account.id)
-                            await dataStore.loadAll()
-                            viewModel.selectedAccountIndex = 0
-                        } catch {
-                            print("⭐ setPrimary error: \(error)")
+                selectedId: selectedAccount?.id,
+                hitMap: cardHitMap,
+                balanceFor: dataStore.balance
+            ) {
+                accountCards(
+                    accounts: dataStore.accounts,
+                    selectedIndex: $viewModel.selectedAccountIndex,
+                    balanceFor: dataStore.balance,
+                    onAddAccount: { showAddAccount = true },
+                    onEditAccount: { account in editingAccount = account },
+                    onShareAccount: { account in sharingAccount = account },
+                    onSetPrimary: { account in
+                        guard !account.isPrimary else { return }
+                        Task {
+                            do {
+                                try await Self.accountRepo.setPrimary(id: account.id)
+                                await dataStore.loadAll()
+                                // First in the list — unless the user has
+                                // arranged it themselves.
+                                viewModel.select(account.id, in: dataStore.accounts)
+                            } catch {
+                                print("⭐ setPrimary error: \(error)")
+                            }
                         }
-                    }
-                }
-            )
+                    },
+                    onReorder: startReorder
+                )
+            }
             .spotlight(.accountCard)
         }
+    }
+
+    // MARK: - Moving the accounts
+
+    /// «Изменить порядок» in the card's menu; nil with one account.
+    private var startReorder: (() -> Void)? {
+        guard dataStore.accounts.count > 1 else { return nil }
+        return { beginReorder() }
+    }
+
+    /// «Готово» in the top bar; nil outside the mode.
+    private var endReorder: (() -> Void)? {
+        guard reorder.isEditing else { return nil }
+        return { doneReordering() }
+    }
+
+    /// From the card's «…» menu (nothing in hand yet).
+    private func beginReorder() {
+        withAkifiMotion(.reveal, reduceMotion: reduceMotion) {
+            reorder.begin(ids: dataStore.accounts.map(\.id))
+        }
+    }
+
+    /// «Готово» or a tap on the rest of Home: back to the cards, wherever
+    /// the list had scrolled to.
+    private func doneReordering() {
+        finishReorder()
+        HomeScrollToTop.run()
+    }
+
+    /// The mode is over: the cards come back in the new order, on the account that
+    /// was selected.
+    private func finishReorder() {
+        guard reorder.isEditing else { return }
+        currentAccountContext.isArrangingAccounts = false
+        let selectedId = selectedAccount?.id
+        withAkifiMotion(.reveal, reduceMotion: reduceMotion) {
+            guard let order = reorder.finish() else { return }
+            HapticManager.success()
+            dataStore.setAccountOrder(order)
+            if let selectedId { viewModel.select(selectedId, in: dataStore.accounts) }
+        }
+        Task { await dataStore.syncAccountOrder() }
     }
 
     // MARK: - Summary Section

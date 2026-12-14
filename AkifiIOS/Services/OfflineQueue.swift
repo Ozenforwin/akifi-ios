@@ -136,7 +136,7 @@ final class OfflineQueue {
     /// Synchronous best guess of the signed-in user, used to tag the queue
     /// owner at enqueue time.
     @ObservationIgnored var currentUserIdProvider: @MainActor () -> String? = {
-        SupabaseManager.shared.client.auth.currentSession?.user.id.uuidString.lowercased()
+        SupabaseManager.shared.localUserId
     }
     @ObservationIgnored var now: @MainActor () -> Date = { Date() }
 

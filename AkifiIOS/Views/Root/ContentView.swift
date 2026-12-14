@@ -227,7 +227,8 @@ struct MainTabView: View {
             FloatingAddButtonLayer(
                 placement: tabBarPlacement,
                 selectedTab: selectedTab,
-                isKeyboardVisible: isKeyboardVisible
+                isKeyboardVisible: isKeyboardVisible,
+                accountContext: currentAccountContext
             ) { action in
                 handleFABAction(action)
             }
@@ -544,7 +545,7 @@ struct MainTabView: View {
 
     @ViewBuilder
     private var banners: some View {
-        let isOffline = !NetworkMonitor.shared.isConnected
+        let isOffline = !NetworkMonitor.shared.isConnected && !FinanceStorage.shared.isOnDevice
         let dataIssue = appViewModel.dataStore.issue
         let match = appViewModel.dataStore.pendingAutoMatch
         // «Записано / Удалено · Отменить» — every save and swipe-delete
@@ -744,6 +745,8 @@ private struct FloatingAddButtonLayer: View {
     let placement: TabBarPlacement
     let selectedTab: AppTab
     let isKeyboardVisible: Bool
+    /// The object, read here: only this layer runs when it changes.
+    let accountContext: CurrentAccountContext
     let onAction: (FABAction) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -753,7 +756,8 @@ private struct FloatingAddButtonLayer: View {
             FABView(
                 bottomInset: placement.addButtonBottomInset(selectedTab: selectedTab, screenMaxY: root.frame(in: .global).maxY),
                 trailingInset: AkifiChrome.floatingButtonTrailingInset,
-                isButtonVisible: AppTab.showsAddButton(on: selectedTab, keyboardVisible: isKeyboardVisible),
+                isButtonVisible: AppTab.showsAddButton(on: selectedTab, keyboardVisible: isKeyboardVisible)
+                    && !(selectedTab == .home && accountContext.isArrangingAccounts),
                 onAction: onAction
             )
             .animation(reduceMotion ? nil : TabBarPlacement.followAnimation, value: placement.minimize)

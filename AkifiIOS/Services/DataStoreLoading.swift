@@ -49,6 +49,14 @@ struct DataStoreRemote: Sendable {
     var deleteTransferGroup: @Sendable (_ groupId: String) async throws -> Void = {
         try await TransactionRepository().deleteTransferGroup(groupId: $0)
     }
+    /// The user's own order of accounts.
+    var saveAccountOrder: @Sendable (_ ids: [String]) async throws -> Void = {
+        try await AccountRepository().saveOrder($0)
+    }
+    /// The categories everyone starts with.
+    var createStarterCategories: @Sendable (_ userId: String) async throws -> [Category] = {
+        try await CategoryRepository().createStarter(userId: $0)
+    }
 
     static let live = DataStoreRemote(
         fetchAll: { context in await LiveDataFetch.fetchAll(context) },
@@ -68,6 +76,14 @@ enum LiveDataFetch {
         do { return .success(try await body()) } catch { return .failure(error) }
     }
 
+    /// The profile is on the server even when the finances are on this
+    /// iPhone — then it must not keep them waiting for a bad connection.
+    private static func fetchProfile(_ repo: ProfileRepository) async throws -> Profile {
+        guard FinanceStorage.shared.isOnDevice else { return try await repo.fetch() }
+        guard await NetworkMonitor.shared.isConnected else { throw URLError(.notConnectedToInternet) }
+        return try await withTimeout(seconds: 4) { try await repo.fetch() }
+    }
+
     static func fetchAll(_ context: RemoteFetchContext) async -> RemoteFetchResult {
         let accountRepo = AccountRepository()
         let transactionRepo = TransactionRepository()
@@ -81,12 +97,12 @@ enum LiveDataFetch {
         async let catsFetch = capture { try await categoryRepo.fetchAll() }
         async let budgetsFetch = capture { try await budgetRepo.fetchAll() }
         async let subsFetch = capture { try await subscriptionRepo.fetchAll() }
-        async let profileFetch = capture { try await profileRepo.fetch() }
+        async let profileFetch = capture { try await fetchProfile(profileRepo) }
         // Budget members (shared budgets) — RLS scopes rows to budgets the
         // user belongs to.
         async let membersFetch = capture { () async throws -> [BudgetMember] in
             try await SupabasePaging.all("budget_members") { count in
-                SupabaseManager.shared.client
+                SupabaseManager.shared.finances
                     .from("budget_members")
                     .select(count: count)
             }
@@ -191,7 +207,7 @@ enum LiveDataFetch {
     static func fetchBudgetMemberExpenses(_ budgetId: String) async throws -> [BudgetMath.ExternalSpendRow] {
         struct Params: Encodable, Sendable { let p_budget_id: String }
         return try await SupabasePaging.all("get_budget_member_expenses", tiebreak: ["tx_id"]) { count in
-            try SupabaseManager.shared.client
+            try SupabaseManager.shared.finances
                 .rpc("get_budget_member_expenses", params: Params(p_budget_id: budgetId), count: count)
         }
     }

@@ -22,11 +22,11 @@ struct AccountCoverCardText: View {
         let palette = AccountCardPalette.cover
         VStack(alignment: .leading, spacing: compact ? 4 : 12) {
             HStack(spacing: 12) {
-                Text(account.icon)
-                    .font(compact ? .body : .title3)
-                    .frame(width: compact ? iconTileSize * 0.75 : iconTileSize,
-                           height: compact ? iconTileSize * 0.75 : iconTileSize)
-                    .background(palette.iconTileFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                EntityIconTile(
+                    account.icon, ink: palette.iconInk(hex: account.color),
+                    side: compact ? iconTileSize * 0.75 : iconTileSize,
+                    font: compact ? .body : .title3, radius: 10
+                )
                 Text(account.name)
                     .font(compact ? .subheadline.weight(.semibold) : .headline)
                     .lineLimit(1)

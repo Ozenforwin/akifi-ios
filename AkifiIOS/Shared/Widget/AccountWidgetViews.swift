@@ -135,15 +135,10 @@ struct AccountIconTile: View {
     }
 
     var body: some View {
-        let tint = WidgetPalette.color(hex: account.colorHex) ?? WidgetPalette.accent
-        Text(verbatim: account.icon)
-            .font(.system(size: size * 0.55))
-            .frame(width: size, height: size)
-            .background(
-                renderingMode == .fullColor ? tint.opacity(0.18) : Color.primary.opacity(0.12),
-                in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-            )
-            .accessibilityHidden(true)
+        EntityIconTile(
+            account.icon, ink: renderingMode == .fullColor ? .colored(account.colorHex, wash: 0.18) : .monochrome,
+            side: size, font: .system(size: size * 0.55), radius: size * 0.3
+        )
     }
 }
 

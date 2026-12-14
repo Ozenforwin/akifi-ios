@@ -4,7 +4,7 @@ import Supabase
 /// CRUD wrapper around the `settlements` table. All members of a shared
 /// account can read and insert; only the creator (`settled_by`) can delete.
 final class SettlementRepository: Sendable {
-    private let supabase = SupabaseManager.shared.client
+    private var supabase: PostgrestClient { SupabaseManager.shared.finances }
 
     /// Fetches all settlements recorded against a shared account, newest first.
     func fetchForAccount(_ accountId: String) async throws -> [Settlement] {

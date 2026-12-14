@@ -33,6 +33,8 @@ struct ReceiptScanRepository: ReceiptScanBackend {
     static let analyzeTimeout: TimeInterval = 45
 
     func analyze(jpeg: Data) async throws -> AnalyzeReceiptResponse {
+        // The photo stays here too; the total is read on the phone.
+        guard !FinanceStorage.shared.isOnDevice else { throw FinanceStorageError.onDevice }
         let session = try await SupabaseManager.shared.currentSession()
 
         let boundary = UUID().uuidString
@@ -88,7 +90,7 @@ struct ReceiptScanRepository: ReceiptScanBackend {
         #if DEBUG
         if UIHarness.isEnabled { return UIHarnessReceipt.scan(forTransaction: transactionId) }
         #endif
-        let client = SupabaseManager.shared.client
+        let client = SupabaseManager.shared.finances
         // bounded-fetch: one row by transaction id
         let direct: [ReceiptScanRecord] = try await client
             .from("receipt_scans")

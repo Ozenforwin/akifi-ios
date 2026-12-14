@@ -29,6 +29,7 @@ struct BudgetsTabView: View {
     }
 
     @Environment(AppViewModel.self) private var appViewModel
+    @Environment(\.iconSet) private var iconSet
     @State private var viewModel = BudgetsViewModel()
     @State private var segment: Segment = Self.initialSegment
     /// The tour: its budgets / subscriptions steps open their segment.
@@ -508,7 +509,7 @@ struct BudgetsTabView: View {
         return SubscriptionListRowView(
             subscription: sub,
             nextDate: SubscriptionOverview.nextCharge(of: sub, today: calendar.startOfDay(for: Date()), calendar: calendar),
-            categoryName: category.map { "\($0.icon) \($0.name)" },
+            categoryName: category.map { iconSet.title($0.icon, $0.name) },
             money: subscriptionMoney
         )
     }

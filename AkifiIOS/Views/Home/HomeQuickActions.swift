@@ -271,8 +271,7 @@ struct HomePinnedAccountBar: View {
         let flow = store.currentMonthFlow(for: account)
         Button(action: onTap) {
             HStack(spacing: 10) {
-                Text(account.icon)
-                    .font(.body)
+                EntityIcon(account.icon, hex: account.color)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(account.name)

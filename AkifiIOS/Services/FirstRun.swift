@@ -136,16 +136,34 @@ enum DefaultCurrency {
 
 // MARK: - Onboarding steps
 
-/// The onboarding after sign-in: Аки says hello, then currency, the first
-/// account (with its real balance) and the first expense. No notification
+/// The onboarding after sign-in: Аки says hello, then currency, where the
+/// finances are kept, the first account (with its real balance) and the
+/// first expense. No notification
 /// step — the app asks in context (budgets, debts).
 enum OnboardingStep: Int, CaseIterable, Comparable, Sendable {
-    case greeting, currency, account, firstExpense
+    case greeting, currency, storage, account, firstExpense
 
     static func < (lhs: OnboardingStep, rhs: OnboardingStep) -> Bool { lhs.rawValue < rhs.rawValue }
 
-    var next: OnboardingStep? { OnboardingStep(rawValue: rawValue + 1) }
-    var previous: OnboardingStep? { OnboardingStep(rawValue: rawValue - 1) }
+    var next: OnboardingStep? { next(in: Self.allCases) }
+    var previous: OnboardingStep? { previous(in: Self.allCases) }
+
+    /// The steps one person goes through. «Где хранить финансы» only for
+    /// `BetaAccess` until keeping finances on the iPhone leaves beta
+    /// (2026-12-14): everyone else stays on the server, as before 1.6.6.
+    static func steps(offersStorage: Bool) -> [OnboardingStep] {
+        offersStorage ? allCases : allCases.filter { $0 != .storage }
+    }
+
+    func next(in steps: [OnboardingStep]) -> OnboardingStep? {
+        guard let index = steps.firstIndex(of: self), index + 1 < steps.count else { return nil }
+        return steps[index + 1]
+    }
+
+    func previous(in steps: [OnboardingStep]) -> OnboardingStep? {
+        guard let index = steps.firstIndex(of: self), index > 0 else { return nil }
+        return steps[index - 1]
+    }
 
     /// The greeting is the first screen — nothing to go back to.
     var showsBack: Bool { self != .greeting }

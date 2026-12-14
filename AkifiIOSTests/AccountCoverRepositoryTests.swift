@@ -17,6 +17,8 @@ final class AccountCoverRepositoryTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
+        // Whoever used this simulator last may keep their finances on it.
+        FinanceStorage.shared.activate(userId: nil)
         CoverStubProtocol.reset()
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [CoverStubProtocol.self]

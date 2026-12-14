@@ -218,8 +218,7 @@ struct PendingPaymentsView: View {
     private func categoryBadge(_ category: Category?) -> some View {
         Group {
             if let category {
-                Text(category.icon)
-                    .font(.title3)
+                EntityIconTile(category.icon, ink: .colored(category.color), side: 40)
             } else {
                 Image(systemName: "questionmark")
                     .font(.headline.weight(.semibold))
@@ -227,7 +226,7 @@ struct PendingPaymentsView: View {
             }
         }
         .frame(width: 40, height: 40)
-        .background((category.map { Color(hex: $0.color) } ?? Color.warning).opacity(0.15), in: Circle())
+        .background(category == nil ? Color.warning.opacity(0.15) : .clear, in: Circle())
         .accessibilityHidden(true)
     }
 
@@ -272,7 +271,7 @@ struct PendingPaymentsView: View {
                     categoryMenuContent(payment, draft: draft, context: context)
                 } label: {
                     if let category {
-                        QuickEntryChipLabel(icon: category.icon, title: category.name, isSelected: false, showsChevron: true)
+                        QuickEntryChipLabel(icon: category.icon, iconHex: category.color, title: category.name, isSelected: false, showsChevron: true)
                     } else {
                         QuickEntryChipLabel(systemImage: "questionmark", title: String(localized: "payments.noCategory"), isSelected: false, showsChevron: true, isWarning: true)
                     }
@@ -288,12 +287,12 @@ struct PendingPaymentsView: View {
                         }
                     )) {
                         ForEach(context.accounts) { item in
-                            Text(verbatim: "\(item.icon) \(item.name)").tag(item.id)
+                            EntityLabel(item).tag(item.id)
                         }
                     }
                 } label: {
                     if let account {
-                        QuickEntryChipLabel(icon: account.icon, title: account.name, isSelected: false, showsChevron: true)
+                        QuickEntryChipLabel(icon: account.icon, iconHex: account.color, title: account.name, isSelected: false, showsChevron: true)
                     } else {
                         QuickEntryChipLabel(systemImage: "creditcard", title: String(localized: "quickEntry.error.noAccount"), isSelected: false, showsChevron: true, isWarning: true)
                     }
@@ -378,7 +377,7 @@ struct PendingPaymentsView: View {
             HapticManager.selection()
             withAnimation { choices[payment.id, default: .init()].categoryId = category.id }
         } label: {
-            Text(verbatim: "\(category.icon) \(category.name)")
+            EntityLabel(category)
         }
     }
 

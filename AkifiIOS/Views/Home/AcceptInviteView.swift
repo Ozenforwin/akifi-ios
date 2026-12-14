@@ -209,6 +209,11 @@ struct AcceptInviteView: View {
     }
 
     var body: some View {
+        FinanceServerGate(feature: .invite) { screen }
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         NavigationStack {
             VStack(spacing: 24) {
                 switch phase {

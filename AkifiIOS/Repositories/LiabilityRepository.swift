@@ -8,7 +8,7 @@ import Supabase
 /// All monetary values use BIGINT kopecks — no ×100 scaling. Same
 /// convention as `AssetRepository`.
 final class LiabilityRepository: Sendable {
-    private let supabase = SupabaseManager.shared.client
+    private var supabase: PostgrestClient { SupabaseManager.shared.finances }
 
     /// Returns every liability the current user owns, newest-first.
     func fetchAll() async throws -> [Liability] {

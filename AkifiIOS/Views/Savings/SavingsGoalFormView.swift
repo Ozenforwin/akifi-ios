@@ -33,7 +33,7 @@ struct SavingsGoalFormView: View {
     @State private var isSaving = false
     @State private var saveError: String?
 
-    private let icons = ["🎯", "🏠", "🚗", "✈️", "💻", "📱", "🎓", "💍", "🏥", "🎮",
+    static let icons = ["🎯", "🏠", "🚗", "✈️", "💻", "📱", "🎓", "💍", "🏥", "🎮",
                          "🏖️", "💰", "🎁", "📚", "🏋️", "🎵", "👶", "🐕", "💎", "🏦"]
     private let colors = ["#4ADE80", "#60A5FA", "#F472B6", "#FBBF24", "#A78BFA", "#FB923C",
                           "#34D399", "#F87171", "#38BDF8", "#C084FC", "#6366F1", "#EC4899",
@@ -74,13 +74,12 @@ struct SavingsGoalFormView: View {
                 // tap gestures on 30–40 pt shapes VoiceOver couldn't pick).
                 Section(String(localized: "savings.icon")) {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 4)], spacing: 4) {
-                        ForEach(icons, id: \.self) { icon in
+                        ForEach(Self.icons, id: \.self) { icon in
                             Button {
                                 HapticManager.selection()
                                 selectedIcon = icon
                             } label: {
-                                Text(icon)
-                                    .font(.title2)
+                                EntityIcon(icon, hex: selectedColor, .title2)
                                     .frame(width: 44, height: 44)
                                     .background(selectedIcon == icon ? Color(hex: selectedColor).opacity(0.3) : .clear)
                                     .clipShape(Circle())
@@ -146,7 +145,7 @@ struct SavingsGoalFormView: View {
                         Picker(String(localized: "savings.linkAccount"), selection: $selectedAccountId) {
                             Text(String(localized: "savings.notLinked")).tag(nil as String?)
                             ForEach(accounts) { account in
-                                Text("\(account.icon) \(account.name)").tag(account.id as String?)
+                                EntityLabel(account).tag(account.id as String?)
                             }
                         }
                     }

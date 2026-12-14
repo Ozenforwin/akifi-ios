@@ -2,7 +2,7 @@ import Foundation
 import Supabase
 
 final class FinancialNoteRepository: Sendable {
-    private let supabase = SupabaseManager.shared.client
+    private var supabase: PostgrestClient { SupabaseManager.shared.finances }
 
     /// Position in the journal feed: the last note of the previous page.
     struct PageCursor: Sendable, Equatable {

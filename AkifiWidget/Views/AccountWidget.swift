@@ -114,7 +114,7 @@ struct AccountWidget: Widget {
             intent: AccountWidgetIntent.self,
             provider: AccountWidgetProvider()
         ) { entry in
-            AccountWidgetEntryView(entry: entry)
+            AccountWidgetEntryView(entry: entry).environment(\.iconSet, .stored)
         }
         .configurationDisplayName(
             Text(LocalizedStringResource("widget.account.displayName", defaultValue: "Счёт"))

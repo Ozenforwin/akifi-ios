@@ -460,3 +460,50 @@ Fallback mapping (iOS 18–25), provided by `Glass.swift`:
   selected trait, 44 pt); title «Изменить счёт»; the balance shows grouped
   digits until edited; with unsaved edits a swipe down is off and «Отмена»
   asks «Отменить изменения?».
+
+## 14. Moving the accounts (Vladimir, 2026-12-11)
+- **Like the Home Screen's widgets:** hold an account card 0.4 s — the cards
+  turn into a list that jiggles (`AccountReorderView`), the held account is
+  already under the finger and the same touch drags on. In the list a swipe
+  scrolls (with nine accounts there is nothing on screen but rows); the grip
+  «≡» drags from the first touch, the rest of a row after 0.2 s. Both styles («Лента»,
+  «Колода»); in the deck a strip that is held is the one picked up.
+- **The hold alone reorders nothing** — rows give way only after the finger
+  has moved 10 pt. A hold beats the buttons on the card (eye, «…», a deck
+  strip); a tap still goes to them.
+- **Out:** «Готово» (it replaces the top bar's buttons), a tap on the rest
+  of Home (dimmed to 30 %), another tab, the app going to the background.
+  All of them save; nothing is saved while the list is open. The selected
+  account stays selected.
+- **Also from the card's «…» → «Изменить порядок»;** VoiceOver moves a row
+  with «Переместить выше» / «ниже». Reduce Motion: no jiggle.
+- **Rows** are 60 pt in the account's own colour, texture or cover (one even
+  scrim), icon, name, balance (not when hidden, not at accessibility sizes).
+  The one in hand is 4 % larger with an outline, the others at 60 % — no
+  shadow, like every card.
+  The floating «+» steps aside — it lay over the last row.
+- **The order is each user's own** (`account_members.sort_order`, also on a
+  shared account) and is the order everywhere accounts are listed, widgets
+  included. Until somebody arranges theirs: primary first, then the oldest.
+  Afterwards «Сделать основным» only moves the star; a new account goes last.
+
+## 15. Icon sets (Vladimir, 2026-12-11)
+- **Settings → «Оформление» → «Иконки»:** «Эмодзи» (default), «Контур»
+  (Phosphor duotone in the category's colour on its wash), «Заливка» (white
+  Phosphor fill on the category's colour), «Объёмные» (Microsoft Fluent 3D).
+  Each choice is shown on the user's own categories.
+- **Only a way to draw.** What is stored stays an emoji, so a shared account
+  or an older app sees the same category. An emoji the sets don't know is
+  drawn as itself in all of them. The choice is per device and reaches the
+  widgets (App Group).
+- **Never `Text(x.icon)`:** `EntityIconTile` (on a circle or a rounded tile),
+  `EntityIcon` (next to text), `EntityLabel` (a row of a menu or picker),
+  `iconSet.title(icon, name)` where only a string fits — there the drawn sets
+  show the name alone. `IconSetTests` scans the sources. Emoji that are
+  nobody's category, account or goal (moods, badges, samples) stay emoji.
+- **On a card with its own ink** (a cover, a full colour) the outline takes
+  the card's ink and «Заливка» turns white — `AccountCardPalette.iconInk`.
+- **Contrast:** outline ≥ 3:1 on its tile; white on «Заливка» ≥ 2:1 (more
+  would turn yellow brown). Tinted Home Screen and Lock Screen: one ink.
+- **Adding an icon:** a line in `Scripts/icon-sets/icons.txt`, then
+  `Scripts/icon-sets/build.py`. Both packs are MIT (`IconSets-LICENSE.txt`).

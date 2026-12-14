@@ -2,7 +2,7 @@ import Foundation
 import Supabase
 
 final class CategoryRepository: Sendable {
-    private let supabase = SupabaseManager.shared.client
+    private var supabase: PostgrestClient { SupabaseManager.shared.finances }
 
     /// Every visible category, hidden ones included (M11). The server's
     /// budget metrics match a transaction's category by id or by name over
@@ -56,6 +56,19 @@ final class CategoryRepository: Sendable {
             .insert(Input(user_id: userId, name: name, icon: icon, color: color, type: type.rawValue, account_id: accountId))
             .select()
             .single()
+            .execute()
+            .value
+    }
+
+    /// The categories everyone starts with, in one request: all or none.
+    /// The server refuses a second set (one name per person and type).
+    func createStarter(userId: String) async throws -> [Category] {
+        // bounded-fetch: the rows this very request inserted
+        try await supabase
+            .from("categories")
+            .insert(StarterCategories.rows(userId: userId))
+            .select()
+            .order("created_at")
             .execute()
             .value
     }

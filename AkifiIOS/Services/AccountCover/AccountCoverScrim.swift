@@ -185,7 +185,7 @@ struct AccountCoverScrim: Equatable, Sendable {
     }
 
     static func contrastRatio(_ a: Double, _ b: Double) -> Double {
-        (max(a, b) + 0.05) / (min(a, b) + 0.05)
+        SRGBColor.contrastRatio(a, b)
     }
 
     static func relativeLuminance(hex: String) -> Double {
@@ -198,12 +198,12 @@ struct AccountCoverScrim: Equatable, Sendable {
     }
 
     static func relativeLuminance(r: Double, g: Double, b: Double) -> Double {
-        0.2126 * decode(r) + 0.7152 * decode(g) + 0.0722 * decode(b)
+        SRGBColor(r: r, g: g, b: b).luminance
     }
 
     /// sRGB → linear.
     static func decode(_ v: Double) -> Double {
-        v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+        SRGBColor.linear(v)
     }
 
     /// Linear → sRGB.

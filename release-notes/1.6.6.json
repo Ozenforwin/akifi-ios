@@ -1,0 +1,14 @@
+{
+  "ru": {
+    "whatsNew": "Свой порядок счетов\n• Зажмите карточку счёта на главной и перетащите её, как виджет на экране iPhone. Порядок сохранится на главной, в виджетах и при выборе счёта. В общих счетах у каждого участника свой порядок.\n\nНаборы иконок\n• Настройки → Иконки: «Контур», «Заливка», «Объёмные» или привычные эмодзи. Для категорий, счетов и целей — в приложении и в виджетах.\n\nДругое\n• Новые пользователи сразу получают готовые категории расходов и доходов.",
+    "promotionalText": "Расставьте счета в своём порядке: зажмите карточку и перетащите. И три новых набора иконок для категорий и счетов."
+  },
+  "en": {
+    "whatsNew": "Your own account order\n• Press and hold an account card on Home and drag it, just like a widget on your iPhone Home Screen. The order is kept on Home, in widgets and wherever you pick an account. In shared accounts, every member has their own order.\n\nIcon sets\n• Settings → Icons: Outline, Filled, 3D or the familiar emoji. For categories, accounts and goals, in the app and in widgets.\n\nAlso\n• New users get ready-made expense and income categories right away.",
+    "promotionalText": "Put your accounts in your own order: press and hold a card, then drag. Plus three new icon sets for categories and accounts."
+  },
+  "es": {
+    "whatsNew": "Tu propio orden de cuentas\n• Mantén pulsada una tarjeta de cuenta en Inicio y arrástrala, igual que un widget en la pantalla del iPhone. El orden se mantiene en Inicio, en los widgets y al elegir una cuenta. En las cuentas compartidas, cada miembro tiene su propio orden.\n\nConjuntos de iconos\n• Ajustes → Iconos: Contorno, Relleno, 3D o los emojis de siempre. Para categorías, cuentas y metas, en la app y en los widgets.\n\nAdemás\n• Los nuevos usuarios reciben desde el principio categorías de gastos e ingresos listas para usar.",
+    "promotionalText": "Ordena tus cuentas a tu manera: mantén pulsada una tarjeta y arrástrala. Y tres nuevos conjuntos de iconos para categorías y cuentas."
+  }
+}

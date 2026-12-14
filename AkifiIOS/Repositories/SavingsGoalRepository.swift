@@ -2,7 +2,7 @@ import Foundation
 import Supabase
 
 final class SavingsGoalRepository: Sendable {
-    private let supabase = SupabaseManager.shared.client
+    private var supabase: PostgrestClient { SupabaseManager.shared.finances }
 
     func currentUserId() async throws -> String {
         try await SupabaseManager.shared.currentUserId()

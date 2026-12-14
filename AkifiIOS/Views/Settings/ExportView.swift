@@ -117,7 +117,7 @@ struct ExportView: View {
                 Picker(String(localized: "export.account"), selection: $selectedAccountId) {
                     Text(String(localized: "export.allAccounts")).tag(nil as String?)
                     ForEach(dataStore.accounts) { account in
-                        Text("\(account.icon) \(account.name)").tag(account.id as String?)
+                        EntityLabel(account).tag(account.id as String?)
                     }
                 }
             }

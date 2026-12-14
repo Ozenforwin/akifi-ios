@@ -150,7 +150,7 @@ final class SettlementViewModel {
 
     private let settlementRepo = SettlementRepository()
     private let txMemberRepo = TransactionMemberSettlementRepository()
-    private let supabase = SupabaseManager.shared.client
+    private var supabase: PostgrestClient { SupabaseManager.shared.finances }
 
     /// Wide-open interval used for cumulative balance computation. Pass to
     /// `SettlementCalculator.compute` so every in-account transaction and
@@ -365,7 +365,7 @@ final class SettlementViewModel {
 
     nonisolated private static func members(
         cached: [AccountMember]?,
-        client: SupabaseClient,
+        client: PostgrestClient,
         accountId: String
     ) async throws -> [AccountMember] {
         if let cached, !cached.isEmpty { return cached }

@@ -8,7 +8,7 @@ import Supabase
 ///
 /// RLS is own-only (see `supabase/migrations/20260419150200_net_worth_snapshots.sql`).
 final class NetWorthSnapshotRepository: Sendable {
-    private let supabase = SupabaseManager.shared.client
+    private var supabase: PostgrestClient { SupabaseManager.shared.finances }
 
     /// Returns up to `limit` snapshots for the current user, newest first.
     /// Used to drive the history chart. 365 rows ≈ 1 year of daily points;

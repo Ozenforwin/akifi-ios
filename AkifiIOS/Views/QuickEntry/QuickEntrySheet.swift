@@ -323,7 +323,7 @@ struct QuickEntrySheet: View {
                         Button {
                             chooseCategory(chip.category)
                         } label: {
-                            QuickEntryChipLabel(icon: chip.category.icon, title: chip.category.name, isSelected: chip.isSelected)
+                            QuickEntryChipLabel(icon: chip.category.icon, iconHex: chip.category.color, title: chip.category.name, isSelected: chip.isSelected)
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(chip.isSelected ? .isSelected : [])
@@ -431,12 +431,12 @@ struct QuickEntrySheet: View {
                 }
             )) {
                 ForEach(model.accounts) { account in
-                    Text(verbatim: "\(account.icon) \(account.name)").tag(account.id)
+                    EntityLabel(account).tag(account.id)
                 }
             }
         } label: {
             if let account = model.account {
-                QuickEntryChipLabel(icon: account.icon, title: account.name, isSelected: false, showsChevron: true)
+                QuickEntryChipLabel(icon: account.icon, iconHex: account.color, title: account.name, isSelected: false, showsChevron: true)
             } else {
                 QuickEntryChipLabel(systemImage: "creditcard", title: String(localized: "quickEntry.error.noAccount"), isSelected: false, showsChevron: true, isWarning: true)
             }
@@ -534,7 +534,8 @@ struct QuickEntrySheet: View {
                             model.applyRepeat(item)
                         } label: {
                             QuickEntryChipLabel(
-                                icon: repeatIcon(item),
+                                icon: model.context.displayCategory(item.categoryId)?.icon,
+                                iconHex: model.context.displayCategory(item.categoryId)?.color,
                                 title: repeatTitle(item),
                                 isSelected: model.appliedRepeatId == item.id
                             )
@@ -549,10 +550,6 @@ struct QuickEntrySheet: View {
             .padding(.horizontal, -20)
             .scrollClipDisabled()
         }
-    }
-
-    private func repeatIcon(_ item: QuickEntryRepeatItem) -> String? {
-        model.context.displayCategory(item.categoryId)?.icon
     }
 
     private func repeatTitle(_ item: QuickEntryRepeatItem) -> String {
@@ -617,6 +614,9 @@ struct QuickEntrySheet: View {
 /// Content, not glass: the sheet itself is the glass layer.
 struct QuickEntryChipLabel: View {
     var icon: String?
+    /// The category's or account's colour (a drawn icon takes it; on the
+    /// selected chip it is white like the text).
+    var iconHex: String?
     var systemImage: String?
     var title: String
     var isSelected: Bool
@@ -626,7 +626,7 @@ struct QuickEntryChipLabel: View {
     var body: some View {
         HStack(spacing: 6) {
             if let icon, !icon.isEmpty {
-                Text(verbatim: icon)
+                EntityIcon(icon, hex: isSelected ? nil : iconHex, .subheadline)
                     .accessibilityHidden(true)
             }
             if let systemImage {

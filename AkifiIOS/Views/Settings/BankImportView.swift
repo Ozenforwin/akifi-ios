@@ -30,6 +30,11 @@ struct BankImportView: View {
     private var dataStore: DataStore { appViewModel.dataStore }
 
     var body: some View {
+        FinanceServerGate(feature: .bankImport) { screen }
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         Group {
             if let result = importResult {
                 importSuccessView(result)
@@ -86,7 +91,7 @@ struct BankImportView: View {
                 Picker(String(localized: "common.account"), selection: $selectedAccountId) {
                     Text(String(localized: "import.autoDetect")).tag(nil as String?)
                     ForEach(dataStore.accounts) { acc in
-                        Text("\(acc.icon) \(acc.name)").tag(acc.id as String?)
+                        EntityLabel(acc).tag(acc.id as String?)
                     }
                 }
                 .pickerStyle(.menu)

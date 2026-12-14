@@ -194,7 +194,9 @@ final class DataStore {
     @ObservationIgnored var isConnectedProvider: @MainActor () -> Bool = {
         NetworkMonitor.shared.isConnected
     }
-    private var isOnline: Bool { isConnectedProvider() }
+    /// Finances on this iPhone are always in reach (ADR-004).
+    @ObservationIgnored var financesOnDevice: @MainActor () -> Bool = { FinanceStorage.shared.isOnDevice }
+    var isOnline: Bool { financesOnDevice() || isConnectedProvider() }
 
     /// Session seam (Y2). With no valid session the SDK silently sends the
     /// anon key: reads come back `[]`, updates and deletes match nothing and
@@ -212,7 +214,7 @@ final class DataStore {
     /// The signed-in user per the SDK, synchronously — owner of what this
     /// store caches (Y3). nil without a session.
     @ObservationIgnored var currentUserIdProvider: @MainActor () -> String? = {
-        SupabaseManager.shared.client.auth.currentSession?.user.id.uuidString.lowercased()
+        SupabaseManager.shared.localUserId
     }
     /// Online, yet the SDK holds no session at all: it dropped it (dead
     /// refresh token) and the auth event was missed. `AppViewModel` routes
@@ -240,6 +242,13 @@ final class DataStore {
     /// user is discarded when it lands.
     @ObservationIgnored private(set) var sessionEpoch: UInt64 = 0
     @ObservationIgnored private var hasLoadedCache = false
+    /// The order of accounts set here that the server doesn't have yet
+    /// (mirrors `account_order.json`). While it is set it wins over the
+    /// order a load brings.
+    @ObservationIgnored private(set) var pendingAccountOrder: [String]?
+    /// Bumped by every local reorder: a list fetched before it is put into
+    /// the new order.
+    @ObservationIgnored private var accountOrderRevision: UInt64 = 0
     /// When the last refresh that delivered accounts AND transactions from
     /// the server finished. nil = what's on screen is cache only. Net-worth
     /// snapshots are written only on top of fresh data (Y8).
@@ -345,9 +354,14 @@ final class DataStore {
             snapshot = CachedDataSnapshot()
         }
         tagCacheOwnerIfNeeded()
+        // After the owner check: a wiped cache took its order along.
+        if pendingAccountOrder == nil { pendingAccountOrder = cache.loadPendingAccountOrder() }
 
         var changed = false
-        if allAccounts.isEmpty, let v = snapshot.accounts, !v.isEmpty { allAccounts = v; changed = true }
+        if allAccounts.isEmpty, let v = snapshot.accounts, !v.isEmpty {
+            allAccounts = pendingAccountOrder.map { AccountOrder.apply($0, to: v) } ?? v
+            changed = true
+        }
         if transactions.isEmpty {
             // Cache writes are asynchronous; the queue file is written
             // synchronously. Re-apply the queue so an entry whose cache write
@@ -387,27 +401,48 @@ final class DataStore {
             return
         }
 
+        // Finances on this iPhone: post the subscription charges that came
+        // due while the app was closed (on the server a cron job does it).
+        if financesOnDevice() {
+            await postLocalCharges()
+            guard epoch == sessionEpoch else { return }
+        }
+
         // Sync queued writes first so the fetch below already contains them.
         if offlineQueue.hasPending {
             await offlineQueue.processQueue()
             guard epoch == sessionEpoch else { return }
         }
+        await syncAccountOrder()
+        guard epoch == sessionEpoch else { return }
 
         let mutationMark = mutationGeneration
-        let fetched = await remote.fetchAll(RemoteFetchContext(
+        let orderMark = accountOrderRevision
+        var received = await remote.fetchAll(RemoteFetchContext(
             previousExternalSpend: externalSpendByBudget,
             previousBudgetMembers: budgetMembersByBudget,
             previousProfile: profile
         ))
         guard epoch == sessionEpoch else { return }
+        // The order set here wins until the server has it, and over a list
+        // read before it was set.
+        if pendingAccountOrder != nil || accountOrderRevision != orderMark {
+            let ids = pendingAccountOrder ?? accounts.map(\.id)
+            received.accounts = received.accounts.map { AccountOrder.apply(ids, to: $0) }
+        }
 
         // The session vanished mid-flight (signed out elsewhere, refresh
         // failed): later requests went out as anon and came back empty.
         // Nothing from this round can be trusted.
-        guard localSessionPresent() else {
+        guard financesOnDevice() || localSessionPresent() else {
             AppLogger.data.warning("Session lost during load — discarding fetched data")
             return
         }
+
+        let starter = await addStarterCategories(to: received)
+        guard epoch == sessionEpoch else { return }
+        if let starter { received.categories = (received.categories ?? []) + starter }
+        let fetched = received
 
         // Diff against what's on screen off the main actor; equal
         // collections are neither reassigned nor rewritten to disk.
@@ -525,6 +560,7 @@ final class DataStore {
 
     /// Online AND a valid session (Y2).
     private func canReachServer() async -> Bool {
+        if financesOnDevice() { return true }
         guard isOnline else { return false }
         if await sessionValidator() { return true }
         // No session object at all (not merely an expired token whose
@@ -536,13 +572,45 @@ final class DataStore {
         return false
     }
 
+    /// Someone with an account and not one category of their own gets the
+    /// set everyone starts with — before the first expense asks for one.
+    /// (On this iPhone it comes with `postLocalCharges`.) nil = not needed,
+    /// or it didn't work out: the next load tries again.
+    private func addStarterCategories(to fetched: RemoteFetchResult) async -> [Category]? {
+        let userId = currentUserIdProvider()
+        guard !financesOnDevice(), let userId,
+              StarterCategories.areMissing(accounts: fetched.accounts, categories: fetched.categories, userId: userId)
+        else { return nil }
+        do {
+            return try await remote.createStarterCategories(userId)
+        } catch {
+            AppLogger.data.warning("Starter categories not added: \(error)")
+            return nil
+        }
+    }
+
+    private func postLocalCharges() async {
+        guard let database = FinanceStorage.shared.database else { return }
+        let rates = currencyManager?.rates ?? [:]
+        do {
+            let posted = try await database.perform { tx in
+                // A brand-new start: the categories everyone begins with.
+                if tx.state.isEmpty { try StarterCategories.seed(in: &tx) }
+                return try LocalSubscriptionCharges.post(in: &tx, rates: rates)
+            }
+            if posted > 0 { AppLogger.data.info("Posted \(posted) subscription charges on this iPhone") }
+        } catch {
+            AppLogger.data.error("Local subscription charges failed: \(error)")
+        }
+    }
+
     /// Replays the offline queue and refreshes transactions afterwards so
     /// placeholders get swapped for the server rows. Triggered by the
     /// reconnect hook in `MainTabView` and safe to call at any time —
     /// no-ops when offline, without a session, idle, or already processing.
     func syncPendingOperations() async {
         guard isOnline, offlineQueue.hasPending, !offlineQueue.isProcessing else { return }
-        guard await sessionValidator() else { return }
+        guard await canReachServer() else { return }
         await offlineQueue.processQueue()
         await refreshTransactions()
     }
@@ -567,7 +635,7 @@ final class DataStore {
                 AppLogger.data.warning("Transaction refresh failed: \(error)")
                 return
             }
-            guard epoch == sessionEpoch, localSessionPresent() else { return }
+            guard epoch == sessionEpoch, financesOnDevice() || localSessionPresent() else { return }
             let pendingOps = offlineQueue.pendingOperations
             let deadLetters = offlineQueue.deadLetterOperations
             let current = transactions
@@ -676,6 +744,7 @@ final class DataStore {
         issue = nil
         isLoading = false
         hasLoadedCache = false
+        pendingAccountOrder = nil
         lastCompleteLoadAt = nil
         taggedCacheOwner = nil
         rebuildCaches()
@@ -1423,6 +1492,41 @@ final class DataStore {
         allAccounts[index].coverDim = dim
         tagCacheOwnerIfNeeded()
         cache.saveAccounts(allAccounts)
+    }
+
+    // MARK: - Account order
+
+    /// The user arranged their accounts on Home (`ids` = money accounts in
+    /// the new order): shown at once, everywhere accounts are listed, and
+    /// kept on disk until `syncAccountOrder` has sent it.
+    func setAccountOrder(_ ids: [String]) {
+        let reordered = AccountOrder.apply(ids, to: allAccounts)
+        guard reordered.map(\.id) != allAccounts.map(\.id) else { return }
+        accountOrderRevision &+= 1
+        allAccounts = reordered
+        tagCacheOwnerIfNeeded()
+        cache.saveAccounts(allAccounts)
+        let order = accounts.map(\.id)
+        pendingAccountOrder = order
+        cache.savePendingAccountOrder(order)
+        writeWidgetSnapshot()
+    }
+
+    /// Sends the order set on this device. Offline or refused: it stays
+    /// pending and the next load tries again.
+    func syncAccountOrder() async {
+        guard let order = pendingAccountOrder else { return }
+        let epoch = sessionEpoch
+        guard await canReachServer(), epoch == sessionEpoch else { return }
+        do {
+            try await remote.saveAccountOrder(order)
+            // Moved again meanwhile: the newer order is still to be sent.
+            guard epoch == sessionEpoch, pendingAccountOrder == order else { return }
+            pendingAccountOrder = nil
+            cache.savePendingAccountOrder(nil)
+        } catch {
+            AppLogger.data.warning("Account order not saved yet: \(error.localizedDescription)")
+        }
     }
 
     var recentTransactions: [Transaction] {

@@ -541,7 +541,7 @@ struct TransferFormView: View {
             Picker(selection: selection) {
                 ForEach(accounts) { account in
                     // One Text per row: menu rows drop a second one.
-                    Text(verbatim: "\(account.icon) \(account.name)").tag(account.id as String?)
+                    EntityLabel(account).tag(account.id as String?)
                 }
             } label: {
                 EmptyView()

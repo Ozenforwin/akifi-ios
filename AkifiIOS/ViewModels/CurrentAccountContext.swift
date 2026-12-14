@@ -19,4 +19,7 @@ final class CurrentAccountContext {
     /// `nil` means "no contextual account" — the form should fall back to
     /// the user's default behavior (no account preselected).
     var accountId: String?
+    /// Home's accounts are being moved: the «+» steps aside (it would lie
+    /// over the last rows).
+    var isArrangingAccounts = false
 }

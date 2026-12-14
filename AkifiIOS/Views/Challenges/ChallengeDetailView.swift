@@ -7,6 +7,7 @@ struct ChallengeDetailView: View {
 
     @Environment(AppViewModel.self) private var appViewModel
     @Environment(\.dismiss) private var dismiss
+    @ScaledMetric(relativeTo: .largeTitle) private var heroIconSize: CGFloat = 76
     @State private var confirmAbandon = false
     @State private var confirmDelete = false
 
@@ -70,11 +71,7 @@ struct ChallengeDetailView: View {
 
     private var header: some View {
         VStack(spacing: 10) {
-            Text(challenge.type.icon)
-                .font(.largeTitle)
-                .padding(16)
-                .background(statusColor.opacity(0.12), in: Circle())
-                .accessibilityHidden(true)
+            EntityIconTile(challenge.type.icon, ink: .colored(statusColor, wash: 0.12), side: heroIconSize, font: .largeTitle)
             Text(challenge.type.localizedTitle)
                 .font(.headline)
             Text(statusText)

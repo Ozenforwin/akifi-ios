@@ -12,7 +12,7 @@ import Supabase
 /// should refetch the parent `Asset` after CRUD to pick up the new value
 /// in the UI (`PortfolioViewModel` does this automatically).
 final class InvestmentHoldingRepository: Sendable {
-    private let supabase = SupabaseManager.shared.client
+    private var supabase: PostgrestClient { SupabaseManager.shared.finances }
 
     /// All holdings for the current user, newest-first. RLS filters
     /// implicitly.

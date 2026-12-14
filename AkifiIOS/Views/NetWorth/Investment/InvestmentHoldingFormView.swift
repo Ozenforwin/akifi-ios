@@ -204,7 +204,7 @@ struct InvestmentHoldingFormView: View {
     /// a greyed-out icon with a tooltip in the footer.
     @ViewBuilder
     private var pullPriceButton: some View {
-        if kind.supportsAutoPrice {
+        if fetchesPrice {
             Button {
                 Task { await pullPrice() }
             } label: {
@@ -230,6 +230,10 @@ struct InvestmentHoldingFormView: View {
         }
     }
 
+    /// The quotes come through our server: a ticker would tell it what
+    /// the person owns.
+    private var fetchesPrice: Bool { kind.supportsAutoPrice && !FinanceStorage.shared.isOnDevice }
+
     private var canPull: Bool {
         !ticker.trimmingCharacters(in: .whitespaces).isEmpty
             && !currencyLabel.isEmpty && currencyLabel != "—"
@@ -243,7 +247,7 @@ struct InvestmentHoldingFormView: View {
     private var priceFooter: some View {
         switch pullState {
         case .idle:
-            if kind.supportsAutoPrice {
+            if fetchesPrice {
                 Text(String(localized: "holding.form.priceFooter"))
             } else {
                 Text(String(localized: "holding.form.priceFooter.manualOnly"))

@@ -288,6 +288,7 @@ private struct ReconciliationRow: View {
     let onDecision: (ReconciliationDecision) async -> Void
 
     @Environment(AppViewModel.self) private var appViewModel
+    @Environment(\.iconSet) private var iconSet
     @State private var isActing = false
 
     private var labelCode: CurrencyCode? {
@@ -318,7 +319,7 @@ private struct ReconciliationRow: View {
                     Text(row.transaction.description ?? String(localized: "transaction.untitled"))
                         .font(.subheadline.weight(.medium))
                         .lineLimit(1)
-                    Text("\(row.account.icon) \(row.account.name)  ·  \(row.transaction.date)")
+                    Text("\(iconSet.title(row.account.icon, row.account.name))  ·  \(row.transaction.date)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

@@ -61,7 +61,6 @@ struct SkillTreeView: View {
         SkillTreeEngine.Input(
             transactions: dataStore.transactions,
             accounts: dataStore.accounts,
-            categories: dataStore.categories,
             budgets: dataStore.budgets,
             subscriptions: dataStore.subscriptions,
             goals: goals,
@@ -169,7 +168,7 @@ extension SkillTreeEngine {
         )
         let withGoal = Input(
             transactions: input.transactions, accounts: input.accounts,
-            categories: input.categories, budgets: input.budgets,
+            budgets: input.budgets,
             subscriptions: input.subscriptions, goals: input.goals + [anyGoal],
             bestStreak: input.bestStreak, hasExportedReport: input.hasExportedReport
         )

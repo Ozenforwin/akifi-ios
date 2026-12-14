@@ -9,6 +9,11 @@ final class HomeViewModel {
         return accounts[selectedAccountIndex]
     }
 
+    /// Selects the account with `id` (it may have moved in the list).
+    func select(_ id: String, in accounts: [Account]) {
+        if let index = accounts.firstIndex(where: { $0.id == id }) { selectedAccountIndex = index }
+    }
+
     // MARK: - Account from a widget (akifi://account?id=)
 
     /// What to do with the account a widget asked for.

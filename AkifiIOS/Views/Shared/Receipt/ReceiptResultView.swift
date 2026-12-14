@@ -10,6 +10,7 @@ struct ReceiptResultView: View {
     let onSaved: () async -> Void
 
     @Environment(AppViewModel.self) private var appViewModel
+    @Environment(\.iconSet) private var iconSet
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -249,7 +250,7 @@ struct ReceiptResultView: View {
             Picker(String(localized: "common.account"), selection: $model.selectedAccountId) {
                 Text(String(localized: "transaction.noAccount")).tag(nil as String?)
                 ForEach(dataStore.accounts) { account in
-                    Text("\(account.icon) \(account.name)").tag(account.id as String?)
+                    EntityLabel(account).tag(account.id as String?)
                 }
             }
         }
@@ -260,7 +261,7 @@ struct ReceiptResultView: View {
             Picker(String(localized: "common.category"), selection: $model.overallCategoryOverride) {
                 Text(autoLabel).tag(nil as String?)
                 ForEach(categories) { category in
-                    Text("\(category.icon) \(category.name)").tag(category.id as String?)
+                    EntityLabel(category).tag(category.id as String?)
                 }
             }
         } footer: {
@@ -274,7 +275,7 @@ struct ReceiptResultView: View {
         guard let id = model.autoCategoryId, let category = categories.first(where: { $0.id == id }) else {
             return String(localized: "receipt.category.autoNone")
         }
-        return String(format: String(localized: "receipt.category.auto"), "\(category.icon) \(category.name)")
+        return String(format: String(localized: "receipt.category.auto"), iconSet.title(category.icon, category.name))
     }
 
     private func totalSection(_ draft: ReceiptDraft) -> some View {
@@ -396,6 +397,7 @@ struct ReceiptItemRow: View {
     let onCategory: (String?) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.iconSet) private var iconSet
 
     private var category: Category? { categories.first { $0.id == item.categoryId } }
 
@@ -455,16 +457,16 @@ struct ReceiptItemRow: View {
                     onCategory(option.id)
                 } label: {
                     if option.id == item.categoryId {
-                        Label("\(option.icon) \(option.name)", systemImage: "checkmark")
+                        Label(iconSet.title(option.icon, option.name), systemImage: "checkmark")
                     } else {
-                        Text("\(option.icon) \(option.name)")
+                        EntityLabel(option)
                     }
                 }
             }
         } label: {
             HStack(spacing: 4) {
                 if let category {
-                    Text(category.icon)
+                    EntityIcon(category.icon, hex: category.color, .subheadline)
                     Text(category.name).lineLimit(1)
                 } else {
                     Image(systemName: "tag")

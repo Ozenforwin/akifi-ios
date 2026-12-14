@@ -75,7 +75,7 @@ struct ContributionSheetView: View {
                                  : String(format: String(localized: "contribution.counter.none.deposit"), linked.name))
                                 .tag(String?.none)
                             ForEach(counterCandidates) { acc in
-                                Text("\(acc.icon) \(acc.name)").tag(Optional(acc.id))
+                                EntityLabel(acc).tag(Optional(acc.id))
                             }
                         }
                         .frame(minHeight: 44)

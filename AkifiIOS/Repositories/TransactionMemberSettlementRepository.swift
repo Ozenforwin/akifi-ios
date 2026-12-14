@@ -6,7 +6,7 @@ import Supabase
 /// the calculator then groups by `transaction_id` to figure out which shares
 /// of which txns are closed.
 final class TransactionMemberSettlementRepository: Sendable {
-    private let supabase = SupabaseManager.shared.client
+    private var supabase: PostgrestClient { SupabaseManager.shared.finances }
 
     func fetchForAccount(_ accountId: String) async throws -> [TransactionMemberSettlement] {
         try await SupabasePaging.all("transaction_member_settlements") { count in

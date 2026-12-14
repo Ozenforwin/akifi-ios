@@ -26,6 +26,11 @@ struct AssistantView: View {
     private static let endId = "chat-end"
 
     var body: some View {
+        FinanceServerGate(feature: .assistant) { screen }
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScrollView {

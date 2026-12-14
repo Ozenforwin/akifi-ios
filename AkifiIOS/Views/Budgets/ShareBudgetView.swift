@@ -22,6 +22,11 @@ struct ShareBudgetView: View {
     private let supabase = SupabaseManager.shared.client
 
     var body: some View {
+        FinanceServerGate(feature: .sharedBudget) { screen }
+    }
+
+    @ViewBuilder
+    private var screen: some View {
         NavigationStack {
             List {
                 Section(String(localized: "share.members")) {
@@ -170,7 +175,7 @@ struct ShareBudgetView: View {
         }
         do {
             members = try await SupabasePaging.all("budget_members") { count in
-                supabase
+                SupabaseManager.shared.finances
                     .from("budget_members")
                     .select(count: count)
                     .eq("budget_id", value: budget.id)

@@ -160,8 +160,7 @@ struct QuickAddRepeatList: View {
     private func row(_ item: SharedSnapshot.RepeatItem) -> some View {
         HStack(spacing: 8) {
             if let icon = item.icon, !icon.isEmpty {
-                Text(verbatim: icon)
-                    .font(.body)
+                EntityIcon(icon)
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: item.title)
