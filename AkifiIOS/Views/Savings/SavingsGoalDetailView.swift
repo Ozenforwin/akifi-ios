@@ -34,8 +34,7 @@ struct SavingsGoalDetailView: View {
                             .animation(reduceMotion ? nil : .spring(duration: 0.8), value: progress)
 
                         VStack(spacing: 4) {
-                            Text(goal.icon)
-                                .font(.largeTitle)
+                            EntityIcon(goal.icon, hex: goal.color, .largeTitle)
                             Text(verbatim: "\(Int(progress * 100))%")
                                 .font(.title2.weight(.semibold))
                                 .monospacedDigit()

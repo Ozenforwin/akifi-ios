@@ -456,7 +456,7 @@ enum UIHarnessScreen: String, CaseIterable, Hashable {
     // Settings and its pushes
     case settings, beta, profile, categories, notifications, ai, theme, language
     case baseCurrency, activeCurrencies, paymentDefaults, export, bankImport, reconciliation
-    case premium, tags, widgets
+    case premium, tags, widgets, icons
     // Beta features
     case savings, savingsDetail, savingsForm, contribution
     case deposits, depositDetail, depositForm
@@ -562,6 +562,7 @@ private struct UIHarnessPushedScreen: View {
         case .beta: BetaFeaturesView()
         case .profile: ProfileEditView()
         case .categories: CategoriesManagementView()
+        case .icons: IconSetPickerView()
         case .notifications: NotificationSettingsView()
         case .ai: AISettingsView()
         case .theme: ThemePickerView()

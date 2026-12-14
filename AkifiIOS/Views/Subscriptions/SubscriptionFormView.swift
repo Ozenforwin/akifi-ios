@@ -171,7 +171,7 @@ struct SubscriptionFormView: View {
                     Picker(String(localized: "subscription.account"), selection: $selectedAccountId) {
                         Text(String(localized: "subscription.account.none")).tag(String?.none)
                         ForEach(accounts, id: \.id) { account in
-                            Text("\(account.icon) \(account.name)").tag(String?(account.id))
+                            EntityLabel(account).tag(String?(account.id))
                         }
                     }
                     Picker(String(localized: "subscriptions.category"), selection: Binding(
@@ -180,7 +180,7 @@ struct SubscriptionFormView: View {
                     )) {
                         Text(String(localized: "subscriptions.noCategory")).tag(String?.none)
                         ForEach(expenseCategories, id: \.id) { cat in
-                            Text("\(cat.icon) \(cat.name)").tag(String?(cat.id))
+                            EntityLabel(cat).tag(String?(cat.id))
                         }
                     }
                 } header: {

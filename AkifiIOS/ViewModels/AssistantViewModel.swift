@@ -490,7 +490,9 @@ final class AssistantViewModel {
                 conversations.insert(conv, at: 0)
             }
 
-            chatMessages.append(ChatMessage.fromResponse(response))
+            var message = ChatMessage.fromResponse(response)
+            message.actions = BetaAccess.assistantActions(message.actions, userId: currentUserId())
+            chatMessages.append(message)
             followUps = response.followUps ?? []
             lastEvidence = response.evidence
             lastConfidence = response.confidence

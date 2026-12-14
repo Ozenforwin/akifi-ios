@@ -214,8 +214,7 @@ struct CategoryBreakdownView: View {
     private func centerLabel(total: Decimal, filter: CategorySpending?) -> some View {
         VStack(spacing: 2) {
             if let filter {
-                Text(filter.icon)
-                    .font(.title3)
+                EntityIcon(filter.icon, hex: filter.color, .title3)
                 Text(filter.name)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -262,7 +261,8 @@ struct CategoryBreakdownView: View {
                         Circle()
                             .fill(Color(hex: category.color))
                             .frame(width: 8, height: 8)
-                        Text(verbatim: "\(category.icon) \(category.name)")
+                        EntityIcon(category.icon, hex: category.color, .subheadline)
+                        Text(verbatim: category.name)
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(1)
                         Image(systemName: "xmark.circle.fill")
@@ -360,8 +360,7 @@ struct CategoryBreakdownView: View {
                         Circle()
                             .fill(Color(hex: item.color))
                             .frame(width: 10, height: 10)
-                        Text(item.icon)
-                            .font(.caption)
+                        EntityIcon(item.icon, hex: item.color, .caption)
                         Text(item.name)
                             .font(.subheadline)
                             .foregroundStyle(.primary)
@@ -439,8 +438,7 @@ struct CategoryTransactionsSheet: View {
                     List {
                         Section {
                             HStack(spacing: 12) {
-                                Text(category.icon)
-                                    .font(.title2)
+                                EntityIcon(category.icon, hex: category.color, .title2)
                                     .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(category.name)

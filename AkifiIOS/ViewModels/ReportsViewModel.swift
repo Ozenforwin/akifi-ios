@@ -515,7 +515,7 @@ final class ReportsViewModel {
 
         func label(for accountId: String?) -> String {
             guard let accountId, let acc = accountsById[accountId] else { return externalLabel }
-            return "\(acc.icon) \(acc.name)"
+            return IconSet.stored.title(acc.icon, acc.name)
         }
 
         return amountByKey.map { key, amount in

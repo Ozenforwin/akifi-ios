@@ -7,6 +7,7 @@ import SwiftUI
 /// limit. No pace jargon, no unlabeled icons.
 struct BudgetCardView: View {
     @Environment(AppViewModel.self) private var appViewModel
+    @Environment(\.iconSet) private var iconSet
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Accessibility text sizes stack the rows: side by side the name broke
     /// into syllables («Gro / ceri / es»), the badge into «В нор-ме» and the
@@ -70,13 +71,13 @@ struct BudgetCardView: View {
 
     /// (name, icon) of every budget category: local rows first, the
     /// server's for ids this phone can't see.
-    private var budgetCategoryLabels: [(name: String, icon: String)] {
+    private var budgetCategoryLabels: [(name: String, icon: String, color: String?)] {
         guard let catIds = budget.categories, !catIds.isEmpty else { return [] }
         let localById = Dictionary(categories.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let serverById = Dictionary(serverCategories.map { ($0.id.lowercased(), $0) }, uniquingKeysWith: { a, _ in a })
         return catIds.compactMap { id in
-            if let local = localById[id] { return (local.name, local.icon) }
-            if let remote = serverById[id.lowercased()] { return (remote.name, remote.icon ?? "") }
+            if let local = localById[id] { return (local.name, local.icon, local.color) }
+            if let remote = serverById[id.lowercased()] { return (remote.name, remote.icon ?? "", nil) }
             return nil
         }
     }
@@ -86,10 +87,9 @@ struct BudgetCardView: View {
         return names.isEmpty ? String(localized: "budget.allCategories") : names.joined(separator: ", ")
     }
 
-    private var categoryIcons: String {
-        let labels = budgetCategoryLabels
-        guard !labels.isEmpty else { return "📊" }
-        return labels.map(\.icon).prefix(3).joined()
+    private var categoryIcons: [(icon: String, color: String?)] {
+        let icons = budgetCategoryLabels.filter { !$0.icon.isEmpty }.prefix(3).map { (icon: $0.icon, color: $0.color) }
+        return icons.isEmpty ? [("📊", nil)] : icons
     }
 
     private var statusLabel: (text: String, color: Color) {
@@ -228,9 +228,12 @@ struct BudgetCardView: View {
     }
 
     private var iconText: some View {
-        Text(categoryIcons)
-            .font(.title3)
-            .accessibilityHidden(true)
+        HStack(spacing: iconSet == .emoji ? 0 : 4) {
+            ForEach(Array(categoryIcons.enumerated()), id: \.offset) { _, item in
+                EntityIcon(item.icon, hex: item.color ?? metrics.progressColor, .title3)
+            }
+        }
+        .accessibilityHidden(true)
     }
 
     // Status pill — foreground uses .primary for contrast

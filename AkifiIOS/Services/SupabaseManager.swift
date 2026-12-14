@@ -56,6 +56,12 @@ actor SessionCoordinator {
 final class SupabaseManager: Sendable {
     static let shared = SupabaseManager()
 
+    #if DEBUG
+    /// Whose finances the tests and the harness use with nobody signed in
+    /// — on this iPhone only, there is no session to ask a server with.
+    nonisolated(unsafe) static var debugUserId: String?
+    #endif
+
     let client: SupabaseClient
     let sessionCoordinator = SessionCoordinator()
 
@@ -103,19 +109,29 @@ final class SupabaseManager: Sendable {
     }
 
     func hasValidSession() async -> Bool {
-        await validSession() != nil
+        if FinanceStorage.shared.isOnDevice { return hasLocalSession }
+        return await validSession() != nil
     }
 
     /// Lowercased id of the user behind a valid session, or nil.
     func validSessionUserId() async -> String? {
-        await validSession()?.user.id.uuidString.lowercased()
+        if FinanceStorage.shared.isOnDevice { return localUserId }
+        return await validSession()?.user.id.uuidString.lowercased()
     }
 
     /// Cheap synchronous check that a session object still exists locally —
     /// used after a long fetch to detect a sign-out / failed refresh that
     /// happened mid-flight (later requests then went out as anon).
     var hasLocalSession: Bool {
-        client.auth.currentSession != nil
+        localUserId != nil
+    }
+
+    /// Lowercased id of the signed-in user, without asking the network.
+    var localUserId: String? {
+        #if DEBUG
+        if let id = Self.debugUserId { return id }
+        #endif
+        return client.auth.currentSession?.user.id.uuidString.lowercased()
     }
 
     /// A local session whose access token has not run out yet (no safety
@@ -145,6 +161,10 @@ final class SupabaseManager: Sendable {
         // is lowercase. Storage policies that compare folder names to `auth.uid()::text`
         // (e.g. `(storage.foldername(name))[1] = auth.uid()::text`) fail without
         // this lowercasing — photo uploads were hit by RLS violations (BUG-001).
-        try await client.auth.session.user.id.uuidString.lowercased()
+        //
+        // Finances on this iPhone need no valid token, only to know whose
+        // they are (ADR-004).
+        if FinanceStorage.shared.isOnDevice, let id = localUserId { return id }
+        return try await client.auth.session.user.id.uuidString.lowercased()
     }
 }

@@ -34,10 +34,7 @@ struct HomeSavingsSnapshotView: View {
                             ? min(Double(goal.currentAmount) / Double(goal.targetAmount), 1.0)
                             : 0
                         HStack(spacing: 12) {
-                            Text(goal.icon)
-                                .font(.title3)
-                                .frame(width: iconSize, height: iconSize)
-                                .background(Color(hex: goal.color).opacity(0.15), in: Circle())
+                            EntityIconTile(goal.icon, ink: .colored(goal.color), side: iconSize)
 
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(goal.name)

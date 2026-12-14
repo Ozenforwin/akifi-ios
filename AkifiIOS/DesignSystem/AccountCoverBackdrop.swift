@@ -24,12 +24,20 @@ struct AccountCardPalette {
     /// The primary star.
     var mark: Color
     var iconTileFill: Color
+    /// Text and marks are one ink (white on a photo; white or black on a
+    /// full colour) rather than the system colours.
+    var usesOwnInk = true
+
+    /// How the account's icon is drawn on this card.
+    func iconInk(hex: String) -> IconInk {
+        usesOwnInk ? .onCard(ink: primary, tile: iconTileFill, hex: hex) : .colored(hex)
+    }
 
     static func tinted(_ accountColor: Color) -> AccountCardPalette {
         AccountCardPalette(
             primary: .primary, secondary: .secondary, controlFill: Color(.tertiarySystemFill),
             income: .income, expense: .expense, mark: accountColor,
-            iconTileFill: accountColor.opacity(0.15)
+            iconTileFill: accountColor.opacity(0.15), usesOwnInk: false
         )
     }
 

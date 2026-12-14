@@ -11,6 +11,8 @@ struct ReportFilterSheet: View {
     struct Row: Identifiable {
         let id: String
         let title: String
+        var icon: String?
+        var iconHex: String?
         var subtitle: String?
         /// Ids this row represents in the exclusion set.
         let memberIds: [String]
@@ -68,6 +70,11 @@ struct ReportFilterSheet: View {
                                     .foregroundStyle(isOn(row) ? Color.accent : Color(.systemGray3))
                                     .font(.title3)
                                     .accessibilityHidden(true)
+
+                                if let icon = row.icon, !icon.isEmpty {
+                                    EntityIcon(icon, hex: row.iconHex)
+                                        .accessibilityHidden(true)
+                                }
 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(row.title)

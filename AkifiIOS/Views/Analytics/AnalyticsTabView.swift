@@ -210,7 +210,7 @@ struct AnalyticsAccountFilterMenu: View {
                 Text(String(localized: "budget.allAccounts"))
                     .tag(String?.none)
                 ForEach(accounts) { account in
-                    Text(verbatim: "\(account.icon) \(account.name)")
+                    EntityLabel(account)
                         .tag(String?.some(account.id))
                 }
             }

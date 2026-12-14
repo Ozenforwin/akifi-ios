@@ -136,37 +136,3 @@ struct AccountCardLook: Equatable, Sendable {
 
     private func lerp(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * t }
 }
-
-/// An sRGB colour, components 0…1 (gamma-encoded, as the compositor blends).
-struct SRGBColor: Equatable, Sendable {
-    var r: Double
-    var g: Double
-    var b: Double
-
-    init(r: Double, g: Double, b: Double) {
-        self.r = r; self.g = g; self.b = b
-    }
-
-    /// `#RRGGBB` (the `#` optional); nil when malformed.
-    init?(hex: String) {
-        let digits = hex.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "#"))
-        guard digits.count == 6, let value = UInt32(digits, radix: 16) else { return nil }
-        r = Double((value >> 16) & 0xFF) / 255
-        g = Double((value >> 8) & 0xFF) / 255
-        b = Double(value & 0xFF) / 255
-    }
-
-    var luminance: Double {
-        AccountCoverScrim.relativeLuminance(r: r, g: g, b: b)
-    }
-
-    /// Each channel × `factor` (black over it at `1 − factor`).
-    func scaled(_ factor: Double) -> SRGBColor {
-        SRGBColor(r: r * factor, g: g * factor, b: b * factor)
-    }
-
-    /// `other` over `self` at opacity `t`.
-    func mixed(with other: SRGBColor, _ t: Double) -> SRGBColor {
-        SRGBColor(r: r + (other.r - r) * t, g: g + (other.g - g) * t, b: b + (other.b - b) * t)
-    }
-}

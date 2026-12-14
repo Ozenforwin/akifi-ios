@@ -235,12 +235,10 @@ struct InsightCardView: View {
     private var tone: InsightTone { .of(insight.kind) }
 
     private var emojiTile: some View {
-        Text(insight.emoji)
-            .font(.title3)
-            .frame(width: isAccessibilitySize ? min(iconTileSize, 56) : iconTileSize,
-                   height: isAccessibilitySize ? min(iconTileSize, 56) : iconTileSize)
-            .background(tone.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .accessibilityHidden(true)
+        EntityIconTile(
+            insight.emoji, ink: .colored(tone.color),
+            side: isAccessibilitySize ? min(iconTileSize, 56) : iconTileSize, radius: 10
+        )
     }
 
     private var texts: some View {

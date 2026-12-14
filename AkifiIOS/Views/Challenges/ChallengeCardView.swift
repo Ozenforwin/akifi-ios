@@ -46,11 +46,7 @@ struct ChallengeCardView: View {
     /// A list row (the inset-grouped `List` provides the background).
     var body: some View {
         HStack(spacing: 14) {
-            Text(challenge.type.icon)
-                .font(.title3)
-                .frame(width: 44, height: 44)
-                .background(statusColor.opacity(0.15), in: Circle())
-                .accessibilityHidden(true)
+            EntityIconTile(challenge.type.icon, ink: .colored(statusColor), side: 44)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack {

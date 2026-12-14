@@ -20,8 +20,7 @@ struct SavingsGoalCardView: View {
                     .trim(from: 0, to: progress)
                     .stroke(Color(hex: goal.color), style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                Text(goal.icon)
-                    .font(.title3)
+                EntityIcon(goal.icon, hex: goal.color, .title3)
             }
             .frame(width: ringSize, height: ringSize)
             .accessibilityHidden(true)

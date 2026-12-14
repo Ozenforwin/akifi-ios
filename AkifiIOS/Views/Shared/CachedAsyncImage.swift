@@ -118,6 +118,14 @@ struct CachedAsyncImage<Placeholder: View>: View {
         }
 
         do {
+            // A photo kept on this iPhone (`LocalFinanceFiles`) — no
+            // request, and no second copy in the image cache.
+            if url.scheme == LocalFinanceFiles.scheme {
+                uiImage = await Task.detached(priority: .utility) {
+                    LocalFinanceFiles.data(at: url).flatMap { ImageDownsampler.image(from: $0) }
+                }.value
+                return
+            }
             let (data, _) = try await URLSession.shared.data(from: url)
             let image = await Task.detached(priority: .utility) { () -> UIImage? in
                 guard let image = ImageDownsampler.image(from: data) else { return nil }

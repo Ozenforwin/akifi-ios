@@ -278,10 +278,7 @@ struct FormAccountCard: View {
         let palette = cover == nil ? AccountCardPalette.forLook(account.cardLook, scheme: scheme) : .cover
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
-                Text(verbatim: account.icon)
-                    .font(.caption)
-                    .frame(width: 22, height: 22)
-                    .background(palette.iconTileFill, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                EntityIconTile(account.icon, ink: palette.iconInk(hex: account.color), side: 22, font: .caption, radius: 6)
                 Text(verbatim: account.name)
                     .font(.caption.weight(.semibold))
                     .lineLimit(1)
@@ -417,10 +414,7 @@ struct FormCategoryCircle: View {
     var body: some View {
         let color = Color(hex: category.color)
         Button(action: action) {
-            Text(verbatim: category.icon)
-                .font(.title3)
-                .frame(width: 46, height: 46)
-                .background(Circle().fill(color.opacity(isSelected ? 0.25 : 0.12)))
+            EntityIconTile(category.icon, ink: .colored(category.color, wash: isSelected ? 0.25 : 0.12), side: 46)
                 .overlay(Circle().strokeBorder(isSelected ? color : .clear, lineWidth: 2.5))
                 .scaleEffect(isSelected ? 1.06 : 1)
                 .frame(width: 52, height: 52)

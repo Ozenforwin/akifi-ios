@@ -68,12 +68,7 @@ struct TxnSettlementSheetView: View {
         let category = dataStore.category(for: transaction)
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.accent.opacity(0.12))
-                    .frame(width: 44, height: 44)
-                    .overlay {
-                        Text(category?.icon ?? "💸").font(.title3)
-                    }
+                EntityIconTile(category?.icon ?? "💸", ink: .colored(category?.color ?? "#3B82F6", wash: 0.12), side: 44, radius: 12)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(transaction.description ?? category?.name ?? "—")
                         .font(.subheadline.weight(.semibold))

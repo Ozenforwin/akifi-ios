@@ -54,7 +54,7 @@ private struct AllAccountsWidgetEntryView: View {
 struct AllAccountsWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: AkifiWidgetKind.accounts, provider: AllAccountsWidgetProvider()) { entry in
-            AllAccountsWidgetEntryView(entry: entry)
+            AllAccountsWidgetEntryView(entry: entry).environment(\.iconSet, .stored)
         }
         .configurationDisplayName(
             Text(LocalizedStringResource("widget.accounts.displayName", defaultValue: "Все счета"))

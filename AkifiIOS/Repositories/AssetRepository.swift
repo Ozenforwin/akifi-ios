@@ -9,7 +9,7 @@ import Supabase
 /// This differs from `AccountRepository` (which divides by 100 on write)
 /// because the `assets.current_value` column already stores minor units.
 final class AssetRepository: Sendable {
-    private let supabase = SupabaseManager.shared.client
+    private var supabase: PostgrestClient { SupabaseManager.shared.finances }
 
     /// Returns every asset the current user owns, newest-first (stable for
     /// list display). RLS filters implicitly.

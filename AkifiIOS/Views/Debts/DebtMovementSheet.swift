@@ -128,7 +128,7 @@ struct DebtMovementForm: View {
             Section {
                 Picker(accountPickerTitle, selection: $realAccountId) {
                     ForEach(realAccounts) { acc in
-                        Text("\(acc.icon) \(acc.name)").tag(acc.id as String?)
+                        EntityLabel(acc).tag(acc.id as String?)
                     }
                 }
                 .pickerStyle(.menu)

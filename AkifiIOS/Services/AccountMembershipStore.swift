@@ -26,7 +26,7 @@ final class AccountMembershipStore {
     /// Network seam — tests replace it. Production: one complete-set read.
     @ObservationIgnored var fetchMembers: @Sendable () async throws -> [AccountMember] = {
         try await SupabasePaging.all("account_members") { count in
-            SupabaseManager.shared.client
+            SupabaseManager.shared.finances
                 .from("account_members")
                 .select(count: count)
         }

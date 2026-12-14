@@ -16,6 +16,7 @@ import SwiftUI
 ///   thresholds, accounts and the description sit under «Дополнительно».
 struct BudgetFormView: View {
     @Environment(AppViewModel.self) private var appViewModel
+    @Environment(\.iconSet) private var iconSet
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -282,10 +283,10 @@ struct BudgetFormView: View {
         let picked = Array(pickedCategories.prefix(3))
         return HStack(spacing: -iconSize * 0.28) {
             if picked.isEmpty {
-                iconCircle("📊", tint: Color.accent)
+                iconCircle("📊", hex: "#3B82F6")
             } else {
                 ForEach(Array(picked.enumerated()), id: \.element.id) { index, category in
-                    iconCircle(category.icon, tint: Color(hex: category.color))
+                    iconCircle(category.icon, hex: category.color)
                         .zIndex(Double(picked.count - index))
                 }
             }
@@ -293,11 +294,8 @@ struct BudgetFormView: View {
         .accessibilityHidden(true)
     }
 
-    private func iconCircle(_ emoji: String, tint: Color) -> some View {
-        Text(emoji)
-            .font(.title2)
-            .frame(width: iconSize, height: iconSize)
-            .background(Circle().fill(tint.opacity(0.18)))
+    private func iconCircle(_ icon: String, hex: String) -> some View {
+        EntityIconTile(icon, ink: .colored(hex, wash: 0.18), side: iconSize, font: .title2)
             .background(Circle().fill(Color(.systemGroupedBackground)))
             .overlay(Circle().strokeBorder(Color(.systemGroupedBackground), lineWidth: 2))
     }
@@ -352,7 +350,7 @@ struct BudgetFormView: View {
                     selectedCategories = []
                 }
                 ForEach(visibleCategories) { category in
-                    chip(category.name, icon: category.icon, isOn: isPicked(category)) {
+                    chip(category.name, icon: category.icon, iconHex: category.color, isOn: isPicked(category)) {
                         selectedCategories = BudgetSuggestion.toggled(
                             category, picked: selectedCategories, allCategories: allCategories
                         )
@@ -371,14 +369,14 @@ struct BudgetFormView: View {
         }
     }
 
-    private func chip(_ title: String, icon: String?, isOn: Bool, action: @escaping () -> Void) -> some View {
+    private func chip(_ title: String, icon: String?, iconHex: String? = nil, isOn: Bool, action: @escaping () -> Void) -> some View {
         Button {
             HapticManager.selection()
             action()
         } label: {
             HStack(spacing: 6) {
                 if let icon {
-                    Text(icon)
+                    EntityIcon(icon, hex: iconHex, .subheadline)
                         .accessibilityHidden(true)
                 }
                 Text(title)
@@ -696,7 +694,7 @@ struct BudgetFormView: View {
                 selectedAccountIds = []
             }
             ForEach(accounts) { account in
-                accountRow(title: "\(account.icon) \(account.name)",
+                accountRow(title: iconSet.title(account.icon, account.name),
                            checked: selectedAccountIds.contains(account.id)) {
                     if let index = selectedAccountIds.firstIndex(of: account.id) {
                         selectedAccountIds.remove(at: index)

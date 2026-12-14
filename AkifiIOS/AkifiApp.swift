@@ -12,6 +12,17 @@ struct AkifiApp: App {
     init() {
         // The app's own language, before any string is read (`AppLanguage`).
         AppLanguage.bootstrap()
+        // Before the first request: finances kept on this iPhone stay here.
+        FinanceFirewall.install()
+        #if DEBUG
+        // `-AkifiOnDevice`: a person who keeps their finances on this
+        // iPhone, without signing in — the whole app, for real.
+        if ProcessInfo.processInfo.arguments.contains("-AkifiOnDevice") {
+            SupabaseManager.debugUserId = "99999999-9999-4999-8999-999999999999"
+            FinanceStorage.shared.activate(userId: SupabaseManager.debugUserId)
+            FinanceStorage.shared.choose(.device)
+        }
+        #endif
         // No global UINavigationBarAppearance (1.6): system bars adopt
         // Liquid Glass on iOS 26 and the standard look before.
 
@@ -45,6 +56,8 @@ struct AkifiApp: App {
                     await appViewModel.authManager.refreshSessionIfNeeded()
                     guard appViewModel.authManager.isAuthenticated else { return }
                     await appViewModel.dataStore.syncPendingOperations()
+                    // Left on the server by a move that didn't finish.
+                    await FinanceMover.takeBackIfNeeded()
                     // What the server wrote while we were away (a charge, a
                     // partner's spend) — not only on a pull or cold start.
                     await appViewModel.dataStore.reloadIfStale(
@@ -59,6 +72,8 @@ struct AkifiApp: App {
                 // Debounced widget snapshot and background cache writes must
                 // land before the process may be suspended.
                 appViewModel.dataStore.flushPendingWrites()
+                // Finances kept on this iPhone: the person's own copy.
+                FinanceCopies.shared.copyInBackground()
             default:
                 break
             }
@@ -68,6 +83,7 @@ struct AkifiApp: App {
     private var appContent: some View {
         ContentView()
             .environment(appViewModel)
+            .modifier(IconSetRoot())
             // A push with the app open, or a tapped one: the server has
             // just written what it announces.
             .onChange(of: PushArrivals.shared.count) { _, _ in

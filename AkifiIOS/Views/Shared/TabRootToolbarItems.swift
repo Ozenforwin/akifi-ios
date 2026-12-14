@@ -138,11 +138,27 @@ struct DisplayCurrencyMenu: View {
 /// left the tab bar — it is used rarely. On iOS 26 the avatar sits outside
 /// any glass (a photo doesn't need a plate) and the currency menu gets its
 /// own capsule after a fixed gap.
+///
+/// While the accounts are being moved (`onDone` set) it is one button,
+/// «Готово».
 struct HomeTabToolbar: ToolbarContent {
     let onProfile: () -> Void
     let onNotifications: () -> Void
+    var onDone: (() -> Void)?
 
     var body: some ToolbarContent {
+        if let onDone {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(String(localized: "common.done"), action: onDone)
+                    .fontWeight(.semibold)
+            }
+        } else {
+            items
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var items: some ToolbarContent {
         if #available(iOS 26.0, *) {
             ToolbarItem(placement: .topBarLeading) {
                 ProfileAvatarButton(action: onProfile)

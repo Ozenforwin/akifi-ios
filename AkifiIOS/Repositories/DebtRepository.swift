@@ -5,7 +5,7 @@ import Supabase
 /// Money never moves here: movements are ordinary manual transfers written
 /// through `DataStore.addTransaction` (`DebtTransferBuilder`).
 final class DebtRepository: Sendable {
-    private let supabase = SupabaseManager.shared.client
+    private var supabase: PostgrestClient { SupabaseManager.shared.finances }
 
     /// Every debt of the caller with server-computed balances (§A4).
     func fetchSummary() async throws -> DebtsSummary {

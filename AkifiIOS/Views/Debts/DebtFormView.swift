@@ -219,7 +219,7 @@ struct DebtForm: View {
             Picker(action == .lend ? String(localized: "debts.account.from") : String(localized: "debts.account.to"),
                    selection: $realAccountId) {
                 ForEach(dataStore.accounts) { acc in
-                    Text("\(acc.icon) \(acc.name)").tag(acc.id as String?)
+                    EntityLabel(acc).tag(acc.id as String?)
                 }
             }
             .pickerStyle(.menu)

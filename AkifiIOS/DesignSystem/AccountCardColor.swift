@@ -13,10 +13,6 @@ extension AccountCardLook.Backdrop {
     }
 }
 
-extension SRGBColor {
-    var color: Color { Color(.sRGB, red: r, green: g, blue: b) }
-}
-
 extension AccountCardPalette {
     /// Text and controls on a coloured card: one ink (white or black, from
     /// `AccountCardLook.ink`) for everything — income and expense keep

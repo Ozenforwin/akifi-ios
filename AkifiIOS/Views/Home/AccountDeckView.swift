@@ -84,6 +84,14 @@ enum AccountDeckLayout {
         // Waiting at the back, behind the farthest visible card.
         return Slot(depth: d, y: 0, scale: 1 - scaleStep * CGFloat(behind + 1), zIndex: z, isVisible: false)
     }
+
+    /// Which of `slots` a finger at `y` touches: the topmost visible card
+    /// whose strip (or body) is there. nil above the first one.
+    static func topmost(atY y: CGFloat, slots: [Slot]) -> Int? {
+        slots.indices
+            .filter { slots[$0].isVisible && slots[$0].y <= y }
+            .max { slots[$0].zIndex < slots[$1].zIndex }
+    }
 }
 
 // MARK: - Deck
@@ -101,6 +109,10 @@ struct AccountDeckView: View {
     var onEditAccount: ((Account) -> Void)?
     var onShareAccount: ((Account) -> Void)?
     var onSetPrimary: ((Account) -> Void)?
+    /// «Изменить порядок» in the card's menu; nil hides it.
+    var onReorder: (() -> Void)?
+    /// Told where each account's card is (`AccountReorderContainer`).
+    var hitMap: AccountCardHitMap?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hiddenBalances: Set<String> = HiddenBalancesStore.get()
@@ -144,6 +156,7 @@ struct AccountDeckView: View {
                             onEditAccount: onEditAccount,
                             onShareAccount: onShareAccount,
                             onSetPrimary: onSetPrimary,
+                            onReorder: onReorder,
                             peeking: peeking,
                             tapGuard: tapGuard
                         )
@@ -165,6 +178,17 @@ struct AccountDeckView: View {
         // «Новый счёт» card.
         .onChange(of: selectedIndex) { _, _ in onAddCard = false }
         .onChange(of: accounts.count) { _, _ in onAddCard = false }
+        .onChange(of: slots, initial: true) { _, _ in reportSlots() }
+        .onChange(of: accounts.map(\.id)) { _, _ in reportSlots() }
+        .onDisappear { hitMap?.slots = [] }
+    }
+
+    private var slots: [AccountDeckLayout.Slot] { (0..<total).map { slot($0) } }
+
+    private func reportSlots() {
+        hitMap?.slots = slots.enumerated().map { index, slot in
+            (slot, index < count ? accounts[index].id : nil)
+        }
     }
 
     private func slot(_ index: Int) -> AccountDeckLayout.Slot {

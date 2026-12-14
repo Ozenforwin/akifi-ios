@@ -77,20 +77,22 @@ struct TransactionRowView: View {
 
     private var tile: some View {
         ZStack(alignment: .bottomTrailing) {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(tileColor.opacity(isTransfer ? 0.14 : 0.12))
-                .frame(width: iconSize, height: iconSize)
-                .overlay {
-                    if isTransfer {
+            if isTransfer {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(tileColor.opacity(0.14))
+                    .frame(width: iconSize, height: iconSize)
+                    .overlay {
                         Image(systemName: "arrow.left.arrow.right")
                             .font(.system(size: iconSize * 0.4, weight: .semibold))
                             .foregroundStyle(Color.transfer)
-                    } else {
-                        Text(category?.icon ?? "📦")
-                            .font(.system(size: iconSize * 0.5))
                     }
-                }
-                .accessibilityHidden(true)
+                    .accessibilityHidden(true)
+            } else {
+                EntityIconTile(
+                    category?.icon ?? "📦", ink: .colored(tileColor, wash: 0.12),
+                    side: iconSize, font: .system(size: iconSize * 0.5), radius: 11
+                )
+            }
 
             if let partner {
                 partnerBadge(partner)

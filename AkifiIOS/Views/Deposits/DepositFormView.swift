@@ -180,7 +180,7 @@ struct DepositFormView: View {
         Picker(String(localized: "deposit.form.source"), selection: $sourceAccountId) {
             Text(String(localized: "deposit.form.pickSource")).tag(String?.none)
             ForEach(personalSourceAccounts) { acc in
-                Text("\(acc.icon) \(acc.name) (\(acc.currency.uppercased()))")
+                EntityLabel(acc.icon, "\(acc.name) (\(acc.currency.uppercased()))", hex: acc.color)
                     .tag(Optional(acc.id))
             }
         }
@@ -197,7 +197,7 @@ struct DepositFormView: View {
         Picker(String(localized: "deposit.form.returnTo"), selection: $returnAccountId) {
             Text(String(localized: "deposit.form.pickReturn")).tag(String?.none)
             ForEach(personalSourceAccounts) { acc in
-                Text("\(acc.icon) \(acc.name)")
+                EntityLabel(acc)
                     .tag(Optional(acc.id))
             }
         }

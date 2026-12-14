@@ -193,7 +193,7 @@ final class SkillTreeAwaitingGoalsTests: XCTestCase {
 
     private func input(accounts: [Account] = [], goals: [SavingsGoal] = []) -> SkillTreeEngine.Input {
         SkillTreeEngine.Input(
-            transactions: [], accounts: accounts, categories: [],
+            transactions: [], accounts: accounts,
             budgets: [], subscriptions: [], goals: goals,
             bestStreak: 0, hasExportedReport: false
         )

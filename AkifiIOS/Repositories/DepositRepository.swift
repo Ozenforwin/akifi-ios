@@ -8,7 +8,7 @@ import Supabase
 /// does NOT expose an `interest_rate` field. If a user needs a different
 /// rate, create a new deposit and close the old one early.
 final class DepositRepository: Sendable {
-    private let supabase = SupabaseManager.shared.client
+    private var supabase: PostgrestClient { SupabaseManager.shared.finances }
 
     func fetchAll() async throws -> [Deposit] {
         try await SupabasePaging.all("deposits") { count in

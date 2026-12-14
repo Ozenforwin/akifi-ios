@@ -7,6 +7,7 @@ import SwiftUI
 struct TransactionDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppViewModel.self) private var appViewModel
+    @Environment(\.iconSet) private var iconSet
 
     let transaction: Transaction
     var onEdit: (() -> Void)?
@@ -145,8 +146,7 @@ struct TransactionDetailView: View {
     private var amountSection: some View {
         Section {
             VStack(alignment: .center, spacing: 8) {
-                Text(category?.icon ?? "📦")
-                    .font(.system(size: iconSize))
+                EntityIcon(category?.icon ?? "📦", hex: category?.color ?? "#94A3B8", .largeTitle)
                     .accessibilityHidden(true)
                 Text(formattedAmount)
                     .font(.title.weight(.bold))
@@ -243,7 +243,7 @@ struct TransactionDetailView: View {
     private var detailsSection: some View {
         Section(String(localized: "transaction.details")) {
             if let acc = account {
-                row(label: String(localized: "common.account"), value: "\(acc.icon) \(acc.name)")
+                row(label: String(localized: "common.account"), value: iconSet.title(acc.icon, acc.name))
             }
             if let desc = transaction.description, !desc.isEmpty {
                 row(label: String(localized: "transaction.description"), value: desc)

@@ -205,10 +205,11 @@ struct SharedAccountDetailView: View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(cover == nil && !colored ? color.opacity(0.14) : palette.iconTileFill)
-                    .frame(width: 52, height: 52)
-                    .overlay { Text(account.icon).font(.title2) }
+                EntityIconTile(
+                    account.icon,
+                    ink: cover == nil && !colored ? .colored(account.color, wash: 0.14) : palette.iconInk(hex: account.color),
+                    side: 52, font: .title2, radius: 14
+                )
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(account.name)

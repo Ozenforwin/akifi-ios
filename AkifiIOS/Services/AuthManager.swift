@@ -5,7 +5,16 @@ import AuthenticationServices
 @Observable @MainActor
 final class AuthManager {
     var isAuthenticated = false
-    var currentUser: User?
+    var currentUser: User? {
+        didSet {
+            // Where this person's finances are (ADR-004). Nobody signed in
+            // leaves it as it was: a request still on its way must not
+            // change its mind half-way.
+            guard let currentUser else { return }
+            FinanceStorage.shared.activate(userId: currentUser.id.uuidString)
+            FinanceStorage.shared.adopt(currentUser)
+        }
+    }
     var isLoading = true
 
     /// The session ended without the user asking (dead refresh token, the
@@ -22,7 +31,7 @@ final class AuthManager {
 
     /// Whether the SDK still holds a session (keychain). Seam for tests.
     @ObservationIgnored var sdkHasSession: @MainActor () -> Bool = {
-        SupabaseManager.shared.client.auth.currentSession != nil
+        SupabaseManager.shared.hasLocalSession
     }
     @ObservationIgnored private var authEventsTask: Task<Void, Never>?
 
@@ -221,6 +230,14 @@ final class AuthManager {
     }
 
     func checkSession() async {
+        #if DEBUG
+        // `-AkifiOnDevice`: the app with its finances on this simulator.
+        if SupabaseManager.debugUserId != nil {
+            isAuthenticated = true
+            isLoading = false
+            return
+        }
+        #endif
         // Fast local path — no network round-trip on the splash screen.
         // A keychain session with a still-valid access token is enough to
         // start; offline we accept even an expired one (the refresh can
@@ -297,6 +314,9 @@ final class AuthManager {
     /// (e.g. an AI request racing with scenePhase.active) don't both try to
     /// consume the same single-use refresh token.
     func refreshSessionIfNeeded() async {
+        #if DEBUG
+        if SupabaseManager.debugUserId != nil { return }
+        #endif
         guard isAuthenticated else { return }
         // The SDK may have dropped the session while the app was suspended
         // (its event can't be observed then): nothing to refresh, sign in.
@@ -468,6 +488,7 @@ final class AuthManager {
         UserDefaults.standard.removeObject(forKey: "categoryLayout")
         UserDefaults.standard.removeObject(forKey: "hapticEnabled")
         UserDefaults.standard.removeObject(forKey: "accountCardsStyle")
+        WidgetSettings.defaults.removeObject(forKey: IconSet.storageKey)
         UserDefaults.standard.removeObject(forKey: "tutorial_lessons_done")
         UserDefaults.standard.removeObject(forKey: "tutorial_intro_seen")
         UserDefaults.standard.removeObject(forKey: "tutorial_applePay_seen")

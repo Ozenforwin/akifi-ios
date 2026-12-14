@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The onboarding after sign-in (2026-11-29 redesign), with Аки as the
 /// guide: he says hello in the middle of the screen, then moves to the top
-/// corner and talks the user through currency → first account (the card
+/// corner and talks the user through currency → where the finances are
+/// kept (ADR-004) → first account (the card
 /// above the form updates live) → first expense, typed into a real
 /// quick-entry line and saved through quick entry's own write path. No
 /// notification step — the app asks in context later (budgets, debts).
@@ -29,6 +30,11 @@ struct OnboardingView: View {
     @State private var currencyRemark: String?
     @State private var showCurrencyPicker = false
     @State private var pickerSelection: Currency = .rub
+
+    // Storage step
+    @State private var storage = FinanceStorageMode.server
+    @State private var isApplyingStorage = false
+    @State private var isRestoring = false
 
     // Account step
     @State private var draft = OnboardingAccountDraft()
@@ -60,6 +66,12 @@ struct OnboardingView: View {
 
     private var dataStore: DataStore { appViewModel.dataStore }
     private var currencyManager: CurrencyManager { appViewModel.currencyManager }
+
+    private var steps: [OnboardingStep] {
+        OnboardingStep.steps(
+            offersStorage: BetaAccess.isAllowed(userId: appViewModel.authManager.currentUser?.id.uuidString)
+        )
+    }
 
     /// The first load hasn't answered yet: whether this user is new is
     /// still unknown.
@@ -206,7 +218,7 @@ struct OnboardingView: View {
 
             // Segmented progress: one segment per step.
             HStack(spacing: 6) {
-                ForEach(OnboardingStep.allCases, id: \.self) { item in
+                ForEach(steps, id: \.self) { item in
                     Capsule()
                         .fill(item <= step ? Color.accent : Color.primary.opacity(0.14))
                         .frame(height: 6)
@@ -214,7 +226,7 @@ struct OnboardingView: View {
             }
             .animation(WelcomeMotion.snappy, value: step)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(String(format: String(localized: "onboarding.progress"), step.rawValue + 1, OnboardingStep.allCases.count)))
+            .accessibilityLabel(Text(String(format: String(localized: "onboarding.progress"), (steps.firstIndex(of: step) ?? 0) + 1, steps.count)))
 
             // Balances the back button so the bar stays centred.
             Color.clear.frame(width: 44, height: 44)
@@ -272,6 +284,8 @@ struct OnboardingView: View {
             return String(localized: "onboarding.aki.greeting")
         case .currency:
             return currencyRemark ?? String(format: String(localized: "onboarding.aki.currency"), currencyManager.selectedCurrency.localizedName)
+        case .storage:
+            return String(localized: storage == .device ? "onboarding.aki.storageDevice" : "onboarding.aki.storage")
         case .account:
             if let createdAccount {
                 return String(format: String(localized: "onboarding.aki.accountCreated"), createdAccount.name)
@@ -293,6 +307,8 @@ struct OnboardingView: View {
             EmptyView()
         case .currency:
             currencyStep
+        case .storage:
+            storageStep
         case .account:
             accountStep
         case .firstExpense:
@@ -347,6 +363,105 @@ struct OnboardingView: View {
         HapticManager.selection()
         currencyRemark = String(format: String(localized: "onboarding.aki.currencyChosen"), currency.symbol, currency.localizedName)
         akiBounce += 1
+    }
+
+    // MARK: Where the finances are kept
+
+    private var storageStep: some View {
+        VStack(spacing: 12) {
+            storageOption(.server, icon: "icloud.fill", title: "financeStorage.option.server", text: "financeStorage.option.server.text")
+            storageOption(.device, icon: "iphone", title: "financeStorage.option.device", text: "financeStorage.option.device.text")
+
+            if storage == .device {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(String(localized: "onboarding.storage.warning"), systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if createdAccount == nil {
+                        Button(String(localized: "financeStorage.copy.restore")) {
+                            Task {
+                                await setStorage(.device)
+                                isRestoring = true
+                            }
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .frame(minHeight: 44)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 4)
+                .transition(.opacity)
+            }
+        }
+        // The account is already there — moving it is Settings' job.
+        .disabled(createdAccount != nil || isApplyingStorage)
+        .animation(WelcomeMotion.animation(WelcomeMotion.snappy, reduceMotion: reduceMotion), value: storage)
+        .onAppear { if let userId = FinanceStorage.shared.userId { storage = FinanceStorage.shared.choice(of: userId) ?? storage } }
+        .modifier(FinanceRestore(isPresented: $isRestoring) {
+            await dataStore.loadAll()
+            if !dataStore.accounts.isEmpty { finish() }
+        })
+    }
+
+    private func storageOption(_ mode: FinanceStorageMode, icon: String, title: String.LocalizationValue, text: String.LocalizationValue) -> some View {
+        let isSelected = storage == mode
+        return Button {
+            guard !isSelected else { return }
+            HapticManager.selection()
+            storage = mode
+            akiBounce += 1
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: icon)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(Color.accent))
+                    .frame(width: 48, height: 48)
+                    .background(isSelected ? AnyShapeStyle(Color.accent) : AnyShapeStyle(Color.accent.opacity(0.14)), in: Circle())
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(String(localized: title))
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                    Text(String(localized: text))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .multilineTextAlignment(.leading)
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(isSelected ? AnyShapeStyle(Color.accent) : AnyShapeStyle(.tertiary))
+            }
+            .padding(16)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(Color.accent.opacity(isSelected ? 1 : 0), lineWidth: 2)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private func applyStorage() async {
+        if createdAccount == nil { await setStorage(storage) }
+        advance()
+    }
+
+    private func setStorage(_ mode: FinanceStorageMode) async {
+        guard !isApplyingStorage, let userId = FinanceStorage.shared.userId,
+              FinanceStorage.shared.choice(of: userId) != mode else { return }
+        isApplyingStorage = true
+        defer { isApplyingStorage = false }
+        let moved = FinanceStorage.shared.mode != mode
+        FinanceStorage.shared.choose(mode)
+        FinanceStorage.remember(mode)
+        AnalyticsService.logEvent("finance_storage_chosen", params: ["type": mode.rawValue])
+        // Starter categories, or what is already in the other place.
+        if moved { await dataStore.loadAll() }
     }
 
     // MARK: Account
@@ -610,6 +725,10 @@ struct OnboardingView: View {
                     select(currencyManager.selectedCurrency)
                     advance()
                 }
+            case .storage:
+                primaryButton(String(localized: "common.next"), isLoading: isApplyingStorage) {
+                    Task { await applyStorage() }
+                }
             case .account:
                 if createdAccount != nil {
                     primaryButton(String(localized: "common.next")) { advance() }
@@ -661,7 +780,7 @@ struct OnboardingView: View {
     // MARK: Navigation
 
     private func advance() {
-        guard let next = step.next else { return }
+        guard let next = step.next(in: steps) else { return }
         HapticManager.light()
         focus = nil
         movingForward = true
@@ -673,7 +792,7 @@ struct OnboardingView: View {
     }
 
     private func goBack() {
-        guard let previous = step.previous else { return }
+        guard let previous = step.previous(in: steps) else { return }
         HapticManager.light()
         focus = nil
         movingForward = false
@@ -826,10 +945,7 @@ struct OnboardingAccountCard: View {
         BankCardProportionLayout(aspect: aspect) {
             VStack(alignment: .leading, spacing: compact ? 4 : 10) {
                 HStack(spacing: 12) {
-                    Text(verbatim: icon)
-                        .font(.title3)
-                        .frame(width: iconTileSize, height: iconTileSize)
-                        .background(palette.iconTileFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    EntityIconTile(icon, ink: palette.iconInk(hex: colorHex), side: iconTileSize, radius: 10)
                         .contentTransition(.opacity)
                     Text(verbatim: name)
                         .font(.headline)
@@ -945,7 +1061,7 @@ private struct OnboardingQuickEntryLine<FocusValue: Hashable>: View {
                         HapticManager.selection()
                         onChooseCategory(chip.category.id)
                     } label: {
-                        QuickEntryChipLabel(icon: chip.category.icon, title: chip.category.name, isSelected: chip.isSelected)
+                        QuickEntryChipLabel(icon: chip.category.icon, iconHex: chip.category.color, title: chip.category.name, isSelected: chip.isSelected)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(chip.isSelected ? .isSelected : [])

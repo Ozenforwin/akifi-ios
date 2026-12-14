@@ -22,6 +22,7 @@ struct TransactionFormPrefill: Equatable, Sendable {
 struct TransactionFormView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppViewModel.self) private var appViewModel
+    @Environment(\.iconSet) private var iconSet
 
     let categories: [Category]
     /// The money accounts the caller passed — empty for a user with none yet.
@@ -318,7 +319,7 @@ struct TransactionFormView: View {
         let starSuffix = starred ? " ⭐" : ""
         // Source matches what the user typed in → no conversion, clean label.
         if acc.currency.lowercased() == selectedCurrency.code.lowercased() {
-            return "\(acc.icon) \(acc.name)\(starSuffix)"
+            return "\(iconSet.title(acc.icon, acc.name))\(starSuffix)"
         }
         // Cross-currency — source account uses a different currency than
         // what the user entered. Show the converted amount in brackets.
@@ -330,7 +331,7 @@ struct TransactionFormView: View {
             using: appViewModel.currencyManager
         )
         let sourceStr = Self.formatRawAmount(sourceAmount, currency: acc.currencyCode)
-        return "\(acc.icon) \(acc.name) (≈ \(sourceStr))\(starSuffix)"
+        return "\(iconSet.title(acc.icon, acc.name)) (≈ \(sourceStr))\(starSuffix)"
     }
 
     /// True iff the currently-selected source uses a different currency
@@ -1923,8 +1924,7 @@ struct CategoryChip: View {
     var body: some View {
         Button(action: onTap) {
             VStack(spacing: 4) {
-                Text(category.icon)
-                    .font(.title2)
+                EntityIcon(category.icon, hex: category.color, .title2)
                 Text(category.name)
                     .font(.caption2)
                     .lineLimit(1)

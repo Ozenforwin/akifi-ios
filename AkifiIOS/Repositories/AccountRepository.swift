@@ -2,17 +2,20 @@ import Foundation
 import Supabase
 
 final class AccountRepository: Sendable {
-    private let supabase = SupabaseManager.shared.client
+    private var supabase: PostgrestClient { SupabaseManager.shared.finances }
 
     private struct MembershipRow: Decodable {
         let accountId: String
         let role: String
         let isPrimary: Bool
+        /// The account's place in this user's own list; nil = never placed.
+        let sortOrder: Int?
 
         enum CodingKeys: String, CodingKey {
             case accountId = "account_id"
             case role
             case isPrimary = "is_primary"
+            case sortOrder = "sort_order"
         }
     }
 
@@ -24,12 +27,13 @@ final class AccountRepository: Sendable {
                 .order("created_at")
         }
 
-        // Fetch per-user is_primary from account_members (same as Telegram app)
+        // Per-user is_primary and order from account_members (is_primary
+        // same as the Telegram app)
         let userId = try await SupabaseManager.shared.currentUserId()
         let memberships: [MembershipRow] = try await SupabasePaging.all("account_members") { count in
             supabase
                 .from("account_members")
-                .select("account_id, role, is_primary", count: count)
+                .select("account_id, role, is_primary, sort_order", count: count)
                 .eq("user_id", value: userId)
         }
 
@@ -41,13 +45,8 @@ final class AccountRepository: Sendable {
             }
         }
 
-        // Sort: primary first, then by creation date
-        accounts.sort { a, b in
-            if a.isPrimary != b.isPrimary { return a.isPrimary }
-            return (a.createdAt ?? "") < (b.createdAt ?? "")
-        }
-
-        return accounts
+        // The user's own order; unplaced accounts after it.
+        return AccountOrder.sorted(accounts, positions: memberMap.compactMapValues(\.sortOrder))
     }
 
     /// `currency` has no default on purpose (M3): a silent "rub" turned the
@@ -151,6 +150,12 @@ final class AccountRepository: Sendable {
             .delete()
             .eq("id", value: id)
             .execute()
+    }
+
+    /// Saves the user's own order of accounts (theirs only — a shared
+    /// account keeps its place in the partner's list).
+    func saveOrder(_ ids: [String]) async throws {
+        try await supabase.rpc("set_my_account_order", params: ["p_account_ids": ids]).execute()
     }
 
     func setPrimary(id: String) async throws {

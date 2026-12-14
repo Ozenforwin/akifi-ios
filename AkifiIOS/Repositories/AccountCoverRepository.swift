@@ -46,18 +46,28 @@ final class AccountCoverRepository: AccountCoverRemote {
     static let bucket = AccountCoverPath.bucket
 
     private let client: SupabaseClient
+    /// A seam for tests; nil = the app's own.
+    private let injected: SupabaseClient?
 
-    init(client: SupabaseClient = SupabaseManager.shared.client) {
-        self.client = client
+    init(client injected: SupabaseClient? = nil) {
+        self.injected = injected
+        client = injected ?? SupabaseManager.shared.client
     }
 
     private var storage: StorageFileApi { client.storage.from(Self.bucket) }
 
+    /// The photos on this phone when the finances are (ADR-004).
+    private var local: LocalFinanceFiles? { LocalFinanceFiles.current }
+    private var finances: PostgrestClient { injected?.schema("public") ?? SupabaseManager.shared.finances }
+    private func localPath(_ path: String) -> String { "\(Self.bucket)/\(path)" }
+
     func download(path: String) async throws -> Data {
-        try await storage.download(path: path)
+        if let local { return try local.read(localPath(path)) }
+        return try await storage.download(path: path)
     }
 
     func upload(jpeg: Data, path: String) async throws {
+        if let local { return try local.write(jpeg, to: localPath(path)) }
         // max-age 0: no shared cache keeps a copy of a private cover; the
         // app has its own (names are immutable, `AccountCoverStore`).
         try await storage.upload(
@@ -69,7 +79,7 @@ final class AccountCoverRepository: AccountCoverRemote {
 
     func setCoverPath(_ path: String?, accountId: String) async throws {
         struct Row: Decodable { let id: String }
-        let rows: [Row] = try await client
+        let rows: [Row] = try await finances
             .from("accounts")
             .update(CoverPatch(coverPath: path))
             .eq("id", value: accountId)
@@ -83,7 +93,7 @@ final class AccountCoverRepository: AccountCoverRemote {
 
     func setCoverDim(_ dim: Int?, accountId: String) async throws {
         struct Row: Decodable { let id: String }
-        let rows: [Row] = try await client
+        let rows: [Row] = try await finances
             .from("accounts")
             .update(DimPatch(coverDim: dim.map { min(max($0, 0), 100) }))
             .eq("id", value: accountId)
@@ -96,11 +106,16 @@ final class AccountCoverRepository: AccountCoverRemote {
     func removeObjects(paths: [String]) async throws {
         let valid = paths.filter { AccountCoverPath.isValid($0) }
         guard !valid.isEmpty else { return }
+        if let local { return valid.forEach { local.remove(localPath($0)) } }
         try await storage.remove(paths: valid)
     }
 
     func listObjects(accountId: String) async throws -> [String] {
         let folder = accountId.lowercased()
+        if let local {
+            return local.list("\(Self.bucket)/\(folder)").compactMap { $0.split(separator: "/").last }
+                .map { "\(folder)/\($0)" }.filter { AccountCoverPath.isValid($0, accountId: folder) }
+        }
         // A folder holds the current cover plus, at worst, a few left over
         // from best-effort deletes — one page of 100 is plenty.
         let objects = try await storage.list(path: folder, options: SearchOptions(limit: 100))

@@ -188,11 +188,7 @@ struct CategoriesManagementView: View {
                 editingCategory = cat
             } label: {
                 HStack(spacing: 12) {
-                    Text(cat.icon)
-                        .font(.title3)
-                        .frame(width: 40, height: 40)
-                        .background(Color(hex: cat.color).opacity(0.15), in: Circle())
-                        .accessibilityHidden(true)
+                    EntityIconTile(cat.icon, ink: .colored(cat.color), side: 40)
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(cat.name)
@@ -262,11 +258,7 @@ struct CategoryManagementRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(category.icon)
-                .font(.title2)
-                .frame(width: 36, height: 36)
-                .background(Color(hex: category.color).opacity(0.15))
-                .clipShape(Circle())
+            EntityIconTile(category.icon, ink: .colored(category.color), side: 36, font: .title2)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(category.name)
@@ -446,8 +438,7 @@ struct CategoryIconGrid: View {
                     HapticManager.selection()
                     selection = icon
                 } label: {
-                    Text(icon)
-                        .font(.title2)
+                    EntityIcon(icon, hex: tintHex, .title2)
                         .frame(width: 44, height: 44)
                         .background(isSelected ? Color(hex: tintHex).opacity(0.3) : .clear, in: Circle())
                         .contentShape(Circle())

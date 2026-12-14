@@ -239,6 +239,7 @@ struct UIHarnessRoot: View {
             }
         }
         .environment(app)
+        .modifier(IconSetRoot())
         // Same routing as `ContentView`: widget / quick-add links can be
         // tried on the fixture (`xcrun simctl openurl <id> akifi://…`).
         .onOpenURL { url in

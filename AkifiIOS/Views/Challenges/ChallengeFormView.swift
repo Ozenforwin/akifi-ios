@@ -81,7 +81,7 @@ struct ChallengeFormView: View {
                     selectedType = type
                 } label: {
                     HStack(spacing: 12) {
-                        Text(type.icon).font(.title3)
+                        EntityIcon(type.icon, hex: "#3B82F6", .title3)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(type.localizedTitle)
                                 .font(.subheadline.weight(.semibold))
@@ -132,7 +132,7 @@ struct ChallengeFormView: View {
                         .tag(String?.none)
                 }
                 ForEach(dataStore.displayCategories.filter { $0.type == .expense }) { cat in
-                    Text("\(cat.icon) \(cat.name)").tag(Optional(cat.id))
+                    EntityLabel(cat).tag(Optional(cat.id))
                 }
             }
             .pickerStyle(.menu)

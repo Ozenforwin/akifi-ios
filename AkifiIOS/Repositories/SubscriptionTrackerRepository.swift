@@ -2,7 +2,7 @@ import Foundation
 import Supabase
 
 final class SubscriptionTrackerRepository: Sendable {
-    private let supabase = SupabaseManager.shared.client
+    private var supabase: PostgrestClient { SupabaseManager.shared.finances }
 
     /// Fetch non-cancelled subscriptions (active + paused). Cancelled rows are archived.
     ///

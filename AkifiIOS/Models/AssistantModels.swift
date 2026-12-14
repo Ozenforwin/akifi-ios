@@ -79,6 +79,16 @@ enum AssistantActionType: String, Codable, Sendable {
         !isNavigationAction
     }
 
+    /// Savings goals: a Beta feature, hidden outside `BetaAccess`.
+    var isBeta: Bool {
+        switch self {
+        case .openSavings, .createSavingsGoal, .savingsContribute:
+            return true
+        default:
+            return false
+        }
+    }
+
     var riskLevel: ActionRiskLevel {
         switch self {
         case .openTransactions, .openBudgetTab, .openAddExpense,

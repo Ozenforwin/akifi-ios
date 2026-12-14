@@ -263,6 +263,18 @@ final class PersistenceManager: Sendable {
     }
     func loadCacheOwner() -> String? { load([String: String].self, filename: Filename.cacheOwner)?["userId"] }
 
+    /// The order of accounts set on this device that the server doesn't
+    /// have yet (`DataStore.setAccountOrder`); nil = nothing to send.
+    /// Synchronous, like the queue: it is the only copy until it is sent.
+    func savePendingAccountOrder(_ ids: [String]?) {
+        if let ids {
+            save(ids, filename: Filename.accountOrder)
+        } else {
+            try? FileManager.default.removeItem(at: dir.appendingPathComponent(Filename.accountOrder))
+        }
+    }
+    func loadPendingAccountOrder() -> [String]? { load([String].self, filename: Filename.accountOrder) }
+
     enum Filename {
         static let transactions = "transactions.json"
         static let accounts = "accounts.json"
@@ -271,6 +283,7 @@ final class PersistenceManager: Sendable {
         static let subscriptions = "subscriptions.json"
         static let profile = "profile.json"
         static let cacheOwner = "cache_owner.json"
+        static let accountOrder = "account_order.json"
     }
 
     /// Whose data the cache holds: the owner tag, or — for a cache written

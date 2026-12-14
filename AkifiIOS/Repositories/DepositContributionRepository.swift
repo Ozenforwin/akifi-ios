@@ -8,7 +8,7 @@ import Supabase
 /// nothing else — the transfer pair must be deleted separately via the
 /// transactions RPC) and recreate.
 final class DepositContributionRepository: Sendable {
-    private let supabase = SupabaseManager.shared.client
+    private var supabase: PostgrestClient { SupabaseManager.shared.finances }
 
     func fetchForDeposit(_ depositId: String) async throws -> [DepositContribution] {
         try await SupabasePaging.all("deposit_contributions") { count in

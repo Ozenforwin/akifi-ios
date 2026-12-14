@@ -142,6 +142,7 @@ private enum Fixture {
             updateTransaction: { _, _ in },
             deleteTransaction: { _ in }
         )
+        store.remote.createStarterCategories = { _ in [] }
         store.offlineQueue.sessionUserIdProvider = { session ? "u1" : nil }
         store.offlineQueue.currentUserIdProvider = { "u1" }
         store.currentUserIdProvider = { "u1" }

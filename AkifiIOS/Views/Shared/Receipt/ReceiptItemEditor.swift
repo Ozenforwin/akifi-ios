@@ -71,7 +71,7 @@ struct ReceiptItemEditor: View {
                     Picker(String(localized: "common.category"), selection: $categoryId) {
                         Text(String(localized: "receipt.item.noCategory")).tag(nil as String?)
                         ForEach(categories) { category in
-                            Text("\(category.icon) \(category.name)").tag(category.id as String?)
+                            EntityLabel(category).tag(category.id as String?)
                         }
                     }
                 }
@@ -182,8 +182,7 @@ struct ReceiptSplitPreview: View {
         let category = categories.first { $0.id == piece.categoryId }
         let names = piece.itemIndexes.compactMap { draft.items.indices.contains($0) ? draft.items[$0].name : nil }
         return HStack(alignment: .top, spacing: 12) {
-            Text(category?.icon ?? "🧾")
-                .font(.title3)
+            EntityIcon(category?.icon ?? "🧾", hex: category?.color ?? "#94A3B8", .title3)
                 .frame(width: 32)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {

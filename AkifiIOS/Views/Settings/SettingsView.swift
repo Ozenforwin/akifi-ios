@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var showDeleteFinalConfirmation = false
     @State private var deleteError: String?
     @State private var showSignOutPendingWarning = false
+    @State private var showSignOutOnDevice = false
 
     private static var appVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
@@ -140,6 +141,8 @@ struct SettingsView: View {
 
                 AppIconRow()
 
+                IconSetRow()
+
                 NavigationLink {
                     LanguagePickerView()
                 } label: {
@@ -175,6 +178,17 @@ struct SettingsView: View {
             }
 
             Section(String(localized: "settings.section.data")) {
+                if FinanceStorage.shared.isOnDevice {
+                    NavigationLink {
+                        FinanceStorageView()
+                    } label: {
+                        SettingsRow(
+                            icon: "iphone", color: .indigo, title: String(localized: "financeStorage.title"),
+                            value: String(localized: "financeStorage.device.short")
+                        )
+                    }
+                }
+
                 NavigationLink {
                     CurrencyReconciliationView()
                 } label: {
@@ -227,17 +241,20 @@ struct SettingsView: View {
 
             // Net Worth, Assets, Liabilities, Savings, Deposits, Challenges,
             // Reports and the Journal live under "Beta features" until they
-            // graduate — one entry, one BETA badge at the door.
-            Section {
-                NavigationLink {
-                    BetaFeaturesView()
-                } label: {
-                    SettingsRow(
-                        icon: "flask.fill",
-                        color: .orange,
-                        title: String(localized: "settings.beta.title"),
-                        badge: "BETA"
-                    )
+            // graduate — one entry, one BETA badge at the door. Only the
+            // owner sees it (`BetaAccess`).
+            if BetaAccess.isAllowed(userId: appViewModel.authManager.currentUser?.id.uuidString) {
+                Section {
+                    NavigationLink {
+                        BetaFeaturesView()
+                    } label: {
+                        SettingsRow(
+                            icon: "flask.fill",
+                            color: .orange,
+                            title: String(localized: "settings.beta.title"),
+                            badge: "BETA"
+                        )
+                    }
                 }
             }
 
@@ -306,7 +323,9 @@ struct SettingsView: View {
                     // Sign-out wipes the offline cache including queued
                     // and refused writes — never silently discard
                     // unsynced entries (Y6).
-                    if appViewModel.dataStore.offlineQueue.hasUnsynced {
+                    if FinanceStorage.shared.isOnDevice {
+                        showSignOutOnDevice = true
+                    } else if appViewModel.dataStore.offlineQueue.hasUnsynced {
                         showSignOutPendingWarning = true
                     } else {
                         Task { await appViewModel.signOut() }
@@ -334,6 +353,14 @@ struct SettingsView: View {
                 format: String(localized: "signout.pendingWarning"), locale: AppLanguage.locale,
                 appViewModel.dataStore.offlineQueue.unsyncedCount
             ))
+        }
+        .alert(String(localized: "financeStorage.signOut.title"), isPresented: $showSignOutOnDevice) {
+            Button(String(localized: "common.cancel"), role: .cancel) {}
+            Button(String(localized: "auth.signOut"), role: .destructive) {
+                Task { await appViewModel.signOut() }
+            }
+        } message: {
+            Text(String(localized: "financeStorage.signOut.message"))
         }
         .alert(String(localized: "settings.deleteAccount.title"), isPresented: $showDeleteConfirmation) {
             Button(String(localized: "common.cancel"), role: .cancel) {}
@@ -494,7 +521,7 @@ struct SettingsRow: View {
 
             if let value {
                 Text(value)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
             }
 
             if isExternalLink {

@@ -16,7 +16,7 @@ enum UIHarnessSweepScreen: String, CaseIterable {
     case login, emailAuth, emailPending, forgotPassword, migration, newPassword
     case errorToast, onboarding, splash
     // The onboarding's steps (UIHarnessOnboarding.swift)
-    case onboardingWaiting, onboardingCurrency, onboardingAccount, onboardingAccountTyping, onboardingAccountCreated
+    case onboardingWaiting, onboardingCurrency, onboardingStorage, onboardingAccount, onboardingAccountTyping, onboardingAccountCreated
     case onboardingExpense, onboardingExpenseTyping, onboardingExpenseTyped, onboardingCelebrate
     // Tab roots
     case tabTransactions, tabAssistant
@@ -49,6 +49,8 @@ enum UIHarnessSweepScreen: String, CaseIterable {
     case priceScan, priceScanSelected, priceScanDenied
     // «Уведомления» from the bell on Home (UIHarnessNotifications.swift)
     case notificationFeed, notificationFeedEmpty
+    // Finances only on this iPhone (ADR-004)
+    case financeStorage, financeConsent
 
     static var requested: UIHarnessSweepScreen? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -199,9 +201,13 @@ struct UIHarnessSweepScreenView: View {
                     prefill: TransferFormPrefill(amount: 5000, fromAccountId: app.dataStore.accounts.last?.id)
                 ) {}
             }
-        case .onboarding, .onboardingWaiting, .onboardingCurrency, .onboardingAccount, .onboardingAccountTyping, .onboardingAccountCreated,
+        case .onboarding, .onboardingWaiting, .onboardingCurrency, .onboardingStorage, .onboardingAccount, .onboardingAccountTyping, .onboardingAccountCreated,
              .onboardingExpense, .onboardingExpenseTyping, .onboardingExpenseTyped, .onboardingCelebrate:
             UIHarnessOnboardingScreen(screen: screen)
+        case .financeStorage:
+            NavigationStack { FinanceStorageView() }
+        case .financeConsent:
+            tabs.sheet(isPresented: $sheetShown) { FinanceConsentView(feature: .sharedAccount) {} }
         case .chatEnd:
             UIHarnessAssistantHost(prepare: { _ in })
                 .task {

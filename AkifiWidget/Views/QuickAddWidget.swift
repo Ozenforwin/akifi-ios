@@ -35,7 +35,7 @@ private struct QuickAddWidgetEntryView: View {
 struct QuickAddWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: AkifiWidgetKind.quickAdd, provider: QuickAddProvider()) { entry in
-            QuickAddWidgetEntryView(entry: entry)
+            QuickAddWidgetEntryView(entry: entry).environment(\.iconSet, .stored)
         }
         .configurationDisplayName(
             Text(LocalizedStringResource("widget.quickAdd.displayName", defaultValue: "Быстрая запись"))

@@ -11,6 +11,7 @@ import SwiftUI
 /// hand.
 struct SubscriptionDetailView: View {
     @Environment(AppViewModel.self) private var appViewModel
+    @Environment(\.iconSet) private var iconSet
     @Environment(\.dismiss) private var dismiss
 
     let subscriptionId: String
@@ -237,14 +238,14 @@ struct SubscriptionDetailView: View {
         guard let id = sub.accountId, let account = appViewModel.dataStore.accounts.first(where: { $0.id == id }) else {
             return String(localized: "subscription.account.none")
         }
-        return "\(account.icon) \(account.name)"
+        return iconSet.title(account.icon, account.name)
     }
 
     private func categoryName(_ sub: SubscriptionTracker) -> String {
         guard let id = sub.categoryId, let category = appViewModel.dataStore.displayCategories.first(where: { $0.id == id }) else {
             return String(localized: "subscriptions.noCategory")
         }
-        return "\(category.icon) \(category.name)"
+        return iconSet.title(category.icon, category.name)
     }
 
     /// What happens on the charge day — `check-subscriptions` books the

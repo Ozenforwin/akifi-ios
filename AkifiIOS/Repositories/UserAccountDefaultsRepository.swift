@@ -5,7 +5,7 @@ import Supabase
 /// per-user (RLS guarantees this), so all reads are scoped to `auth.uid()`
 /// by the server policy — no need to filter client-side.
 final class UserAccountDefaultsRepository: Sendable {
-    private let supabase = SupabaseManager.shared.client
+    private var supabase: PostgrestClient { SupabaseManager.shared.finances }
 
     /// Returns every default the current user has configured.
     func fetchAll() async throws -> [UserAccountDefault] {

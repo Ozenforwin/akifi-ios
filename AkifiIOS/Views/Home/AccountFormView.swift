@@ -38,7 +38,7 @@ struct AccountFormView: View {
 
     private let accountRepo = AccountRepository()
 
-    private let icons = ["💳", "🏦", "💰", "👛", "💵", "🪙", "💎", "🏠", "🚗", "✈️", "🎓", "📱"]
+    static let icons = ["💳", "🏦", "💰", "👛", "💵", "🪙", "💎", "🏠", "🚗", "✈️", "🎓", "📱"]
     /// The colours with their names (VoiceOver reads the name).
     static let palette: [(hex: String, nameKey: String)] = [
         ("#4ADE80", "account.color.green"), ("#60A5FA", "account.color.blue"),
@@ -147,7 +147,7 @@ struct AccountFormView: View {
                 // can pick an icon or a colour, and hears which one is chosen.
                 Section(String(localized: "categories.icon")) {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
-                        ForEach(icons, id: \.self) { icon in
+                        ForEach(Self.icons, id: \.self) { icon in
                             iconButton(icon)
                         }
                     }
@@ -293,8 +293,7 @@ struct AccountFormView: View {
             if !isSelected { HapticManager.selection() }
             selectedIcon = icon
         } label: {
-            Text(icon)
-                .font(.title)
+            EntityIcon(icon, hex: selectedColor, .title)
                 .frame(width: 48, height: 48)
                 .background(isSelected ? Color(hex: selectedColor).opacity(0.3) : .clear)
                 .clipShape(Circle())
