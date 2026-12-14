@@ -659,7 +659,7 @@ bundle и locale (системный `String(localized:)` выбор языка 
 
 | Функция | Назначение |
 |---------|-----------|
-| `assistant-query` | AI-ассистент (intent classification + coaching LLM), --no-verify-jwt + JWT grace period |
+| `assistant-query` | AI-ассистент: `agent/` (одна модель + инструменты, ADR-005) за переключателем `ASSISTANT_AGENT_USERS`, старый путь — intent classification; --no-verify-jwt + JWT grace period |
 | `smart-notifications` | Серверные push (FCM + Telegram) |
 | `send-weekly-digest` | Еженедельная сводка |
 | `fetch-price` | On-demand котировки для `InvestmentHolding` (CoinGecko + Twelve Data, 30-мин кеш через `price_cache`, JWT-gated) |

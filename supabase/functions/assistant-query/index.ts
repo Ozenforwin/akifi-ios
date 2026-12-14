@@ -106,6 +106,7 @@ import { buildDataContext } from './data-context-builder.ts';
 import { analyzeWithLLM } from './analysis-llm.ts';
 import { runToolAgent } from './tool-agent.ts';
 import { getOrRefreshSummary } from './conversation-summary.ts';
+import { agentEnabled, answerQuestion } from './agent/handler.ts';
 
 // ── Environment variables ──
 
@@ -596,6 +597,29 @@ async function handleRequest(req: Request): Promise<Response> {
         status: 'limited',
         ...rateLimitResponse,
       });
+    }
+
+    // ADR-005: the agent answers whoever ASSISTANT_AGENT_USERS lists; the
+    // code below this block is the old path, removed once it is `*`.
+    if (agentEnabled(userId)) {
+      const live = await getRubRates();
+      return json(await answerQuestion({
+        service: serviceClient,
+        db: anonClient,
+        userId,
+        source,
+        question: rawQuery,
+        conversationId: incomingConversationId,
+        lang,
+        today: reqCtx.today,
+        timeZone: reqCtx.timeZone,
+        currency: reqCtx.displayCurrency,
+        rates: fxRatesMap({
+          ...DEFAULT_FX_RATES,
+          ...(live.live ? toUsdPivot(live.rates) : {}),
+          ...(body.context?.fx_rates ?? {}),
+        }),
+      }));
     }
 
     // Daily quota: rolling 24 h, taken atomically before any LLM work
