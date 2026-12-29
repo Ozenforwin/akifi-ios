@@ -70,7 +70,11 @@ final class SupabaseManager: Sendable {
             supabaseURL: URL(string: AppConstants.supabaseURL)!,
             supabaseKey: AppConstants.supabaseAnonKey,
             options: .init(
-                auth: .init(autoRefreshToken: true, emitLocalSessionAsInitialSession: true)
+                auth: .init(
+                    storageKey: BackendAddress.sessionStorageKey,
+                    autoRefreshToken: true,
+                    emitLocalSessionAsInitialSession: true
+                )
             )
         )
     }

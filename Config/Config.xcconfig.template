@@ -1,4 +1,6 @@
 // Copy this file to Debug.xcconfig and Release.xcconfig
-// Fill in your Supabase credentials
+// Fill in your Supabase credentials.
+// Released builds use our own domain here (https:/$()/api.akifi.pro), never the
+// *.supabase.co address: installed apps keep this value until they are updated.
 SUPABASE_URL = https:/$()/YOUR_PROJECT.supabase.co
 SUPABASE_ANON_KEY = YOUR_ANON_KEY_HERE

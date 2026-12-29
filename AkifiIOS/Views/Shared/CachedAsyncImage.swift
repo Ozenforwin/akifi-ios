@@ -99,7 +99,8 @@ struct CachedAsyncImage<Placeholder: View>: View {
     }
 
     private func loadImage() async {
-        let url = url
+        // The row may name the server the file was uploaded to.
+        let url = BackendAddress.current(url)
         // Memory hit: no hop off the main actor.
         if let cached = ImageCache.shared.memoryImage(for: url) {
             uiImage = cached

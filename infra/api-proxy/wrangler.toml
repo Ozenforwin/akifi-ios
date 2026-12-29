@@ -1,0 +1,12 @@
+name = "akifi-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+routes = [{ pattern = "api.akifi.pro", custom_domain = true }]
+
+# URLs of requests can carry keys (realtime, signed files), so no request logs.
+[observability]
+enabled = false
+
+[vars]
+ORIGIN = "https://fnvwfrkixjqdifitlifr.supabase.co"
