@@ -67,3 +67,9 @@ entrypoint = "./functions/fetch-price/index.ts"
 enabled = true
 verify_jwt = true
 import_map = "./functions/fx-historical/deno.json"
+
+[functions.mcp]
+enabled = true
+verify_jwt = false
+import_map = "./functions/mcp/deno.json"
+entrypoint = "./functions/mcp/index.ts"
