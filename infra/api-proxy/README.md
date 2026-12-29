@@ -8,6 +8,8 @@
 1. `npx wrangler deploy` в этой папке — создаёт Worker и запись `api.akifi.pro` в DNS.
 2. Проверить: `curl -s -o /dev/null -w '%{http_code}' https://api.akifi.pro/auth/v1/health` → `401`
    (ответ Supabase «нет ключа»), и вход, загрузку чека и живое обновление в сборке с новым адресом.
+   Первые минуты после создания адреса часть запросов отвечает 500: он ещё расходится по серверам
+   Cloudflare. Переключать приложения только после серии запросов без ошибок.
 3. Codemagic: `SUPABASE_URL=https://api.akifi.pro` → новая сборка iOS.
 4. Railway (веб): `VITE_SUPABASE_URL=https://api.akifi.pro` → пересборка.
 
